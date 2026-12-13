@@ -83,6 +83,16 @@ en verde y el PR queda bloqueado sin ningún fallo visible. La política es segu
 workflow no ejecute contenido del PR: hoy corre código de la base, con token de lectura y sin
 secretos. Cualquier cambio a ese archivo se revisa con ese criterio.
 
+`pull_request_target` ejecuta siempre la versión de `main`. Un PR que cambia
+`protected-paths.yml` no prueba su propio cambio: sus dos checks corren con el archivo
+anterior. Si el cambio rompe el workflow, bloquea todos los PR, incluido el que lo arregle, y
+hay que retirar temporalmente esos dos contextos del ruleset. Por eso un cambio a ese archivo
+se revisa por lectura y se comprueba en el primer PR posterior a integrarlo.
+
+Un check obligatorio que no arranca no cuenta como fallo: el PR aparece con el resto en verde
+y bloqueado. Tras abrir un PR conviene comparar sus checks con los ocho del ruleset, que se
+leen con `gh api repos/liboxapp/libox/rules/branches/main`.
+
 ## Marketplace de terceros
 
 La [referencia oficial de Claude Code](https://code.claude.com/docs/en/plugins/marketplace-reference)
