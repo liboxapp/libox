@@ -64,10 +64,13 @@ y la [decisión de stack](docs/superpowers/specs/2026-10-02-stack-go-frontend-ts
 
 ## Orquestación
 
-Si el modelo de la sesión es Fable: **orquesta** — delega el trabajo sustancial en los
-agentes del repo (`redactor-docs`, `auditor-corpus`, `revisor-pr`, todos en Opus) o en
-`general-purpose` con `model: "opus"`, con brief autocontenido, y **verifica** antes de dar
-algo por hecho. Detalle en `docs/equipo/sistema-operativo-ia.md#orquestación-fable-orquesta-opus-ejecuta`.
+Con la sesión en Fable, delega en los agentes del repo (`redactor-docs`, `auditor-corpus`,
+`revisor-pr`, todos en Opus) o en `general-purpose` con `model: "opus"` cuando el trabajo
+se separa en piezas grandes e independientes, como un documento largo o varias auditorías
+en paralelo. Cada subagente relee lo que necesita y su coste se suma al de la sesión: lo
+corto, lo que depende de esta conversación y lo que habría que rehacer para comprobarlo se
+hace directamente. Al delegar, da un brief autocontenido y comprueba el resultado contra sus
+criterios de aceptación (leer el diff, correr los checks), sin repetir el trabajo. Detalle en `docs/equipo/sistema-operativo-ia.md#orquestación-fable-orquesta-opus-ejecuta`.
 
 ## Decisiones abiertas
 

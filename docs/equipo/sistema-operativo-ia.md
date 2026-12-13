@@ -33,20 +33,27 @@ guards, skills y agentes. Diseño completo en el
    esa zona se carga sola cuando abres un archivo de ella.
 3. Si existe un skill para la tarea, úsalo: `/libox-versionar-doc`, `/libox-registrar-hallazgo`,
    `/libox-pr`. El espejo automático hacia Outline se retiró el 2026-12-13.
-4. Para trabajo sustancial, delega en un agente (siguiente sección) y verifica su resultado.
+4. Si el trabajo se separa en piezas grandes e independientes, delégalas (siguiente sección)
+   y comprueba el resultado contra los criterios del brief.
 5. Integra con `libox-pr`. `main` solo recibe PRs con rebase-and-merge.
 
 ## Orquestación: Fable orquesta, Opus ejecuta
 
-Cuando el modelo de la sesión es Fable, **orquesta en lugar de teclear**: descompone,
-delega el trabajo sustancial (redacción larga, auditorías, revisiones, y —cuando exista
-código— features, refactors y suites de tests) en subagentes con `model: opus`, y sintetiza.
+Cuando el modelo de la sesión es Fable, delega las piezas de trabajo grandes y separables
+(un documento largo, varias auditorías o revisiones independientes en paralelo y, cuando
+exista código, features o suites de tests con interfaces claras) en subagentes con
+`model: opus`, y sintetiza. Cada subagente arranca en frío, relee lo que necesita y suma su
+coste al de la sesión: delegar compensa cuando la pieza es grande y su resultado vuelve
+compacto. Lo corto, lo que depende del contexto de esta conversación y lo que habría que
+rehacer para comprobarlo se trabaja directo.
 
 - **Brief autocontenido:** objetivo, archivos en alcance, reglas aplicables (o la rule que
   las contiene), criterios de aceptación y qué debe devolver.
-- **No se delega** lo trivial, el análisis puro ni las operaciones de git/PR.
-- **Gate de revisión:** nunca se releva un "listo" sin verificar — leer el diff, correr los
-  checks. Si un worker falla dos veces con el mismo brief, el orquestador toma el control.
+- **No se delega** lo trivial, el análisis que depende de esta conversación ni las
+  operaciones de git/PR.
+- **Gate de revisión:** nunca se releva un "listo" sin comprobarlo contra los criterios de
+  aceptación del brief — leer el diff, correr los checks —; comprobar no es rehacer el trabajo.
+  Si un worker falla dos veces con el mismo brief, el orquestador toma el control.
 - Reconocimiento amplio del repo: agente `Explore` con `model: sonnet`.
 - En sesiones con Opus o inferior, se trabaja directo.
 
