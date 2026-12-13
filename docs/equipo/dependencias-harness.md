@@ -11,17 +11,40 @@ description: Versiones y evidencia de procedencia para actions, imagen del runne
 A5 del [programa R0](../superpowers/specs/2026-09-25-habilitar-r0-design.md).
 Verificación de origen del 2026-09-29: API pública de GitHub
 `GET /repos/{owner}/{repo}/commits/{tag}` y JSON oficial de PyPI.
+Las cinco actions en `node24` se verificaron de nuevo el 2026-12-13, con el mismo método.
 Los tags de la tabla son contexto; los workflows ejecutan los SHA completos.
+El runtime es el campo `runs.using` del `action.yml` de cada commit.
 
-| Dependencia | Ref consultada | Commit fijado |
-|---|---|---|
-| [actions/checkout](https://api.github.com/repos/actions/checkout/commits/v4) | v4 | `11d5960a326750d5838078e36cf38b85af677262` |
-| [actions/setup-python](https://api.github.com/repos/actions/setup-python/commits/v5) | v5 | `a26af69be951a213d495a4c3e4e4022e16d87065` |
-| [wagoid/commitlint-github-action](https://api.github.com/repos/wagoid/commitlint-github-action/commits/v6) | v6 | `b948419dd99f3fd78a6548d48f94e3df7f6bf3ed` |
-| [DavidAnson/markdownlint-cli2-action](https://api.github.com/repos/DavidAnson/markdownlint-cli2-action/commits/v16) | v16 | `b4c9feab76d8025d1e83c653fa3990936df0e6c8` |
-| [lycheeverse/lychee-action](https://api.github.com/repos/lycheeverse/lychee-action/commits/v2) | v2 | `e7477775783ea5526144ba13e8db5eec57747ce8` |
-| [googleapis/release-please-action](https://api.github.com/repos/googleapis/release-please-action/commits/v4) | v4 | `5c625bfb5d1ff62eadeeb3772007f7f66fdcf071` |
-| [mksglu/context-mode](https://api.github.com/repos/mksglu/context-mode/commits/v1.0.169) | v1.0.169 | `589d8214d56740a28b5f7bf63167743d586b0b40` |
+| Dependencia | Ref consultada | Commit fijado | Runtime |
+|---|---|---|---|
+| [actions/checkout](https://api.github.com/repos/actions/checkout/commits/v7.0.1) | v7.0.1 | `3d3c42e5aac5ba805825da76410c181273ba90b1` | `node24` |
+| [actions/setup-python](https://api.github.com/repos/actions/setup-python/commits/v7.1.0) | v7.1.0 | `6d4fd22b20465ccc0f7354476588e8df7c9ca0e0` | `node24` |
+| [actions/setup-node](https://api.github.com/repos/actions/setup-node/commits/v7.1.0) | v7.1.0 | `949feb2413d6458794dcd2491c4babbbce0c15c1` | `node24` |
+| [wagoid/commitlint-github-action](https://api.github.com/repos/wagoid/commitlint-github-action/commits/v6) | v6 | `b948419dd99f3fd78a6548d48f94e3df7f6bf3ed` | `docker` |
+| [DavidAnson/markdownlint-cli2-action](https://api.github.com/repos/DavidAnson/markdownlint-cli2-action/commits/v23.2.0) | v23.2.0 | `ded1f9488f68a970bc66ea5619e13e9b52e601cd` | `node24` |
+| [lycheeverse/lychee-action](https://api.github.com/repos/lycheeverse/lychee-action/commits/v2) | v2 | `e7477775783ea5526144ba13e8db5eec57747ce8` | `composite` |
+| [googleapis/release-please-action](https://api.github.com/repos/googleapis/release-please-action/commits/v5.0.0) | v5.0.0 | `45996ed1f6d02564a971a2fa1b5860e934307cf7` | `node24` |
+| [mksglu/context-mode](https://api.github.com/repos/mksglu/context-mode/commits/v1.0.169) | v1.0.169 | `589d8214d56740a28b5f7bf63167743d586b0b40` | no aplica |
+
+## Subida a Node.js 24
+
+El 2026-12-13 se subieron las cinco actions que corrían en Node.js 20, que GitHub da por
+obsoleto y ya ejecutaba forzado en Node.js 24. Criterio de esta subida: la versión publicada
+más reciente con al menos dos semanas, salvo donde subir más cambia el comportamiento.
+
+- `markdownlint-cli2-action` queda en v23.2.0, la primera línea en `node24`. Trae
+  markdownlint 0.40.0, frente a la 0.34.0 que usaba el CI. La v25.1.0 trae la 0.42.2.
+- `release-please-action` va a v5.0.0, de abril, y no a v5.0.2, publicada cuatro días antes.
+  Solo corre al integrar en `main`: ningún PR la ejercita.
+- `setup-node` va a v7.1.0 y no a v7.2.0, publicada once días antes.
+
+Cambios incompatibles revisados y sin efecto aquí:
+
+- `checkout` v6 guarda las credenciales en un archivo aparte, y v7 bloquea el checkout de
+  PR de forks en `pull_request_target`. `protected-paths` hace checkout de la base.
+- `setup-node` v5 activa una caché automática si `package.json` declara `packageManager`.
+  No lo declara.
+- `setup-python` v7 retira la entrada `pip-install`, que no se usa.
 
 ## Outline CLI
 
@@ -76,8 +99,6 @@ Actualizar deliberadamente: comprobar origen y manifest, revisar cambios,
 actualizar SHA o versión y esta evidencia, ejecutar las pruebas de hooks y CI.
 Los pins reducen cambios remotos silenciosos; no certifican el comportamiento
 interno de una action, sus descargas, sus dependencias o el proveedor.
-Aviso del 2026-12-13: los pins de `actions/checkout` y `actions/setup-python` apuntan a
-Node.js 20, que GitHub da por obsoleto; los runners los ejecutan forzados en Node.js 24.
 
 El digest aplica un presupuesto total de seis segundos a sus subprocessos, no
 hace `fetch` y usa referencias locales potencialmente desactualizadas. Serializa
