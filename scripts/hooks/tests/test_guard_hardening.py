@@ -67,6 +67,23 @@ class Paths(unittest.TestCase):
             self.assertEqual(self.check(self.root / '.claude/rules/git.md', {'LIBOX_EDITAR_OS':'1'}), 'allow')
         self.assertIn('LIBOX_EDITAR_OS', out.getvalue())
 
+    def test_os_covers_workflows_digest_and_hookify(self):
+        paths = ('.github/workflows/verify-corpus.yml', 'scripts/team_digest.py',
+                 'scripts/team-digest.sh', '.claude/hookify.no-push-main.local.md')
+        for path in paths:
+            with self.subTest(path=path):
+                kind, msg = edit.decide({'file_path': str(self.root / path), 'content': 'x'},
+                                        str(self.root), {})
+                self.assertEqual(kind, 'deny')
+                self.assertIn('E4', msg)
+                with contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(self.check(self.root / path, {'LIBOX_EDITAR_OS': '1'}), 'allow')
+        context = ctx(); context['root'] = str(self.root)
+        self.assertEqual(bash.decide('printf x > .github/workflows/verify-corpus.yml', context)[0], 'deny')
+        # Fuera del OS: CLAUDE.md, docs/ y otros scripts no cambian.
+        for path in ('CLAUDE.md', 'docs/equipo/x.md', 'scripts/outline-sync.sh', '.claude/worktrees/x/a.md'):
+            self.assertEqual(self.check(self.root / path), 'allow', path)
+
     def test_malformed_payload_warns_without_echoing(self):
         for script in ('guard_edit.py', 'guard_bash.py'):
             p=subprocess.run([sys.executable, str(Path(edit.__file__).parent / script)],

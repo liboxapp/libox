@@ -55,9 +55,16 @@ MSG_E3 = (
 )
 
 
+# E4: harness que se ejecuta en cada sesión o en CI. CLAUDE.md y docs/ quedan fuera a propósito.
 OS_PREFIXES = ('scripts/hooks/', '.claude/rules/', '.claude/agents/',
-               '.claude/skills/', 'scripts/ci/', 'scripts/audit/')
-OS_FILES = {'.claude/settings.json', '.claude/settings.local.json'}
+               '.claude/skills/', 'scripts/ci/', 'scripts/audit/', '.github/')
+OS_FILES = {'.claude/settings.json', '.claude/settings.local.json',
+            'scripts/team_digest.py', 'scripts/team-digest.sh'}
+OS_RE = re.compile(r'\.claude/hookify\.[^/]+')  # reglas hookify (.claude/hookify.*.md)
+
+
+def is_os(key: str) -> bool:
+    return key.startswith(OS_PREFIXES) or key in OS_FILES or bool(OS_RE.fullmatch(key))
 WRITE_PREFIXES = ('docs/', 'scripts/', '.github/', '.claude/', '.agents/', '.obsidian/')
 WRITE_FILES = {'readme.md', 'agents.md', 'claude.md', 'contributing.md', 'changelog.md',
                '.gitignore', '.markdownlint-cli2.yaml', 'commitlint.config.cjs',
@@ -94,7 +101,7 @@ def decide(tool_input: dict, root: str, env: Dict[str, str],
         for rel, absolute in candidates(fp, root):
             key = rel.casefold()
             base = key.rsplit('/', 1)[-1]
-            if (key.startswith(OS_PREFIXES) or key in OS_FILES):
+            if is_os(key):
                 if env.get('LIBOX_EDITAR_OS') != '1':
                     return 'deny', 'E4: OS protegido. Cambio autorizado requiere LIBOX_EDITAR_OS=1 (con aviso).'
                 print('AVISO: LIBOX_EDITAR_OS=1 permite modificar el OS; CI sigue obligatorio.', file=sys.stderr)
