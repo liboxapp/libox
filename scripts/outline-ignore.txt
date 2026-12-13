@@ -17,5 +17,25 @@ docs/audits/
 docs/equipo/
 docs/superpowers/
 
+# Su contenido ya está en Outline, escrito allí aparte: ACT-R6-10 a ACT-R6-16,
+# ACT-P08 y la evaluación contable de R6-08 (árbol Desarrollo y Tablero de
+# Acciones). Mapearlos duplicaría esos documentos o los pisaría.
+docs/desarrollo/alcance-entrega-tecnica-rev6.md
+docs/desarrollo/controles-servicio-rev6.md
+docs/desarrollo/plan-correcciones-rev6.md
+docs/desarrollo/pruebas-pendientes-rev6.md
+docs/desarrollo/r608-accounting-review-adrian.md
+docs/desarrollo/r611-catalogo-plazos-reservas.md
+docs/desarrollo/r612-resorteo-estados-permisos.md
+docs/flujos/delivery-premios-rev6.md
 docs/flujos/flujo-end-to-end.md
-docs/plans/mvp1-fases-desarrollo.md
+docs/flujos/recorridos-financieros-rev6.md
+docs/flujos/recorridos-premios-rev6.md
+
+# Estado del espejo al 2026-12-13, comprobado en Outline: no escribe contenido
+# desde el 2026-08-31. Diez de los catorce documentos a los que apunta el mapa
+# están archivados allí desde el 2026-10-14, entre ellos los de las dos únicas
+# claves vivas (docs/README.md y docs/glosario.md). Los otros cuatro siguen
+# visibles y corresponden a claves sin archivo. Falta decidir si el espejo se
+# retira o se rehace; hasta entonces, un cambio en esos dos archivos intentará
+# escribir en un documento archivado.
