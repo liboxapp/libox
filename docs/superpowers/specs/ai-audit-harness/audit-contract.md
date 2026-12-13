@@ -2,7 +2,7 @@
 title: Contrato y escenarios de auditoría — Libox
 status: vigente
 tags: [harness, auditoria, system-design]
-updated: 2026-09-25
+updated: 2026-12-13
 description: Entradas, preguntas y criterios de evidencia comunes a los revisores del harness y de la futura arquitectura.
 ---
 
@@ -62,7 +62,8 @@ impone cada restricción: instrucciones, permisos, hook, sandbox o integración.
 
 Para cada tecnología propuesta: problema concreto, alternativa más simple,
 dependencia de proveedor, trabajo operativo, estimación sustentada y condición de
-adopción. Comparar .NET y TypeScript sobre el mismo flujo y garantías. No declarar
+adopción. Comparar el backend Go registrado (D-10) con el runtime .NET que aún fija el
+canon del repositorio (L3 V7) sobre el mismo flujo y garantías. No declarar
 que un lenguaje evita por sí solo cobros duplicados o garantiza integridad.
 
 ## Escenarios comunes del producto
