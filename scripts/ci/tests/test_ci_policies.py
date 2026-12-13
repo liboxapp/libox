@@ -1,5 +1,6 @@
 """Políticas de integración contra objetos y commits Git reales, sin mocks."""
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -153,6 +154,28 @@ class PolicyTests(unittest.TestCase):
 
     def test_commit_policy_invalid_revision_fails_closed(self):
         self.check(2, 'check_commit_messages.py', '0' * 40)
+
+
+WORKFLOWS = SCRIPTS.parents[1] / '.github' / 'workflows'
+RUNS_ON = re.compile(r'^\s*-?\s*runs-on:\s*(.*?)\s*(?:#.*)?$')
+PINNED_RUNNER = re.compile(r'^ubuntu-\d{2}\.\d{2}$')
+
+
+class WorkflowPolicyTests(unittest.TestCase):
+    def test_workflows_pin_runner_images(self):
+        """Todo runs-on fija la imagen ubuntu-NN.NN: ni -latest ni expresiones."""
+        files = sorted(WORKFLOWS.glob('*.yml'))
+        self.assertTrue(files, 'No hay workflows en ' + str(WORKFLOWS))
+        for path in files:
+            lines = path.read_text(encoding='utf-8').splitlines()
+            for number, line in enumerate(lines, 1):
+                match = RUNS_ON.match(line)
+                if not match:
+                    continue
+                value = match.group(1).strip('"\'')
+                with self.subTest(workflow=path.name, line=number):
+                    self.assertRegex(value, PINNED_RUNNER,
+                                     'runs-on debe fijar la imagen (ubuntu-NN.NN)')
 
 
 if __name__ == '__main__':
