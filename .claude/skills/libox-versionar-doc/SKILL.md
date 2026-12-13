@@ -24,4 +24,5 @@ Entrada: `$ARGUMENTS` = nombre del archivo vigente (p. ej. `LIBOX_BACKLOG_MVP_V3
    `RESULTADO: sin fallos`. El guard B3 bloquea el commit si no.
 8. **Integra:** rama `docs/<slug>`, commit `docs(canon): emite <DOC> V<n+1> — <motivo>`,
    PR con `libox-pr`. Deja la versión anterior en su sitio (el Registro §2 la marca derogada).
-9. **Tras el merge:** pide al humano correr `/libox-outline-sync` para republicar el espejo.
+9. **Tras el merge:** avisa a Diego. El espejo automático hacia Outline se retiró el
+   2026-12-13; publicar la versión allí es una decisión aparte.
