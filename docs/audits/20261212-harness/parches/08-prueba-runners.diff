@@ -1,0 +1,39 @@
+diff --git a/scripts/ci/tests/test_ci_policies.py b/scripts/ci/tests/test_ci_policies.py
+index 94090f1..cc8f759 100644
+--- a/scripts/ci/tests/test_ci_policies.py
++++ b/scripts/ci/tests/test_ci_policies.py
+@@ -1,5 +1,6 @@
+ """Políticas de integración contra objetos y commits Git reales, sin mocks."""
+ import pathlib
++import re
+ import subprocess
+ import sys
+ import tempfile
+@@ -155,5 +156,27 @@ class PolicyTests(unittest.TestCase):
+         self.check(2, 'check_commit_messages.py', '0' * 40)
+ 
+ 
++WORKFLOWS = SCRIPTS.parents[1] / '.github' / 'workflows'
++RUNS_ON = re.compile(r'^\s*-?\s*runs-on:\s*(.*?)\s*(?:#.*)?$')
++PINNED_RUNNER = re.compile(r'^ubuntu-\d{2}\.\d{2}$')
++
++
++class WorkflowPolicyTests(unittest.TestCase):
++    def test_workflows_pin_runner_images(self):
++        """Todo runs-on fija la imagen ubuntu-NN.NN: ni -latest ni expresiones."""
++        files = sorted(WORKFLOWS.glob('*.yml'))
++        self.assertTrue(files, 'No hay workflows en ' + str(WORKFLOWS))
++        for path in files:
++            lines = path.read_text(encoding='utf-8').splitlines()
++            for number, line in enumerate(lines, 1):
++                match = RUNS_ON.match(line)
++                if not match:
++                    continue
++                value = match.group(1).strip('"\'')
++                with self.subTest(workflow=path.name, line=number):
++                    self.assertRegex(value, PINNED_RUNNER,
++                                     'runs-on debe fijar la imagen (ubuntu-NN.NN)')
++
++
+ if __name__ == '__main__':
+     unittest.main()

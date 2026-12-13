@@ -1,0 +1,23 @@
+diff --git a/.claude/skills/outline-skills/SKILL.md b/.claude/skills/outline-skills/SKILL.md
+index 1148382..5c4988a 100644
+--- a/.claude/skills/outline-skills/SKILL.md
++++ b/.claude/skills/outline-skills/SKILL.md
+@@ -1,7 +1,7 @@
+ ---
+ name: outline-skills
+-description: Consulta de solo lectura de documentos, colecciones y búsqueda en Outline. No autoriza escrituras externas.
+-allowed-tools: Bash(outline-cli search *), Bash(outline-cli documents info *), Bash(outline-cli documents list *), Bash(outline-cli collections info *), Bash(outline-cli collections list), Bash(outline-cli auth info)
++description: Consulta de solo lectura de documentos, comentarios, colecciones y búsqueda en Outline. No autoriza escrituras externas.
++allowed-tools: Bash(outline-cli search *), Bash(outline-cli documents info *), Bash(outline-cli documents list *), Bash(outline-cli comments list *), Bash(outline-cli comments info *), Bash(outline-cli collections info *), Bash(outline-cli collections list), Bash(outline-cli auth info)
+ ---
+ 
+ # Consultar Outline
+@@ -29,6 +29,8 @@ outline-cli collections list
+ outline-cli collections info --id 'collection-id'
+ outline-cli documents list --collection-id 'collection-id' --limit 10
+ outline-cli documents info --id 'document-id' --max-text-chars 4000
++outline-cli comments list --document-id 'document-id' --limit 25
++outline-cli comments info --id 'comment-id' --max-text-chars 4000
+ outline-cli search 'término de búsqueda' --limit 5
+ ```
+ 

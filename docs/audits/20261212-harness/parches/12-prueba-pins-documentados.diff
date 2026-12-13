@@ -1,0 +1,49 @@
+Parche 12 · prueba de pins documentados (va después del 08)
+
+Añade a scripts/ci/tests/test_ci_policies.py una prueba: toda action de .github/workflows/
+fija un SHA completo y ese SHA figura en docs/equipo/dependencias-harness.md.
+
+Ensayado el 2026-12-13 sobre copias fuera de git, con el parche 08 ya aplicado:
+- sobre la rama del PR 46 falla: actions/setup-node se usaba y no figuraba en el manual;
+- sobre ci/actions-node24 (0eccd7b) pasa: 23 pruebas de CI, OK.
+Toca una ruta que E4 protege: lo aplica Diego.
+
+diff --git a/scripts/ci/tests/test_ci_policies.py b/scripts/ci/tests/test_ci_policies.py
+index cc8f759..f2cbc09 100644
+--- a/scripts/ci/tests/test_ci_policies.py
++++ b/scripts/ci/tests/test_ci_policies.py
+@@ -159,6 +159,9 @@ class PolicyTests(unittest.TestCase):
+ WORKFLOWS = SCRIPTS.parents[1] / '.github' / 'workflows'
+ RUNS_ON = re.compile(r'^\s*-?\s*runs-on:\s*(.*?)\s*(?:#.*)?$')
+ PINNED_RUNNER = re.compile(r'^ubuntu-\d{2}\.\d{2}$')
++USES = re.compile(r'^\s*-?\s*uses:\s*([\w.-]+/[\w./-]+)@(\S+)')
++FULL_SHA = re.compile(r'^[0-9a-f]{40}$')
++DEPENDENCIES = SCRIPTS.parents[1] / 'docs' / 'equipo' / 'dependencias-harness.md'
+ 
+ 
+ class WorkflowPolicyTests(unittest.TestCase):
+@@ -177,6 +180,24 @@ class WorkflowPolicyTests(unittest.TestCase):
+                     self.assertRegex(value, PINNED_RUNNER,
+                                      'runs-on debe fijar la imagen (ubuntu-NN.NN)')
+ 
++    def test_actions_are_pinned_and_documented(self):
++        """Toda action fija un SHA completo y ese SHA figura en el manual de dependencias."""
++        manual = DEPENDENCIES.read_text(encoding='utf-8')
++        seen = 0
++        for path in sorted(WORKFLOWS.glob('*.yml')):
++            lines = path.read_text(encoding='utf-8').splitlines()
++            for number, line in enumerate(lines, 1):
++                match = USES.match(line)
++                if not match:
++                    continue
++                seen += 1
++                action, ref = match.groups()
++                with self.subTest(workflow=path.name, line=number, action=action):
++                    self.assertRegex(ref, FULL_SHA, 'uses debe fijar el SHA completo')
++                    self.assertTrue('`' + ref + '`' in manual,
++                                    action + ' no figura con ese SHA en dependencias-harness.md')
++        self.assertTrue(seen, 'No hay ningún uses en ' + str(WORKFLOWS))
++
+ 
+ if __name__ == '__main__':
+     unittest.main()

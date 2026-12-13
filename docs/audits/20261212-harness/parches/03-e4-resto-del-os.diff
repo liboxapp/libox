@@ -1,0 +1,60 @@
+diff --git a/scripts/hooks/guard_edit.py b/scripts/hooks/guard_edit.py
+index 1672a81..864fdc6 100644
+--- a/scripts/hooks/guard_edit.py
++++ b/scripts/hooks/guard_edit.py
+@@ -55,9 +55,16 @@ MSG_E3 = (
+ )
+ 
+ 
++# E4: harness que se ejecuta en cada sesión o en CI. CLAUDE.md y docs/ quedan fuera a propósito.
+ OS_PREFIXES = ('scripts/hooks/', '.claude/rules/', '.claude/agents/',
+-               '.claude/skills/', 'scripts/ci/', 'scripts/audit/')
+-OS_FILES = {'.claude/settings.json', '.claude/settings.local.json'}
++               '.claude/skills/', 'scripts/ci/', 'scripts/audit/', '.github/')
++OS_FILES = {'.claude/settings.json', '.claude/settings.local.json',
++            'scripts/team_digest.py', 'scripts/team-digest.sh'}
++OS_RE = re.compile(r'\.claude/hookify\.[^/]+')  # reglas hookify (.claude/hookify.*.md)
++
++
++def is_os(key: str) -> bool:
++    return key.startswith(OS_PREFIXES) or key in OS_FILES or bool(OS_RE.fullmatch(key))
+ WRITE_PREFIXES = ('docs/', 'scripts/', '.github/', '.claude/', '.agents/', '.obsidian/')
+ WRITE_FILES = {'readme.md', 'agents.md', 'claude.md', 'contributing.md', 'changelog.md',
+                '.gitignore', '.markdownlint-cli2.yaml', 'commitlint.config.cjs',
+@@ -94,7 +101,7 @@ def decide(tool_input: dict, root: str, env: Dict[str, str],
+         for rel, absolute in candidates(fp, root):
+             key = rel.casefold()
+             base = key.rsplit('/', 1)[-1]
+-            if (key.startswith(OS_PREFIXES) or key in OS_FILES):
++            if is_os(key):
+                 if env.get('LIBOX_EDITAR_OS') != '1':
+                     return 'deny', 'E4: OS protegido. Cambio autorizado requiere LIBOX_EDITAR_OS=1 (con aviso).'
+                 print('AVISO: LIBOX_EDITAR_OS=1 permite modificar el OS; CI sigue obligatorio.', file=sys.stderr)
+diff --git a/scripts/hooks/tests/test_guard_hardening.py b/scripts/hooks/tests/test_guard_hardening.py
+index 9f60238..5ee4bdc 100644
+--- a/scripts/hooks/tests/test_guard_hardening.py
++++ b/scripts/hooks/tests/test_guard_hardening.py
+@@ -67,6 +67,23 @@ class Paths(unittest.TestCase):
+             self.assertEqual(self.check(self.root / '.claude/rules/git.md', {'LIBOX_EDITAR_OS':'1'}), 'allow')
+         self.assertIn('LIBOX_EDITAR_OS', out.getvalue())
+ 
++    def test_os_covers_workflows_digest_and_hookify(self):
++        paths = ('.github/workflows/verify-corpus.yml', 'scripts/team_digest.py',
++                 'scripts/team-digest.sh', '.claude/hookify.no-push-main.local.md')
++        for path in paths:
++            with self.subTest(path=path):
++                kind, msg = edit.decide({'file_path': str(self.root / path), 'content': 'x'},
++                                        str(self.root), {})
++                self.assertEqual(kind, 'deny')
++                self.assertIn('E4', msg)
++                with contextlib.redirect_stderr(io.StringIO()):
++                    self.assertEqual(self.check(self.root / path, {'LIBOX_EDITAR_OS': '1'}), 'allow')
++        context = ctx(); context['root'] = str(self.root)
++        self.assertEqual(bash.decide('printf x > .github/workflows/verify-corpus.yml', context)[0], 'deny')
++        # Fuera del OS: CLAUDE.md, docs/ y otros scripts no cambian.
++        for path in ('CLAUDE.md', 'docs/equipo/x.md', 'scripts/outline-sync.sh', '.claude/worktrees/x/a.md'):
++            self.assertEqual(self.check(self.root / path), 'allow', path)
++
+     def test_malformed_payload_warns_without_echoing(self):
+         for script in ('guard_edit.py', 'guard_bash.py'):
+             p=subprocess.run([sys.executable, str(Path(edit.__file__).parent / script)],
