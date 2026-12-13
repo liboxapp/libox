@@ -2,8 +2,8 @@
 title: Dependencias fijadas del harness
 status: vigente
 tags: [harness, dependencias, seguridad]
-updated: 2026-12-12
-description: Versiones y evidencia de procedencia para actions, imagen del runner, Outline CLI y context-mode; límites y actualización.
+updated: 2026-12-13
+description: Versiones y evidencia de procedencia para actions, imagen del runner, política de eventos, Outline CLI y context-mode; límites y actualización.
 ---
 
 # Dependencias fijadas del harness
@@ -41,6 +41,25 @@ falló en `test (3.9)`. Ese día se fijó `hooks.yml`; el 2026-12-12, los otros 
 (`commitlint`, `docs` ×2, `outline-sync` ×2, `verify-corpus`, `protected-paths` y
 `release-please`). Subir de imagen es un cambio deliberado, por PR, con el CI en verde.
 
+## Política de eventos de Actions
+
+`protected-paths.yml` usa `pull_request_target` y produce dos de los ocho checks que exige
+el ruleset de `main`: `protected-paths` y `commit-policy`. Desde el 2026-12-02 GitHub
+[bloquea por defecto ese evento](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target)
+en repositorios públicos. El workflow dejó de arrancar (`startup_failure`), los dos checks
+no informaban y ningún PR podía integrarse.
+
+El 2026-12-13 se creó en el repositorio la política de Actions 31075, «Permitir
+pull_request_target en protected-paths»: activa, limitada a
+`.github/workflows/protected-paths.yml` y con `pull_request_target` como único evento
+permitido. Vive en los ajustes de GitHub (Settings, Actions, Policies), no en el árbol.
+Se consulta con `gh api repos/liboxapp/libox/actions/policies`.
+
+Si se borra o se desactiva, vuelve el bloqueo y la señal engaña: los otros seis checks siguen
+en verde y el PR queda bloqueado sin ningún fallo visible. La política es segura mientras ese
+workflow no ejecute contenido del PR: hoy corre código de la base, con token de lectura y sin
+secretos. Cualquier cambio a ese archivo se revisa con ese criterio.
+
 ## Marketplace de terceros
 
 La [referencia oficial de Claude Code](https://code.claude.com/docs/en/plugins/marketplace-reference)
@@ -57,6 +76,8 @@ Actualizar deliberadamente: comprobar origen y manifest, revisar cambios,
 actualizar SHA o versión y esta evidencia, ejecutar las pruebas de hooks y CI.
 Los pins reducen cambios remotos silenciosos; no certifican el comportamiento
 interno de una action, sus descargas, sus dependencias o el proveedor.
+Aviso del 2026-12-13: los pins de `actions/checkout` y `actions/setup-python` apuntan a
+Node.js 20, que GitHub da por obsoleto; los runners los ejecutan forzados en Node.js 24.
 
 El digest aplica un presupuesto total de seis segundos a sus subprocessos, no
 hace `fetch` y usa referencias locales potencialmente desactualizadas. Serializa
