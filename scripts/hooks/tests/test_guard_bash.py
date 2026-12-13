@@ -96,6 +96,30 @@ class B4Correo(unittest.TestCase):
         self.assertEqual(g.decide("git status", ctx(email=""))[0], "allow")
 
 
+class B5IntegraDiego(unittest.TestCase):
+    def test_bloquea_integrar_o_aprobar(self):
+        for cmd in ("gh pr merge 12 --rebase", "gh pr merge --auto --rebase 12",
+                    "gh pr review 12 --approve", "gh pr review 12 -a -b ok",
+                    "gh api -X PUT repos/o/r/pulls/12/merge -f merge_method=rebase",
+                    "gh api repos/o/r/pulls/12/reviews -f event=APPROVE",
+                    "cd x && GH_TOKEN=t gh pr merge 12"):
+            with self.subTest(cmd=cmd):
+                kind, msg = g.decide(cmd, ctx())
+                self.assertEqual(kind, "deny")
+                self.assertIn("B5", msg)
+                self.assertIn("integra Diego", msg)
+
+    def test_bloquea_tras_error_de_analisis(self):
+        self.assertEqual(g.decide("echo it's; gh pr merge 12", ctx())[0], "deny")
+
+    def test_permite_consultar_y_crear(self):
+        for cmd in ("gh pr view 12", "gh pr create --title x --body y", "gh pr checks 12",
+                    "gh pr review 12 --comment -b nota", "gh api repos/o/r/pulls/12",
+                    "gh pr list --json number"):
+            with self.subTest(cmd=cmd):
+                self.assertEqual(g.decide(cmd, ctx())[0], "allow")
+
+
 class Robustez(unittest.TestCase):
     def test_comando_vacio_permite(self):
         self.assertEqual(g.decide("", ctx())[0], "allow")
