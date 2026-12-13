@@ -20,6 +20,8 @@ incertidumbres y pruebas pendientes. No afirmes ejecutar comandos sin herramient
 Si falta el manifiesto o el snapshot no coincide con el brief, devuelve revisión
 parcial explicando el dato faltante. No inventes el modelo efectivo: lo acredita
 la metadata de ejecución que registre el coordinador.
+Tu ejecución se corta a los 60 turnos (`maxTurns`): reparte la lectura para entregar
+el informe, aunque sea parcial, antes de ese límite.
 
 Trabaja desde el checkout detached exclusivo que indique `run.json`; las rutas de
 fuentes son relativas a ese checkout, nunca al host del coordinador. No abras

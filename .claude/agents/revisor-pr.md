@@ -1,6 +1,6 @@
 ---
 name: revisor-pr
-description: Revisa un Pull Request del repo Libox contra CONTRIBUTING.md y las rules del OS — convención de commits, correo de autoría, trailers de IA, links relativos, frontmatter, y que no toque el canon in-place ni src/ congelado. Solo lee. Úsalo antes de aprobar o mergear.
+description: Revisa un Pull Request del repo Libox contra CONTRIBUTING.md y las rules del OS — convención de commits, correo de autoría, trailers de IA, links relativos, frontmatter, y que no toque el canon in-place ni src/ congelado. Solo lee. Úsalo cuando un PR esté listo para que Diego lo integre.
 tools: Read, Grep, Glob, Bash
 disallowedTools: Write, Edit, MultiEdit
 model: opus

@@ -1,6 +1,6 @@
 ---
 name: redactor-docs
-description: Redacta o edita documentación no canónica del wiki (docs/equipo, docs/flujos, glosario, specs y planes) siguiendo el estilo del proyecto. Para documentos del canon solo prepara el borrador de la versión siguiente. Úsalo para tareas de escritura de más de un párrafo.
+description: Redacta o edita documentación no canónica del wiki (docs/equipo, docs/flujos, glosario, specs y planes) siguiendo el estilo del proyecto. Para documentos del canon solo prepara el borrador de la versión siguiente. Úsalo cuando la redacción es una pieza grande y separable (un documento largo o varios a la vez); las ediciones cortas se hacen directamente.
 tools: Read, Grep, Glob, Write, Edit
 model: opus
 skills: [libox-versionar-doc]
