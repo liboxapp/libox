@@ -2,8 +2,8 @@
 title: Dependencias fijadas del harness
 status: vigente
 tags: [harness, dependencias, seguridad]
-updated: 2026-09-29
-description: Versiones y evidencia de procedencia para actions, Outline CLI y context-mode; límites y actualización.
+updated: 2026-12-12
+description: Versiones y evidencia de procedencia para actions, imagen del runner, Outline CLI y context-mode; límites y actualización.
 ---
 
 # Dependencias fijadas del harness
@@ -30,8 +30,16 @@ Los tags de la tabla son contexto; los workflows ejecutan los SHA completos.
 El wheel `outline_kb_cli-0.1.5-py3-none-any.whl` declara SHA-256
 `6b7f4eda510d9096abc243f4d1eaf2bcb87d203db130f6ad64450a00bb6eba05`.
 Se inspeccionó el parser del wheel para las consultas de la skill.
-CI fija versión directa; dependencias transitivas y runtime del runner no quedan
-congelados por este cambio. El digest usa solo biblioteca estándar de Python.
+CI fija versión directa; las dependencias transitivas no quedan congeladas por este
+cambio. El digest usa solo biblioteca estándar de Python.
+
+## Imagen del runner
+
+Todos los trabajos usan `runs-on: ubuntu-24.04`. Una etiqueta flotante cambia sin aviso:
+el 2026-11-27 `ubuntu-latest` pasó a Ubuntu 26.04, que no trae Python 3.9, y `hooks.yml`
+falló en `test (3.9)`. Ese día se fijó `hooks.yml`; el 2026-12-12, los otros ocho trabajos
+(`commitlint`, `docs` ×2, `outline-sync` ×2, `verify-corpus`, `protected-paths` y
+`release-please`). Subir de imagen es un cambio deliberado, por PR, con el CI en verde.
 
 ## Marketplace de terceros
 
