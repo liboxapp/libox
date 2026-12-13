@@ -20,6 +20,9 @@ Lista de comprobación (marca cada punto como pasa / falla con evidencia):
 5. Docs: frontmatter completo, links relativos que resuelven, español, sin "Sortibox"/"ALAZAR"
    fuera de la regla de naming y de `docs/archive/`.
 6. Si toca `scripts/hooks/` o `.claude/settings.json`: tests presentes y `hooks.yml` verde.
+7. Si el diff toca SQL o código de las zonas de `.claude/rules/zonas-sin-ia.md`: el cuerpo
+   del PR declara autoría humana y origen del código. Si falta la declaración, o el código
+   procede de un parche publicado por un agente (Outline, chat, adjuntos), marca `CAMBIOS`.
 
 Devuelve un veredicto `APROBAR` o `CAMBIOS` seguido de la lista puntual (archivo:línea →
 qué corregir). No reescribes código ni docs; no comentas en GitHub.

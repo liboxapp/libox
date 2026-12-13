@@ -43,6 +43,10 @@ La allowlist es configuración del agente, no un sandbox de permisos de la API.
 
 Informar el resultado relevante y enlazar el documento cuando corresponda.
 No mostrar respuestas completas de autenticación ni usar salida `--raw`.
+En `outline-kb-cli` 0.1.5, la vista previa de los comentarios (`dataPreview`)
+llega cortada a unos 500 caracteres aunque se pida más con `--max-text-chars`.
+Si un comentario llega cortado, registrarlo como «no comprobado íntegramente» y
+pedir el texto completo a su autor; no completarlo por inferencia.
 Ante 401/403, informar que la credencial o acceso no permite la consulta, sin
 imprimir secretos. Ante 404, comprobar ID y sufijo `/api`. Ante 429 o 5xx,
 reintentar como máximo una vez con espera breve. No probar escrituras para

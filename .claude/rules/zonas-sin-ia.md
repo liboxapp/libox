@@ -22,6 +22,12 @@ incorporarán después; no inventar sus usuarios ni asignarles trabajo anticipad
 Su incorporación no reactiva la revisión humana. Solo Diego puede hacerlo
 mediante una nueva instrucción explícita.
 
+El código de estas zonas que cualquier agente publique por otro canal
+(Outline, chat, archivos adjuntos), aunque se presente como parche de
+referencia o prototipo, es insumo no integrable: no se copia ni se adapta al
+repositorio. Salvo la excepción acotada de abajo, el código de las zonas lo
+escribe a mano su dueño, y el PR declara esa autoría y su origen.
+
 CODEOWNERS y CI no identifican por sí solos toda la semántica de un cambio.
 Mantener CI, pruebas y revisión automatizada. La falta de segundo revisor no
 bloquea el cierre durante la suspensión; la implementación sigue siendo humana.
