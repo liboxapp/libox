@@ -52,6 +52,46 @@ class TeamDigestTests(unittest.TestCase):
             self.assertLess(time.monotonic()-started, 8)
             self.assertIn('PR no disponibles', result.stdout)
 
+    def digest_with_fake_git(self, body):
+        """Ejecuta el digest con un doble de git; ``body`` recibe ``a`` (argumentos)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            git = directory / 'git'
+            git.write_text('#!/usr/bin/env python3\nimport sys\na=sys.argv[1:]\n' + body)
+            gh = directory / 'gh'
+            gh.write_text('#!/usr/bin/env python3\nprint("[]")\n')
+            git.chmod(0o755)
+            gh.chmod(0o755)
+            env = dict(os.environ, PATH=tmp+os.pathsep+os.environ['PATH'])
+            result = subprocess.run(['bash', str(ROOT/'scripts/team-digest.sh')], cwd=tmp, env=env,
+                                    text=True, capture_output=True, timeout=10)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return result.stdout
+
+    def test_origin_head_alias_is_not_listed_as_branch(self):
+        # Emula git real: %(refname:short) abrevia refs/remotes/origin/HEAD a "origin".
+        out = self.digest_with_fake_git(
+            'if a[0]=="for-each-ref":\n'
+            '    short = any("%(refname:short)" in x for x in a)\n'
+            '    head = "origin" if short else "refs/remotes/origin/HEAD"\n'
+            '    feat = "origin/feat-x" if short else "refs/remotes/origin/feat-x"\n'
+            '    sys.stdout.write(head+"\\0Bot\\0hoy\\0\\n"+feat+"\\0Ana\\0ayer\\0\\n")\n')
+        rows = [json.loads(line[5:]) for line in out.splitlines() if line.startswith('DATA ')]
+        branches = [r['branch'] for r in rows if 'branch' in r]
+        self.assertEqual(branches, ['origin/feat-x'])
+
+    def test_no_recent_commits_is_not_reported_as_failure(self):
+        out = self.digest_with_fake_git('pass\n')
+        commits = out.split('### Commits en main')[1].split('###')[0]
+        self.assertIn('sin commits', commits)
+        self.assertNotIn('sin datos locales disponibles', commits)
+
+    def test_git_failure_is_reported_as_unavailable(self):
+        out = self.digest_with_fake_git('sys.exit(1)\n')
+        commits = out.split('### Commits en main')[1].split('###')[0]
+        self.assertIn('sin datos locales disponibles', commits)
+        self.assertNotIn('sin commits', commits)
+
     def test_long_fields_are_bounded_and_controls_are_removed(self):
         spec = importlib.util.spec_from_file_location('team_digest', ROOT/'scripts/team_digest.py')
         digest = importlib.util.module_from_spec(spec)

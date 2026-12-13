@@ -4,6 +4,7 @@
 Lo que imprime por stdout entra al contexto de la sesión: se mantiene corto a propósito.
 Python 3.9+. Ante error emite AVISO y sale 0.
 """
+import json
 import os
 import subprocess
 import sys
@@ -20,27 +21,39 @@ def status_lines(branch: str, frozen: bool, verify_ok: Optional[bool]) -> List[s
 
     ``verify_ok`` es True (sin fallos), False (con fallos) o None (no se pudo ejecutar).
     """
+    scope = "verify_corpus (canon del repositorio en `docs/linea-base`, no los paquetes externos)"
     if verify_ok is True:
-        verify_line = "- verify_corpus: sin fallos"
+        verify_line = "- {}: sin fallos".format(scope)
     elif verify_ok is False:
-        verify_line = ("- verify_corpus: CON FALLOS — corre "
-                       "`python3 verify_corpus.py --dir docs/linea-base`")
+        verify_line = ("- {}: CON FALLOS — corre "
+                       "`python3 verify_corpus.py --dir docs/linea-base`".format(scope))
     else:
-        verify_line = ("- verify_corpus: no se pudo ejecutar — revisa "
-                       "`python3 verify_corpus.py --dir docs/linea-base`")
+        verify_line = ("- {}: no se pudo ejecutar — revisa "
+                       "`python3 verify_corpus.py --dir docs/linea-base`".format(scope))
     return [
         "## Estado del OS de IA (auto)",
         "- Rama: `{}`".format(branch or "?"),
-        ("- TypeScript ratificado (ASS-002) — `src/` congelado hasta D1 (`.claude/rules/src-congelado.md`)"
+        ("- `src/` sigue congelado hasta D1 (emisión conjunta y acta): ver `CLAUDE.md` "
+         "y `.claude/rules/src-congelado.md`"
          if frozen else "- Regla de freeze ausente — verificar el doc 20 y cierre D1; no inferir habilitación"),
         verify_line,
     ]
 
 
+def payload_cwd(raw: str) -> Optional[str]:
+    """Devuelve el ``cwd`` del payload JSON si viene; si no, None."""
+    try:
+        payload = json.loads(raw) if raw.strip() else {}
+    except ValueError:
+        return None
+    cwd = payload.get("cwd") if isinstance(payload, dict) else None
+    return cwd if isinstance(cwd, str) and cwd else None
+
+
 def main() -> int:
     try:
-        sys.stdin.read()  # el payload no se usa; se consume para no dejar el pipe abierto
-        root = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
+        # En un worktree, CLAUDE_PROJECT_DIR apunta al checkout principal: manda el cwd del payload.
+        root = payload_cwd(sys.stdin.read()) or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
         r = subprocess.run(["git", "-C", root, "rev-parse", "--abbrev-ref", "HEAD"],
                            capture_output=True, text=True, timeout=10)
         branch = r.stdout.strip() if r.returncode == 0 else "?"
