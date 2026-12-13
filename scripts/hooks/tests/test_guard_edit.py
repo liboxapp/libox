@@ -27,7 +27,20 @@ class E2SrcCongelado(unittest.TestCase):
     def test_bloquea_write_en_src(self):
         kind, msg = g.decide(write(ROOT + "/src/app/page.tsx"), ROOT, {})
         self.assertEqual(kind, "deny")
-        self.assertIn("ASS-002", msg)
+        # El motivo vigente es D1 (emisión conjunta y acta), no ASS-002: CLAUDE.md, D-10.
+        self.assertIn("congelado hasta D1", msg)
+        self.assertIn(".claude/rules/src-congelado.md", msg)
+        self.assertIn("CLAUDE.md", msg)
+        self.assertNotIn("ASS-002", msg)
+        self.assertNotIn("TypeScript", msg)
+        self.assertIn("LIBOX_DESCONGELAR_SRC=1", msg)
+
+    def test_guard_bash_usa_el_mismo_mensaje(self):
+        import guard_bash
+        kind, msg = guard_bash.decide("printf x > src/a.ts", {"root": ROOT, "env": {}})
+        self.assertEqual(kind, "deny")
+        self.assertIn(g.MSG_E2.format(path=ascii("src/a.ts")), msg)
+        self.assertNotIn("ASS-002", msg)
 
     def test_bloquea_edit_package_json(self):
         self.assertEqual(g.decide(edit(ROOT + "/package.json"), ROOT, {})[0], "deny")
