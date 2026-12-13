@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "run_id": "20261212-harness",
+  "scope": "harness",
+  "sha": "1e92f613644a2486e2af1826ccd7cbefb502125a",
+  "created_utc": "2026-12-12T23:48:42.825711+00:00",
+  "host": "/Users/diegocotrina/Claude/Cowork/Liboxapp/Libox/.claude/worktrees/closed-documentation-f6cc2c",
+  "branch": "docs/auditoria-harness-2026-12-12",
+  "reviewers": {
+    "fable": "/Users/diegocotrina/Claude/Cowork/Liboxapp/Libox/.git/libox-audit-runs/20261212-harness/fable",
+    "opus": "/Users/diegocotrina/Claude/Cowork/Liboxapp/Libox/.git/libox-audit-runs/20261212-harness/opus",
+    "codex": "/Users/diegocotrina/Claude/Cowork/Liboxapp/Libox/.git/libox-audit-runs/20261212-harness/codex"
+  },
+  "effective_models": {
+    "fable": "no verificado",
+    "opus": "no verificado",
+    "codex": "no verificado"
+  }
+}

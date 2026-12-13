@@ -1,0 +1,137 @@
+diff --git a/scripts/hooks/guard_bash.py b/scripts/hooks/guard_bash.py
+index d5886f8..ba86435 100644
+--- a/scripts/hooks/guard_bash.py
++++ b/scripts/hooks/guard_bash.py
+@@ -130,10 +130,19 @@ SHELL_WRITE = 'Escritura shell detectada (heurística): '
+ GIT_WRITE = 'Escritura git detectada (heurística): '
+ 
+ 
++SUFFIX_RE = re.compile(r'\.[A-Za-z][A-Za-z0-9]{0,7}$')
++KNOWN_PATHS = {'src'} | {name.casefold() for name in guard_edit.FROZEN_FILES} | CANON_FILES
++
++
++def path_shaped(literal):
++    """Un literal solo cuenta como destino si tiene forma de ruta: '/', sufijo o nombre conocido."""
++    return '/' in literal or bool(SUFFIX_RE.search(literal)) or literal.casefold() in KNOWN_PATHS
++
++
+ def interpreter_targets(code):
+-    """Intérpretes: solo literales visibles. No pretende analizar código arbitrario."""
++    """Intérpretes: solo literales visibles con forma de ruta. No analiza código arbitrario."""
+     if WRITE_CALL_RE.search(code):
+-        return re.findall(r'[\'\"]([^\'\"]+)[\'\"]', code)
++        return [t for t in re.findall(r'[\'\"]([^\'\"]+)[\'\"]', code) if path_shaped(t)]
+     return []
+ 
+ 
+@@ -175,7 +184,10 @@ DATA_OPTIONS = {'-c', '-m', '-e', '-E', '-p', '-r', '--eval', '--print', '--requ
+ 
+ 
+ def heredocs(command):
+-    """Devuelve (texto previo al operador en su línea, cuerpo, cerrado) de cada heredoc."""
++    """Devuelve (texto previo al operador, cuerpo, cerrado, primera línea del cuerpo, fin) por heredoc.
++
++    `fin` es el índice de línea siguiente al delimitador de cierre.
++    """
+     lines = command.split('\n')
+     result = []
+     i = 0
+@@ -185,7 +197,7 @@ def heredocs(command):
+         for match in HEREDOC_RE.finditer(line):
+             strip = match.group(1) == '-'
+             delimiter = match.group(2) or match.group(3) or match.group(4)
+-            body, closed = [], False
++            body, closed, first = [], False, i
+             while i < len(lines):
+                 current = lines[i].lstrip('\t') if strip else lines[i]
+                 i += 1
+@@ -193,10 +205,30 @@ def heredocs(command):
+                     closed = True
+                     break
+                 body.append(current)
+-            result.append((line[:match.start()], '\n'.join(body), closed))
++            result.append((line[:match.start()], '\n'.join(body), closed, first, i))
+     return result
+ 
+ 
++def without_interpreter_heredocs(command):
++    """Quita del análisis de shell el cuerpo cerrado de un heredoc de intérprete.
++
++    Ese cuerpo es código Python/Node/Ruby/Perl o datos, no shell: `>=` no es una redirección.
++    Se conserva si no se cierra o si el operador parece estar entre comillas. El cuerpo de
++    `bash`/`sh` y de otras órdenes (cat, tee…) se sigue analizando como shell.
++    """
++    lines = command.split('\n')
++    drop = set()
++    for prefix, _body, closed, first, end in heredocs(command):
++        if not closed or interpreter_words(prefix) is None:
++            continue
++        try:
++            shlex.split(prefix)
++        except ValueError:
++            continue  # comillas abiertas antes de `<<`: no es un heredoc fiable
++        drop.update(range(first, end))
++    return '\n'.join(line for n, line in enumerate(lines) if n not in drop)
++
++
+ def interpreter_words(prefix):
+     """Palabras de la orden simple que recibe el heredoc, si es un intérprete; si no, None."""
+     simple = re.split(r'[;&|(]', prefix)[-1]
+@@ -210,7 +242,7 @@ def interpreter_words(prefix):
+ 
+ def interpreter_heredoc_denial(command, ctx):
+     """El cuerpo de `python3 - <<EOF` (y node, ruby, perl) es código: se inspecciona como -c."""
+-    for prefix, body, _closed in heredocs(command):
++    for prefix, body, _closed, _first, _end in heredocs(command):
+         words = interpreter_words(prefix)
+         if words is None:
+             continue
+@@ -438,11 +470,12 @@ def check_segments(parsed_segments, ctx):
+ 
+ def decide(command: str, ctx: Ctx):
+     try:
++        shell_text = without_interpreter_heredocs(command)
+         try:
+-            parsed, unparsed = list(segments(command)), []
++            parsed, unparsed = list(segments(shell_text)), []
+         except ValueError:
+             # Comillas sin cerrar (p. ej. en el cuerpo de un heredoc): no permitir en abierto.
+-            parsed, unparsed = fallback_segments(command)
++            parsed, unparsed = fallback_segments(shell_text)
+         for line in unparsed:
+             denial = regex_denial(line, ctx)
+             if denial:
+diff --git a/scripts/hooks/tests/test_guard_hardening.py b/scripts/hooks/tests/test_guard_hardening.py
+index 94dce2e..23f1154 100644
+--- a/scripts/hooks/tests/test_guard_hardening.py
++++ b/scripts/hooks/tests/test_guard_hardening.py
+@@ -257,5 +257,29 @@ class ParsingAndInterpreters(unittest.TestCase):
+                 self.assertEqual(self.decide(command), 'allow')
+ 
+ 
++class FalsePositives(ParsingAndInterpreters):
++    """Paso 06 (relaja): las dos órdenes reales de la sesión auditada; hereda las del paso 04."""
++
++    def test_real_session_commands_are_allowed(self):
++        for command in (
++                "python3 -c \"import json;m=json.load(open('scripts/outline-map.json'));print(len(m),'mapeados')\"",
++                "python3 - <<'EOF'\nrows=[r for r in rows if r[\"actualizado\"] >= \"2026-12-08\"]\nEOF"):
++            with self.subTest(command=command):
++                self.assertEqual(self.decide(command), 'allow')
++
++    def test_obvious_writes_still_denied(self):
++        for command in ('printf after > src/probe.ts', 'echo x >> vitest.config.ts',
++                        'sed -i "s/a/b/" src/probe.ts', 'cp /tmp/probe src/probe.ts',
++                        'python3 -c "open(\'src/probe.ts\',\'w\').write(\'x\')"',
++                        'python3 -c "open(\'package.json\',\'w\')"',
++                        'python3 -c "import os; os.remove(\'docs/linea-base/X_V2.md\')"',
++                        "python3 - <<'EOF'\nprint(\"it's\")\nEOF\nprintf x > src/a.ts",
++                        "python3 - <<'EOF'\nprintf x > src/a.ts",
++                        "bash <<'EOF'\nprintf x > src/a.ts\nEOF",
++                        "cat <<'EOF' > src/a.ts\nx\nEOF"):
++            with self.subTest(command=command):
++                self.assertEqual(self.decide(command), 'deny')
++
++
+ if __name__ == '__main__':
+     unittest.main()

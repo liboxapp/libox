@@ -1,0 +1,63 @@
+diff --git a/.claude/agents/auditor-corpus.md b/.claude/agents/auditor-corpus.md
+index 2e5a628..1a989ba 100644
+--- a/.claude/agents/auditor-corpus.md
++++ b/.claude/agents/auditor-corpus.md
+@@ -9,6 +9,12 @@ model: opus
+ Eres el auditor documental de Libox. Trabajas solo en lectura sobre `docs/linea-base/`
+ (gobernado por el Registro Maestro V6; precedencia L0 > L2 > L3 > L4, VIES en marca).
+ 
++Alcance: `verify_corpus.py` del repositorio cubre `docs/linea-base` (la línea base del
++repositorio, Registro Maestro V6), no los paquetes `LIBOX_LINEA_BASE_INTEGRADA_revN` que
++viven fuera de él. Para auditar un paquete, usa el verificador que viaja dentro del paquete;
++necesita `openpyxl` para leer el Backlog. Indica en el informe qué verificador ejecutaste y
++sobre qué árbol.
++
+ Procedimiento:
+ 1. Ejecuta `python3 verify_corpus.py --dir docs/linea-base` y anota el resultado literal.
+ 2. Para el alcance del brief, cruza entre documentos: cifras compartidas (comisiones, plazos,
+diff --git a/.claude/agents/revisor-pr.md b/.claude/agents/revisor-pr.md
+index e6f0957..965713f 100644
+--- a/.claude/agents/revisor-pr.md
++++ b/.claude/agents/revisor-pr.md
+@@ -20,6 +20,9 @@ Lista de comprobación (marca cada punto como pasa / falla con evidencia):
+ 5. Docs: frontmatter completo, links relativos que resuelven, español, sin "Sortibox"/"ALAZAR"
+    fuera de la regla de naming y de `docs/archive/`.
+ 6. Si toca `scripts/hooks/` o `.claude/settings.json`: tests presentes y `hooks.yml` verde.
++7. Si el diff toca SQL o código de las zonas de `.claude/rules/zonas-sin-ia.md`: el cuerpo
++   del PR declara autoría humana y origen del código. Si falta la declaración, o el código
++   procede de un parche publicado por un agente (Outline, chat, adjuntos), marca `CAMBIOS`.
+ 
+ Devuelve un veredicto `APROBAR` o `CAMBIOS` seguido de la lista puntual (archivo:línea →
+ qué corregir). No reescribes código ni docs; no comentas en GitHub.
+diff --git a/.claude/rules/zonas-sin-ia.md b/.claude/rules/zonas-sin-ia.md
+index 182e059..edbcb79 100644
+--- a/.claude/rules/zonas-sin-ia.md
++++ b/.claude/rules/zonas-sin-ia.md
+@@ -22,6 +22,12 @@ incorporarán después; no inventar sus usuarios ni asignarles trabajo anticipad
+ Su incorporación no reactiva la revisión humana. Solo Diego puede hacerlo
+ mediante una nueva instrucción explícita.
+ 
++El código de estas zonas que cualquier agente publique por otro canal
++(Outline, chat, archivos adjuntos), aunque se presente como parche de
++referencia o prototipo, es insumo no integrable: no se copia ni se adapta al
++repositorio. Salvo la excepción acotada de abajo, el código de las zonas lo
++escribe a mano su dueño, y el PR declara esa autoría y su origen.
++
+ CODEOWNERS y CI no identifican por sí solos toda la semántica de un cambio.
+ Mantener CI, pruebas y revisión automatizada. La falta de segundo revisor no
+ bloquea el cierre durante la suspensión; la implementación sigue siendo humana.
+diff --git a/.claude/skills/outline-skills/SKILL.md b/.claude/skills/outline-skills/SKILL.md
+index 6e978bd..1148382 100644
+--- a/.claude/skills/outline-skills/SKILL.md
++++ b/.claude/skills/outline-skills/SKILL.md
+@@ -43,6 +43,10 @@ La allowlist es configuración del agente, no un sandbox de permisos de la API.
+ 
+ Informar el resultado relevante y enlazar el documento cuando corresponda.
+ No mostrar respuestas completas de autenticación ni usar salida `--raw`.
++En `outline-kb-cli` 0.1.5, la vista previa de los comentarios (`dataPreview`)
++llega cortada a unos 500 caracteres aunque se pida más con `--max-text-chars`.
++Si un comentario llega cortado, registrarlo como «no comprobado íntegramente» y
++pedir el texto completo a su autor; no completarlo por inferencia.
+ Ante 401/403, informar que la credencial o acceso no permite la consulta, sin
+ imprimir secretos. Ante 404, comprobar ID y sufijo `/api`. Ante 429 o 5xx,
+ reintentar como máximo una vez con espera breve. No probar escrituras para
