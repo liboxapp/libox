@@ -3,7 +3,7 @@ title: Harness activo de auditoría de IA y system design
 author: Equipo Libox
 status: vigente
 tags: [equipo, auditoria, system-design]
-updated: 2026-09-29
+updated: 2026-12-13
 description: Lanzamiento del audit con Fable 5.1, Opus 5.5 y revisión independiente de Codex.
 ---
 
@@ -61,7 +61,8 @@ La instalación compatible no garantiza que la cuenta o gateway permita ambos mo
    del contrato en `brief.md` nuevo. Modelos efectivos: `no verificado`. Sigue
    [runs reproducibles](audit-runs.md) para reanudar, concurrencia y validación.
 5. Registra los documentos normativos con versión, fecha y ruta. Una fecha más
-   reciente no deroga por sí misma un documento del Registro. Expón ASS-001 y ASS-002.
+   reciente no deroga por sí misma un documento del Registro. Expón ASS-001 (abierta) y el
+   estado de ASS-002 y D-10 (backend Go) tal como lo registra `CLAUDE.md`.
 6. Ejecuta las verificaciones locales de abajo; guarda comandos, salida saneada y
    códigos de salida en `checks.md`. Un fallo es evidencia, no motivo para ocultarlo.
 7. Lanza los dos agentes desde sus checkouts exclusivos con el mismo brief
