@@ -53,8 +53,18 @@ Cambios incompatibles revisados y sin efecto aquí:
 El wheel `outline_kb_cli-0.1.5-py3-none-any.whl` declara SHA-256
 `6b7f4eda510d9096abc243f4d1eaf2bcb87d203db130f6ad64450a00bb6eba05`.
 Se inspeccionó el parser del wheel para las consultas de la skill.
-CI fija versión directa; las dependencias transitivas no quedan congeladas por este
-cambio. El digest usa solo biblioteca estándar de Python.
+Hoy solo se usa en local, con la skill de lectura. El CI la instalaba para el espejo
+automático hacia Outline, retirado el 2026-12-13. El digest usa solo biblioteca estándar
+de Python.
+
+## Espejo de Outline, retirado
+
+El workflow `outline-sync` copiaba a Outline los documentos de `docs/` listados en un mapa.
+Se retiró el 2026-12-13 con su mapa, su script y su lista de exclusiones. No escribía
+contenido desde el 2026-08-31, diez de sus catorce páginas de destino estaban archivadas
+desde el 2026-10-14 y su comprobación fallaba desde el 2026-10-22 en cada integración que
+tocaba `docs/`. Todo sigue en el historial de git. El CI ya no usa el secreto
+`OUTLINE_API_KEY`.
 
 ## Imagen del runner
 
@@ -62,7 +72,8 @@ Todos los trabajos usan `runs-on: ubuntu-24.04`. Una etiqueta flotante cambia si
 el 2026-11-27 `ubuntu-latest` pasó a Ubuntu 26.04, que no trae Python 3.9, y `hooks.yml`
 falló en `test (3.9)`. Ese día se fijó `hooks.yml`; el 2026-12-12, los otros ocho trabajos
 (`commitlint`, `docs` ×2, `outline-sync` ×2, `verify-corpus`, `protected-paths` y
-`release-please`). Subir de imagen es un cambio deliberado, por PR, con el CI en verde.
+`release-please`). Los dos de `outline-sync` salieron con el espejo el 2026-12-13.
+Subir de imagen es un cambio deliberado, por PR, con el CI en verde.
 
 ## Política de eventos de Actions
 

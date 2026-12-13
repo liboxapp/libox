@@ -2,7 +2,7 @@
 title: Libox — Índice del wiki
 status: vigente
 tags: [libox, wiki, indice, linea-base]
-updated: 2026-10-27
+updated: 2026-12-13
 description: Índice del canon del repo, trabajo C1/R0 y reconciliación de documentación recibida en Cowork.
 ---
 
@@ -62,6 +62,8 @@ V1 → V2 → V3, sin subversiones. Toda emisión: `verify_corpus.py` con cero f
 ## Espejo en Outline
 
 La colección **Libox — Negocio** (liboxapp.getoutline.com) contiene el espejo navegable del corpus ("LIBOX — Línea Base documental"), la capa operativa de negocio (00–21) y el registro vivo de asunciones y cambios (doc 20: ASS-\*/CHANGE-\*). **Para el corpus, la fuente canónica es este repo**; se edita aquí vía PR y se republica el espejo.
+
+El espejo automático del wiki (`outline-sync`) se retiró el 2026-12-13: no sincronizaba desde agosto. Las páginas de Outline que conservan el aviso «Mirror de solo lectura» son históricas. Detalle en [dependencias del harness](equipo/dependencias-harness.md#espejo-de-outline-retirado).
 
 ## Pendientes de trabajo y operación
 
