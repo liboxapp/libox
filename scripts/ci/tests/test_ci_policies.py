@@ -159,6 +159,9 @@ class PolicyTests(unittest.TestCase):
 WORKFLOWS = SCRIPTS.parents[1] / '.github' / 'workflows'
 RUNS_ON = re.compile(r'^\s*-?\s*runs-on:\s*(.*?)\s*(?:#.*)?$')
 PINNED_RUNNER = re.compile(r'^ubuntu-\d{2}\.\d{2}$')
+USES = re.compile(r'^\s*-?\s*uses:\s*([\w.-]+/[\w./-]+)@(\S+)')
+FULL_SHA = re.compile(r'^[0-9a-f]{40}$')
+DEPENDENCIES = SCRIPTS.parents[1] / 'docs' / 'equipo' / 'dependencias-harness.md'
 
 
 class WorkflowPolicyTests(unittest.TestCase):
@@ -176,6 +179,24 @@ class WorkflowPolicyTests(unittest.TestCase):
                 with self.subTest(workflow=path.name, line=number):
                     self.assertRegex(value, PINNED_RUNNER,
                                      'runs-on debe fijar la imagen (ubuntu-NN.NN)')
+
+    def test_actions_are_pinned_and_documented(self):
+        """Toda action fija un SHA completo y ese SHA figura en el manual de dependencias."""
+        manual = DEPENDENCIES.read_text(encoding='utf-8')
+        seen = 0
+        for path in sorted(WORKFLOWS.glob('*.yml')):
+            lines = path.read_text(encoding='utf-8').splitlines()
+            for number, line in enumerate(lines, 1):
+                match = USES.match(line)
+                if not match:
+                    continue
+                seen += 1
+                action, ref = match.groups()
+                with self.subTest(workflow=path.name, line=number, action=action):
+                    self.assertRegex(ref, FULL_SHA, 'uses debe fijar el SHA completo')
+                    self.assertTrue('`' + ref + '`' in manual,
+                                    action + ' no figura con ese SHA en dependencias-harness.md')
+        self.assertTrue(seen, 'No hay ningún uses en ' + str(WORKFLOWS))
 
 
 if __name__ == '__main__':
