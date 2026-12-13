@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""B1–B4 y escrituras obvias: heurística local, no sandbox. Python 3.9+.
+"""B1–B5 y escrituras obvias: heurística local, no sandbox. Python 3.9+.
 
 No ejecuta el comando inspeccionado. Ante error propio permite con AVISO.
 El CI y ruleset siguen siendo la barrera de integración común.
@@ -23,6 +23,8 @@ MSG_B1 = 'B1: co-autoría de IA detectada; reescriba el mensaje sin atribución 
 MSG_B2 = 'B2: main solo recibe cambios por PR con rebase-and-merge.'
 MSG_B3 = 'B3: el corpus tiene fallos; ejecute verify_corpus.py antes del commit.\n{tail}'
 MSG_B4 = 'B4: correo fuera de la organización; use git config user.email <tu>@liboxapp.com.'
+MSG_B5 = ('B5: un agente no integra ni aprueba PR (sin aprobaciones obligatorias, nada más lo impide); '
+          'integra Diego. Deje el PR listo y avísele.')
 ORG_DOMAIN = '@liboxapp.com'
 CANON_PREFIX = 'docs/linea-base/'
 CANON_FILES = {'verify_corpus.py'}
@@ -248,6 +250,8 @@ def regex_denial(line, ctx):
     """Exploración por expresiones regulares de una línea no analizable: solo lo evidente."""
     if GIT_WRITE_RE.search(line):
         return 'deny', MSG_UNPARSED_GIT
+    if GH_TEXT_RE.search(line):
+        return 'deny', MSG_B5
     targets = [t.strip('\'"') for t in REDIRECT_RE.findall(line)]
     for match in TEE_RE.finditer(line):
         targets.extend(w.strip('\'"') for w in match.group(1).split() if not w.startswith('-'))
@@ -324,10 +328,36 @@ def git_write_targets(verb, args, root):
     return [], root
 
 
+# --- B5: integrar o aprobar PR -------------------------------------------------------------
+GH_API_MERGE_RE = re.compile(r'/pulls/[^/\s]+/merge\b|mergePullRequest|enablePullRequestAutoMerge')
+GH_API_APPROVE_RE = re.compile(r'APPROVE\b')
+GH_TEXT_RE = re.compile(r'\bgh\s+(?:pr\s+merge\b|pr\s+review\b.*(?:--approve\b|\s-a\b)|api\b.*'
+                        r'(?:/pulls/[^/\s]+/merge\b|mergePullRequest|enablePullRequestAutoMerge'
+                        r'|/reviews\b.*APPROVE\b))')
+
+
+def gh_denial(tokens):
+    """`gh pr merge`, `gh pr review --approve` y `gh api` de merge o aprobación."""
+    try:
+        start = next(i for i, t in enumerate(tokens) if os.path.basename(t) == 'gh')
+    except StopIteration:
+        return None
+    words = tokens[start + 1:]
+    if words[:2] == ['pr', 'merge']:
+        return 'deny', MSG_B5
+    if words[:2] == ['pr', 'review'] and any(w in ('--approve', '-a') for w in words[2:]):
+        return 'deny', MSG_B5
+    if words[:1] == ['api']:
+        text = ' '.join(words[1:])
+        if GH_API_MERGE_RE.search(text) or ('/reviews' in text and GH_API_APPROVE_RE.search(text)):
+            return 'deny', MSG_B5
+    return None
+
+
 def check_segments(parsed_segments, ctx):
     chained = False
     for tokens in parsed_segments:
-        denial = shell_write(tokens, ctx)
+        denial = shell_write(tokens, ctx) or gh_denial(tokens)
         if denial:
             return denial
         parsed = git_command(tokens, ctx.get('root', os.getcwd()))
