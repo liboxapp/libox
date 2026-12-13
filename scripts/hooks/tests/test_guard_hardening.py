@@ -183,5 +183,79 @@ class Commands(unittest.TestCase):
         self.assertIn('AVISO',out.getvalue())
         self.assertNotIn('SECRET_SENTINEL',out.getvalue())
 
+class ParsingAndInterpreters(unittest.TestCase):
+    """Paso 04: sin fallo en abierto ante error de análisis; heredocs de intérprete; git que escribe."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name).resolve()
+        (self.root / '.git').mkdir()
+        canon = self.root / 'docs/linea-base/X_V2.md'
+        canon.parent.mkdir(parents=True)
+        canon.write_text('canon')
+        self.context = ctx(); self.context['root'] = str(self.root); self.context['env'] = {}
+
+    def decide(self, command):
+        return bash.decide(command, self.context)[0]
+
+    def test_unbalanced_quote_does_not_fail_open(self):
+        prefix = "cat <<'EOF' >/dev/null\nit's\nEOF\n"
+        for command in ('printf x > src/a.ts', 'echo x >> docs/linea-base/X_V2.md',
+                        'echo x | tee scripts/hooks/guard_bash.py', 'git push origin main',
+                        'git commit -m "feat: x" -m "Co-Authored-By: Claude <noreply@anthropic.com>"'):
+            with self.subTest(command=command):
+                self.assertEqual(self.decide(prefix + command), 'deny')
+
+    def test_unbalanced_quote_regex_fallback_on_the_same_line(self):
+        for command in ("echo it's > src/a.ts", "echo it's | tee docs/linea-base/X_V2.md",
+                        "git commit -m it's"):
+            with self.subTest(command=command):
+                self.assertEqual(self.decide(command), 'deny')
+
+    def test_unbalanced_quote_without_writes_still_allowed(self):
+        self.assertEqual(self.decide("cat <<'EOF' >/dev/null\nit's\nEOF\necho ok"), 'allow')
+
+    def test_interpreter_heredoc_body_is_inspected(self):
+        for interpreter in ('python3 -', 'python3', 'node', 'ruby', 'perl'):
+            with self.subTest(interpreter=interpreter):
+                command = interpreter + " <<'EOF'\nopen('src/a.ts','w').write('x')\nEOF"
+                self.assertEqual(self.decide(command), 'deny')
+        self.assertEqual(self.decide("cd x && python3 - <<-EOF\n\topen('src/a.ts','w')\n\tEOF"), 'deny')
+
+    def test_git_checkout_restore_to_protected_paths(self):
+        for command in ('git checkout HEAD~1 -- src/a.ts', 'git checkout main src/a.ts',
+                        'git checkout -- docs/linea-base/X_V2.md',
+                        'git restore --source HEAD~1 docs/linea-base/X_V2.md',
+                        'git restore -s HEAD~1 src/a.ts',
+                        'git restore --source=HEAD~1 scripts/hooks/guard_bash.py',
+                        'git -C docs restore linea-base/X_V2.md'):
+            with self.subTest(command=command):
+                self.assertEqual(self.decide(command), 'deny')
+
+    def test_git_checkout_restore_still_allowed(self):
+        for command in ('git checkout -b feat/x', 'git checkout main', 'git checkout -B x origin/main',
+                        'git checkout -- docs/equipo/x.md', 'git restore docs/equipo/x.md',
+                        'git restore --staged src/a.ts', 'git switch main', 'git status'):
+            with self.subTest(command=command):
+                self.assertEqual(self.decide(command), 'allow')
+
+    def test_git_apply_reads_patch_targets(self):
+        def patch(name, target):
+            (self.root / name).write_text(
+                'diff --git a/{0} b/{0}\n--- a/{0}\n+++ b/{0}\n@@ -1 +1 @@\n-a\n+b\n'.format(target))
+        patch('src.patch', 'src/a.ts')
+        patch('canon.patch', 'docs/linea-base/X_V2.md')
+        patch('os.patch', '.github/workflows/x.yml')
+        patch('docs.patch', 'docs/equipo/x.md')
+        for command in ('git apply src.patch', 'git apply -3 canon.patch', 'git apply --index os.patch',
+                        'git apply docs.patch src.patch'):
+            with self.subTest(command=command):
+                self.assertEqual(self.decide(command), 'deny')
+        for command in ('git apply docs.patch', 'git apply --check src.patch', 'git apply --stat src.patch'):
+            with self.subTest(command=command):
+                self.assertEqual(self.decide(command), 'allow')
+
+
 if __name__ == '__main__':
     unittest.main()
