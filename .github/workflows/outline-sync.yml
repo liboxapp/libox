@@ -16,7 +16,7 @@ permissions:
 jobs:
   check-map:
     name: Every doc is mapped or ignored
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Check outline-map coverage
@@ -41,7 +41,7 @@ jobs:
   sync:
     name: Sync docs to Outline mirror
     needs: check-map
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
