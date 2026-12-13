@@ -99,13 +99,18 @@ registra el backend en **Go** (D-10, que sustituye la ratificación de TypeScrip
 backend), monolito modular sobre PostgreSQL gestionado; el frontend usa Next.js App Router
 y TypeScript. El backend se aloja en Render y usa PostgreSQL 17 desde el
 [2026-10-12](docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-12.md); Trigger.dev
-sigue en evaluación. La integración se detalla en la [adaptación a Go](docs/superpowers/specs/2026-10-02-r0-backend-go-design.md). Los endpoints invocan módulos
+se conserva, ratificado el [2026-10-04](docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-04.md).
+La integración se detalla en la [adaptación a Go](docs/superpowers/specs/2026-10-02-r0-backend-go-design.md). Los endpoints invocan módulos
 separados de dominio. Scalar documentará la API.
 
-L3 V7 sigue siendo el canon registrado; su runtime .NET es la discrepancia que C2
-resolverá emitiendo L3 V8. La ratificación no autoriza editar V7 ni levantar el
-freeze. D1 requiere L3 V8, CI de código y una transición revisada de la política
-que actualmente protege la regla de freeze desde la rama base.
+L3 V7 sigue siendo el canon registrado en el repositorio; su runtime .NET es la
+discrepancia que resolverá la emisión conjunta (L3 V22, numeración rev6). El nombre
+«L3 V8» quedó retirado el
+[2026-10-28](docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-28.md). La ratificación
+no autoriza editar V7 ni levantar el freeze. D1 requiere la emisión conjunta y el acta
+de aceptación (ACT-R6-01), CI de código y una transición revisada de la política
+que actualmente protege la regla de freeze desde la rama base. La base de trabajo
+posterior está fuera del repositorio: ver «Dos líneas base» en [CLAUDE.md](CLAUDE.md).
 
 ### Reglas de backend independientes del proveedor
 
@@ -129,12 +134,20 @@ certifican el ledger ni añaden un umbral de latencia distinto al de L3 §13.2.
 
 ### Proveedores pendientes y preparación
 
-**Drizzle, Supabase e Inngest: a confirmar en C1.** También siguen abiertos auth
-con MFA por rol, almacenamiento privado y rate limiting. Las menciones históricas
-a Supavisor, Upstash o Vercel WAF no constituyen una selección vigente.
+**Confirmados:** Supabase Pro y Vercel Pro para el frontend
+([2026-09-30](docs/superpowers/specs/2026-09-30-r0-c1-design.md)), Trigger.dev y
+autenticación administrada
+([2026-10-04](docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-04.md)), y Render con
+PostgreSQL 17 para el backend Go
+([2026-10-12](docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-12.md)). Ninguna
+herramienta de código queda ratificada por estas elecciones. Los candidatos de ORM y de
+ejecución de trabajos que esta sección nombraba antes no figuran en esas decisiones.
+Siguen abiertos el inventario y la excepción de Auth/KMS, MFA por rol, almacenamiento
+privado y rate limiting. Las menciones históricas a Supavisor, Upstash o Vercel WAF no
+constituyen una selección vigente.
 
 - [ ] Cerrar comparativa de proveedores y acceso transaccional desde el backend.
-- [ ] Emitir esquema L3 V8 con restricciones, roles, particiones y triggers verificados.
+- [ ] Emitir el esquema de la emisión conjunta (L3 V22, numeración rev6) con restricciones, roles, particiones y triggers verificados.
 - [ ] Definir y ensayar backups/restauración contra RPO/RTO acordados.
 - [ ] Configurar ejecución de trabajos y despacho durable de `event_outbox`.
 - [ ] Definir permisos, secretos, almacenamiento de evidencias y política de rate limiting.

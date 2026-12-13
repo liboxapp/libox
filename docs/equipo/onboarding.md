@@ -2,7 +2,7 @@
 title: Onboarding de desarrolladores
 status: vigente
 tags: [equipo, onboarding, claude-code]
-updated: 2026-08-30
+updated: 2026-12-13
 description: Checklist para incorporarte al equipo Libox con el entorno completo funcionando (accesos, repo, Claude Code, lectura obligatoria, flujo diario).
 ---
 
@@ -58,7 +58,8 @@ funcionando. Tiempo estimado: ~30 minutos.
 4. [`CLAUDE.md`](../../CLAUDE.md) (raíz) — reglas firmes y punteros.
 5. [`estilo-documentacion.md`](estilo-documentacion.md) — cómo se escribe.
 6. [`src/CLAUDE.md`](../../src/CLAUDE.md) — reglas de código para cuando se
-   levante el freeze de ASS-002.
+   levante el congelamiento de `src/` (emisión conjunta, acta y D1; ver
+   [`CLAUDE.md`](../../CLAUDE.md)).
 7. Los 8 ADRs históricos de [`docs/archive/decisions/`](../archive/decisions/README.md)
    — contexto de las decisiones; no se reabren sin evidencia nueva.
 
