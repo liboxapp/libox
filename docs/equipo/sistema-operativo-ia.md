@@ -2,7 +2,7 @@
 title: Sistema operativo de IA — cómo trabaja Claude Code en Libox
 status: vigente
 tags: [equipo, claude-code, hooks, skills, agentes, memoria]
-updated: 2026-12-12
+updated: 2026-12-13
 description: Manual humano de la capa operativa de IA del repo — qué carga Claude, qué hace cumplir el harness, qué skills y agentes existen, cómo se orquesta y cómo se extiende.
 ---
 
@@ -32,7 +32,7 @@ guards, skills y agentes. Diseño completo en el
 2. Lee [`docs/README.md`](../README.md); identifica la zona que vas a tocar. La rule de
    esa zona se carga sola cuando abres un archivo de ella.
 3. Si existe un skill para la tarea, úsalo: `/libox-versionar-doc`, `/libox-registrar-hallazgo`,
-   `/libox-pr`; `/libox-outline-sync` lo dispara solo un humano.
+   `/libox-pr`. El espejo automático hacia Outline se retiró el 2026-12-13.
 4. Para trabajo sustancial, delega en un agente (siguiente sección) y verifica su resultado.
 5. Integra con `libox-pr`. `main` solo recibe PRs con rebase-and-merge.
 
