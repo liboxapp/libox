@@ -43,9 +43,11 @@ MSG_E1 = (
     "Válvula de escape solo con acuerdo explícito: LIBOX_PERMITIR_INPLACE=1."
 )
 MSG_E2 = (
-    "🚫 `{path}` está congelado hasta D1 (emisión conjunta y acta).\n"
-    "No se crea ni extiende código hasta entonces (ver CLAUDE.md y .claude/rules/src-congelado.md). "
-    "Excepción autorizada para la sesión (no exime el CI): LIBOX_DESCONGELAR_SRC=1."
+    "🚫 `{path}` (ruta resuelta desde la raíz del proyecto) está congelado hasta D1 "
+    "(emisión conjunta y acta).\n"
+    "Durante el freeze solo se escribe en la allowlist de documentación e infraestructura "
+    "(ver CLAUDE.md y .claude/rules/src-congelado.md). LIBOX_DESCONGELAR_SRC=1 solo actúa si "
+    "se fijó, con autorización, al lanzar Claude Code; no exime el CI."
 )
 MSG_E3 = (
     "🚫 El contenido nuevo de `{path}` menciona un nombre legacy (Sortibox/ALAZAR). "
@@ -103,7 +105,10 @@ def decide(tool_input: dict, root: str, env: Dict[str, str],
             base = key.rsplit('/', 1)[-1]
             if is_os(key):
                 if env.get('LIBOX_EDITAR_OS') != '1':
-                    return 'deny', 'E4: OS protegido. Cambio autorizado requiere LIBOX_EDITAR_OS=1 (con aviso).'
+                    return 'deny', ('E4: ruta del OS protegida (hooks, reglas, agentes, skills, CI o settings). '
+                                    'LIBOX_EDITAR_OS=1 solo actúa si estaba en el entorno al lanzar Claude Code; '
+                                    'declarada en settings.local.json no llegó a los hooks en la app de escritorio. '
+                                    'En esta sesión, entregue el cambio a Diego como parche con su prueba.')
                 print('AVISO: LIBOX_EDITAR_OS=1 permite modificar el OS; CI sigue obligatorio.', file=sys.stderr)
             documentation = key.startswith('src/') and base == 'claude.md'
             frozen = (not documentation and (key == 'src' or key.startswith('src/')
