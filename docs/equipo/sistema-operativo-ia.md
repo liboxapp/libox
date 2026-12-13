@@ -2,7 +2,7 @@
 title: Sistema operativo de IA — cómo trabaja Claude Code en Libox
 status: vigente
 tags: [equipo, claude-code, hooks, skills, agentes, memoria]
-updated: 2026-10-28
+updated: 2026-12-12
 description: Manual humano de la capa operativa de IA del repo — qué carga Claude, qué hace cumplir el harness, qué skills y agentes existen, cómo se orquesta y cómo se extiende.
 ---
 
@@ -26,7 +26,9 @@ guards, skills y agentes. Diseño completo en el
 ## Cómo trabaja una sesión
 
 1. Al arrancar, dos hooks imprimen el digest de actividad del equipo y el estado del OS
-   (rama, freeze de `src/`, `verify_corpus`).
+   (rama, freeze de `src/`, `verify_corpus`). Los dos leen el checkout principal: en un
+   worktree informan la rama y el verificador de ese checkout, no los del worktree.
+   `verify_corpus` cubre `docs/linea-base`, no los paquetes `revN` que viven fuera del repo.
 2. Lee [`docs/README.md`](../README.md); identifica la zona que vas a tocar. La rule de
    esa zona se carga sola cuando abres un archivo de ella.
 3. Si existe un skill para la tarea, úsalo: `/libox-versionar-doc`, `/libox-registrar-hallazgo`,
@@ -64,13 +66,16 @@ veredicto aprobar/cambios).
 | E2 | escribir fuera del allowlist de documentación/infraestructura durante el freeze C2/D1; incluye `src/**`, scaffold y `vitest.config.ts`; `src/**/CLAUDE.md` exento | `LIBOX_DESCONGELAR_SRC=1` solo con autorización; no exime CI. |
 | E3 | escribir Sortibox/ALAZAR en contenido nuevo fuera de los archivos que enuncian la regla (`CLAUDE.md`, `CONTRIBUTING.md`, `.claude/rules\|agents\|skills`, `docs/equipo`, `docs/superpowers`) y de `docs/archive/` | `LIBOX_PERMITIR_LEGACY=1` (solo con acuerdo explícito). |
 
-| E4 | modificar hooks, políticas CI, scripts de auditoría, settings, rules, agentes o skills | `LIBOX_EDITAR_OS=1`, con autorización y aviso en stderr. |
+| E4 | modificar `scripts/hooks/`, `scripts/ci/`, `scripts/audit/`, `.claude/rules`, `.claude/agents`, `.claude/skills` o los settings. No cubre `.github/workflows/`, `scripts/team_digest.py`, las reglas hookify, `verify_corpus.py` ni `CLAUDE.md` | `LIBOX_EDITAR_OS=1`, con autorización y aviso en stderr. |
 
 | E5 | sobrescribir un informe existente bajo `docs/audits/<run-id>/` | Ninguna; crear otro intento. Excluye manifest, checks y codex-prompt. |
 
 Las variables se ponen en el entorno al lanzar Claude Code o en `"env"` de
 `.claude/settings.local.json` (personal, gitignorado). Un fallo interno de un guard nunca
 bloquea: ante error, permite con **AVISO** visible, sin volcar el payload.
+No hay autorización a mitad de sesión: la variable se lee al lanzar Claude Code. Si una
+sesión necesita tocar una ruta de E4, o se relanza con la variable o entrega el cambio a
+Diego como parche con su prueba.
 
 Se comprueban rutas léxicas y reales, worktrees y mayúsculas. La inspección de Bash
 no ejecuta el comando: reconoce formas Git y escrituras obvias; no es un parser
@@ -78,6 +83,26 @@ completo ni un sandbox. Un script opaco puede eludir la heurística. Codex no ej
 estos hooks automáticamente; aplica las mismas reglas y los checks de CI.
 Los timeouts de hooks son 15 s (edición/digest), 35 s (estado) y 45 s (Bash);
 Bash reserva 35 s para sus comprobaciones y limita la verificación del corpus a 20 s.
+
+### Límites conocidos
+
+Los encontró el audit del harness del 2026-12-12 (run `20261212-harness`). Sus correcciones
+son parches con prueba que aplica Diego, porque tocan rutas de E4.
+
+- **Los hooks corren desde el checkout principal**, con el código de la rama que tenga. Un
+  arreglo integrado en `main` no actúa hasta actualizar ese checkout.
+- **`guard_bash` bloquea de más.** En la sesión auditada bloqueó 20 órdenes y ninguna escribía
+  en una zona protegida. Toma por ruta cualquier literal entre comillas de una orden de
+  intérprete que contenga `open(` o `write`, y analiza el cuerpo de un heredoc como shell.
+- **Y bloquea de menos.** No ve un script guardado en un archivo (`python3 archivo.py`), el
+  cuerpo de un heredoc de intérprete, `git checkout <ref> -- <ruta>`, `git restore` ni
+  `git apply`. Las herramientas MCP no pasan por ningún guard.
+- **Fuera del repositorio no hay guards.** Los paquetes `LIBOX_LINEA_BASE_INTEGRADA_revN`
+  viven en una carpeta local y E1 no los protege.
+- **CI no vigila las rutas de E4.** `protected-paths` cubre el canon y `src/`; para hooks,
+  reglas, agentes y workflows la única barrera es local.
+
+Por eso la barrera común es el CI y la decisión de integrar, que es de Diego.
 
 ## Memoria: qué va dónde
 
