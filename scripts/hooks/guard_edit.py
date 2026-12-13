@@ -2,7 +2,7 @@
 """Guard PreToolUse (matcher Edit|Write|MultiEdit|NotebookEdit) del OS de IA de Libox. Python 3.9+.
 
   E1  bloquea editar in-place un archivo versionado (_V<n> o -V<n>) existente en docs/linea-base/
-  E2  bloquea escribir en src/** o en la config del scaffold hasta el cierre C2/D1
+  E2  bloquea escribir en src/** o en la config del scaffold hasta D1
   E3  bloquea contenido nuevo con nombres legacy (Sortibox/ALAZAR) fuera de la allowlist
 Válvulas de escape por entorno: LIBOX_PERMITIR_INPLACE=1, LIBOX_DESCONGELAR_SRC=1,
 LIBOX_PERMITIR_LEGACY=1, LIBOX_EDITAR_OS=1.
@@ -43,8 +43,8 @@ MSG_E1 = (
     "Válvula de escape solo con acuerdo explícito: LIBOX_PERMITIR_INPLACE=1."
 )
 MSG_E2 = (
-    "🚫 `{path}` está congelado: TypeScript ratificado por ASS-002; cierre C2/D1 pendiente.\n"
-    "No se crea ni extiende código hasta cerrarlo (ver .claude/rules/src-congelado.md). "
+    "🚫 `{path}` está congelado hasta D1 (emisión conjunta y acta).\n"
+    "No se crea ni extiende código hasta entonces (ver CLAUDE.md y .claude/rules/src-congelado.md). "
     "Excepción autorizada para la sesión (no exime el CI): LIBOX_DESCONGELAR_SRC=1."
 )
 MSG_E3 = (
