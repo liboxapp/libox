@@ -2,7 +2,7 @@
 title: Libox — Índice del wiki
 status: vigente
 tags: [libox, wiki, indice, linea-base]
-updated: 2026-12-13
+updated: 2026-12-14
 description: Índice del canon del repo, trabajo C1/R0 y reconciliación de documentación recibida en Cowork.
 ---
 
@@ -27,6 +27,8 @@ Render para el backend Go, en lugar de Vercel, y PostgreSQL 17. Las
 [decisiones del 13/12](superpowers/specs/c1-l3-v8/decisiones-2026-12-13.md) aceptan
 1,25× como suelo general en lugar de 1,45, confirman las 17 propuestas técnicas de rev9
 y fijan lo técnico de los prototipos de Adrián. Constan en el paquete rev10, emitido ese día.
+Las [decisiones del 14/12](superpowers/specs/c1-l3-v8/decisiones-2026-12-14.md) cierran los
+433 asuntos técnicos del censo de rev10. Constan en el paquete rev11, que mide 77,2 %.
 
 ## Mapa
 
