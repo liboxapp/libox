@@ -24,8 +24,9 @@ verificador del repositorio no los cubre: cada paquete trae el suyo.
 Diego ratificó el 04/10 conservar Trigger.dev, Auth administrada, mínimo 1,45,
 auditabilidad general con mayor detalle sensible y US$250/mes. El mínimo de 1,45 no es
 cifra vigente: quedó como reserva C-1 en la emisión conjunta, y el 2026-12-12 Adrián ratificó
-1,25× como suelo general (doc 20 de Outline). Falta que Diego diga si mantiene la
-discrepancia. La garantía
+1,25× como suelo general (doc 20 de Outline). Diego lo aceptó el 2026-12-13, junto con las
+17 propuestas técnicas de rev9
+([registro](docs/superpowers/specs/c1-l3-v8/decisiones-2026-12-13.md)). La garantía
 del sorteo quedó sustituida el 27/10: bajo el mínimo se cancela
 ([registro](docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-27.md)). El 12/10 eligió Render para alojar el backend Go,
 en lugar de Vercel, y PostgreSQL 17. Aplicar los registros

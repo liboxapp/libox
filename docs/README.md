@@ -23,7 +23,10 @@ general y presupuesto. La garantía del sorteo quedó
 [sustituida el 27/10](superpowers/specs/c1-l3-v8/decisiones-2026-10-27.md): bajo el
 mínimo se cancela. Las
 [decisiones del 12/10](superpowers/specs/c1-l3-v8/decisiones-2026-10-12.md) eligen
-Render para el backend Go, en lugar de Vercel, y PostgreSQL 17.
+Render para el backend Go, en lugar de Vercel, y PostgreSQL 17. Las
+[decisiones del 13/12](superpowers/specs/c1-l3-v8/decisiones-2026-12-13.md) aceptan
+1,25× como suelo general en lugar de 1,45, confirman las 17 propuestas técnicas de rev9
+y fijan lo técnico de los prototipos de Adrián.
 
 ## Mapa
 
