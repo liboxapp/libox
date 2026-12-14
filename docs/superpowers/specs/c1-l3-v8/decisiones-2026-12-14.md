@@ -11,7 +11,9 @@ description: Diego fija la meta del 90 %, contesta una a una 37 decisiones técn
 Origen: respuestas de Diego del 2026-12-14 al censo de rev10, la lectura completa del
 paquete hecha el 13/12. El censo encontró 1.017 huecos en 745 asuntos; 433 eran decisiones
 técnicas de Diego. Los documentos que se citan son los de los paquetes rev10 y rev11, que
-viven fuera del repositorio. Sigue al [registro del 13/12](decisiones-2026-12-13.md).
+viven fuera del repositorio. Sigue al [registro del 13/12](decisiones-2026-12-13.md) y
+continúa en la [segunda tanda](decisiones-2026-12-14-b.md) del mismo día, que decide lo
+técnico de la segunda lectura y cierra tres de los puntos que aquí quedan abiertos.
 
 ## Meta y proceso
 
