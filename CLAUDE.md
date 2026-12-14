@@ -15,8 +15,8 @@ Ver la [adaptación a Go](docs/superpowers/specs/2026-10-02-r0-backend-go-design
 
 **Dos líneas base.** `docs/linea-base/` es la del repositorio, emitida en agosto (Registro V6,
 PRD V9, L3 V7): es la que comprueba `verify_corpus.py`. La base de trabajo son los paquetes
-`LIBOX_LINEA_BASE_INTEGRADA_revN`, que viven fuera del repositorio. El último es rev11
-(2026-12-14: PRD V27, L3 V26, Registro V29) y rige cuando se firme el acta ACT-R6-01. El
+`LIBOX_LINEA_BASE_INTEGRADA_revN`, que viven fuera del repositorio. El último es rev12
+(2026-12-14: PRD V28, L3 V27, Registro V30) y rige cuando se firme el acta ACT-R6-01. El
 verificador del repositorio no los cubre: cada paquete trae el suyo.
 
 ## Decisiones posteriores — 2026-10-04 y 2026-10-12
@@ -28,7 +28,9 @@ cifra vigente: quedó como reserva C-1 en la emisión conjunta, y el 2026-12-12 
 17 propuestas técnicas de rev9
 ([registro](docs/superpowers/specs/c1-l3-v8/decisiones-2026-12-13.md)); rev10 lo recoge. El
 2026-12-14 decidió los 433 asuntos técnicos del censo de rev10
-([registro](docs/superpowers/specs/c1-l3-v8/decisiones-2026-12-14.md)); rev11 los recoge. La garantía
+([registro](docs/superpowers/specs/c1-l3-v8/decisiones-2026-12-14.md)); rev11 los recoge. Ese
+mismo día decidió los 211 de la segunda lectura
+([registro](docs/superpowers/specs/c1-l3-v8/decisiones-2026-12-14-b.md)); rev12 los recoge. La garantía
 del sorteo quedó sustituida el 27/10: bajo el mínimo se cancela
 ([registro](docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-27.md)). El 12/10 eligió Render para alojar el backend Go,
 en lugar de Vercel, y PostgreSQL 17. Aplicar los registros
@@ -80,7 +82,7 @@ criterios de aceptación (leer el diff, correr los checks), sin repetir el traba
 **ASS-001** (custodia del dinero) sigue abierta. **ASS-002** se ratificó
 a TypeScript (doc 20 de Outline, revisión 23); **D-10 la sustituye para el backend
 por Go** (2026-10-02), registrada en el doc 20 como CHANGE-006. Consta en la base de trabajo
-(L3 V26, rev11); en el canon del repositorio (L3 V7) no, y falta completar D1. Supabase Pro y Vercel Pro (frontend) fueron confirmados el 2026-09-30;
+(L3 V27, rev12); en el canon del repositorio (L3 V7) no, y falta completar D1. Supabase Pro y Vercel Pro (frontend) fueron confirmados el 2026-09-30;
 conservar Trigger.dev quedó ratificado el 2026-10-04, y Render para el backend Go y
 PostgreSQL 17, el 2026-10-12 ([registro](docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-12.md)).
 ACT-R6-07, aprobado el 2026-10-18: frontend Next.js 16/TypeScript con Turbopack en
