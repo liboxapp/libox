@@ -1,9 +1,9 @@
 ---
 title: Decisiones de Diego del 13 de diciembre
 status: aprobado
-tags: [decisiones, rev9, l3, esquema, bateria, t-22, g4, g31, f3-2]
+tags: [decisiones, rev9, rev10, l3, esquema, bateria, t-22, g4, g31, f3-2]
 updated: 2026-12-13
-description: Diego acepta 1,25× como suelo general, confirma las 17 propuestas técnicas de rev9, fija diez decisiones técnicas sobre los prototipos de Adrián y propone rev9 como base de trabajo.
+description: Diego acepta 1,25× como suelo general, confirma las 17 propuestas técnicas de rev9, fija diez decisiones técnicas sobre los prototipos de Adrián y pide emitir rev10, que las inscribe.
 ---
 
 # Decisiones del 13 de diciembre de 2026
@@ -18,8 +18,9 @@ que vive fuera del repositorio; los números entre paréntesis son líneas de es
    (doc 20 de Outline). Se cierra la reserva C-1 y el mínimo de 1,45 del
    [04/10](decisiones-2026-10-04.md) deja de sostenerse como discrepancia. El esquema V20
    ya aplica 1,25× como suelo derivado de la comisión del 20 %.
-2. **rev9 es la base de trabajo hasta que se firme el acta ACT-R6-01.** Es la posición de
-   Diego; falta que Adrián la confirme. El paquete quedó subido a Outline para él.
+2. **La base de trabajo es el último paquete emitido, hasta que se firme el acta
+   ACT-R6-01.** Diego propuso rev9 y, ese mismo día, pidió emitir rev10 con estas
+   decisiones dentro: desde su emisión la base es rev10. Falta que Adrián lo confirme.
 3. **Estado del arranque.** No existe otro repositorio ni otra rama con código del
    backend, y ninguno de los bloques A5, B6, D14, H38 y H34 ha empezado: `src/` sigue
    congelado hasta la emisión conjunta, el acta y D1.
@@ -59,7 +60,7 @@ decisiones:
 |---|---|
 | T-22 | La captura del saldo (`t22_capturar`) va en la base: el bloqueo de la fila y la lectura del saldo quedan juntos |
 | T-22 | Las incidencias de L-04 se registran en una tabla, y la alerta sale de ella |
-| Integración | La conciliación de la reserva es condición del desembolso en el esquema |
+| Integración | La conciliación económica es condición del desembolso y se impone en el esquema (la brecha INT-1 de su paquete) |
 | G4 | El origen de una retención lleva clave ajena real: tabla de hechos o una columna por tipo de origen |
 | G4 | Que G5 dependa de que exista configuración del mercado es un defecto de V20, no una intención |
 | G31 | `promo_discount_total` se deriva de las órdenes |
@@ -68,14 +69,17 @@ decisiones:
 | F3-2 | Se retira `ux_redraw_raffle`: la unicidad pasa a ser de sorteo y posición |
 | Todos | El orden de disparo se fija con una convención de nombres escrita en L3 |
 
-Los nombres definitivos los pone Diego al escribir el SQL.
+Los nombres definitivos los pone Diego al escribir el SQL. Dos precisiones al llevarlas a
+rev10: las dos de F3-2 quedan condicionadas a que Adrián registre el cambio de INV-24 y
+RN-108.6, porque su Registro aprueba la dirección y pide no registrarla todavía; y la
+convención de nombres del orden de disparo está por escribir (L3 V25 §1.1).
 
 ## Batería
 
 La batería del esquema V20 se lleva a la próxima emisión con los dos arreglos de los
 ayudantes y las 13 pruebas corregidas. Da 400 de 400 en PostgreSQL 16.15 y 17.11, y al
 borrar objetos del esquema uno a uno detecta 141 de 744, frente a 121 de la emitida. No
-cambia el esquema.
+cambia el esquema. En rev10 es `tests_v21.sql`.
 
 ## Lo que no se decide aquí
 
@@ -89,5 +93,7 @@ cambia el esquema.
 
 ## Efecto
 
-No cambia `docs/linea-base/` ni `src/`. Estas decisiones se inscriben en la próxima
-emisión del paquete, que es donde pasan a ser canon de trabajo.
+No cambia `docs/linea-base/` ni `src/`. Estas decisiones quedaron inscritas el mismo 13/12
+en el paquete rev10 (PRD V26, L3 V25, Registro V28 §5.6, como DEC-2026-12-13), que es donde
+pasan a ser canon de trabajo. rev10 recoge además lo que Adrián registró el 12/12: las once
+medidas de la Fase 6, G4 reforzada y el tipo de cambio de los topes.
