@@ -24,7 +24,8 @@ Adaptación L3/Go, validación del despliegue y frontera de workflows pendientes
 El inventario/excepción Auth/KMS y la integración de identidad/autorización
 siguen en diseño. El mínimo económico de 1,45 no es cifra vigente: quedó como reserva C-1
 en la emisión conjunta, y el 2026-12-12 Adrián ratificó 1,25× como suelo general (doc 20 de
-Outline); falta que Diego diga si mantiene la discrepancia. Garantía del sorteo sustituida el 27/10
+Outline); Diego lo aceptó el 2026-12-13
+([registro](docs/superpowers/specs/c1-l3-v8/decisiones-2026-12-13.md)). Garantía del sorteo sustituida el 27/10
 (bajo el mínimo se cancela; [registro](docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-27.md)).
 Toda operación debe ser auditable, con mayor detalle en las sensibles.
 Supabase Pro + Trigger.dev + Vercel Pro (frontend) confirmados en C1; la
