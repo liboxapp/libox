@@ -58,15 +58,15 @@ cualquiera; la batería dice en su cabecera en qué sitio se cambia cada una.
 - **DF-08 · Documentos legales.** Cómo sabe `ck_lra_subject` que el requisito es de lanzamiento.
 - **DF-09 · Organizadores.** La lista de afectados por una conmutación.
 
-**Son de Adrián, y no se le han planteado todavía:**
+**Son de Adrián, y se le plantearon ese mismo día, con permiso de Diego:**
 
-- **DF-06, la otra parte.** Qué superficies del PRD son la vía de una función no conmutable
+- **DF-06, la otra parte: decisión nueva MERC-20.** Qué superficies del PRD son la vía de una función no conmutable
   y no pueden entrar al catálogo. Toca derechos del usuario. La L3 pone como ejemplo de
   superficie conmutable la de la elección de devolución. Valor por defecto: no se dan de
   alta las de tickets, detalle de participación, límites y autoexclusión, saldo de
   reembolso, reclamo de premio y elección de devolución.
 - **DF-11.** Qué pasa con un mercado abierto cuando vence su acreditación de lanzamiento.
-  Va con la decisión del piloto sobre el vencimiento de una acreditación ya usada.
+  Se añadió a MERC-04, la decisión del piloto sobre el vencimiento de una acreditación ya usada.
 
 ## Efectos y límites
 
