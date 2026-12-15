@@ -87,8 +87,9 @@ tablas que no tienen ninguna clave. Frente al
 [Backlog V3](../linea-base/LIBOX_BACKLOG_MVP_V3.md), el orden general coincide; la compra
 depende de los documentos legales, que en V3 no tienen épica.
 
-**Módulo en turno desde el 2026-12-15: Mercado y configuración.** Es el piloto. Tiene 19
-decisiones abiertas: 15 de Adrián y 4 de terceros; 7 no reversibles.
+**Módulo en turno desde el 2026-12-15: Mercado y configuración.** Es el piloto. Su lista
+nació con 19 decisiones: 15 de Adrián y 4 de terceros; 7 no reversibles. El recuento del
+día está en la lista, no aquí.
 
 ## Qué hace cada sesión
 
