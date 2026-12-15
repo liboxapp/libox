@@ -138,4 +138,5 @@ El informe, los scripts que lo rehacen y el estado vivo están fuera del reposit
 (`piloto_MERC_decisiones.csv`), el contador de pospuestas (`pospuestos.csv`), las decisiones
 pasadas a otro módulo (`reasignadas.csv`) y los 30 huecos para el etiquetado a ciegas. La
 lista se publica también en Outline, que es lo único que alcanza el agente de Adrián; si
-las dos discrepan, manda el archivo.
+las dos discrepan, manda el archivo. Lo decidido el 2026-12-15 sobre el piloto consta en
+[su registro](../superpowers/specs/c1-l3-v8/decisiones-2026-12-15.md).
