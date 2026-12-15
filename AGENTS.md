@@ -5,6 +5,12 @@ El corpus y el scaffold conservan sus restricciones de cambio.
 Para auditorías usa `.claude/skills/libox-system-design-audit/SKILL.md` en modo
 revisor Codex y `docs/equipo/ai-audit-harness.md`. No simules revisiones de Claude.
 
+## Módulo en turno
+
+Se decide y se trabaja solo lo del módulo en turno; lo no reversible, antes de
+programar. No abras rondas para subir el porcentaje del canon. Lee
+[la regla](docs/equipo/modulo-en-turno.md) antes de proponer trabajo documental.
+
 ## Stack y controles para Codex
 
 Backend **Go** y frontend **TypeScript/Next.js**, por decisión final de Diego
