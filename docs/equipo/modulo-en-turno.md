@@ -2,7 +2,7 @@
 title: Módulo en turno
 status: vigente
 tags: [equipo, decisiones, modulos, backlog, proceso]
-updated: 2026-12-14
+updated: 2026-12-15
 description: Regla de trabajo de Diego y Adrián. Se decide y se trabaja el módulo que toca construir, no el porcentaje del canon; qué se decide antes de programar y qué se deja con valor por defecto y plazo.
 ---
 
@@ -20,8 +20,13 @@ por defecto corren desde que él acepte la regla: su decisión de negocio preval
    depende. Cambiar el orden es una decisión de Diego y Adrián, y se anota.
 2. **Se decide lo del módulo en turno, y nada más.** Un hueco de otro módulo se anota en la
    lista de ese módulo y espera. No se abren rondas para «cerrar huecos del canon».
-3. **Una decisión pertenece al primer módulo que la necesita para construirse.** Si trata de
-   otro módulo, se anota también en la lista de ese otro: uno de cada tres huecos cruza.
+3. **Una decisión pertenece al primer módulo que la necesita para construirse.** La
+   necesita el módulo cuyas tablas, o lo que su SQL impone, cambian con la respuesta: se
+   mira qué cambia, no de qué tema trata. Si la pieza que la aplica lee tablas de varios
+   módulos, se escribe en el turno del último de ellos, y a ese pertenece la decisión. Si
+   trata de otro módulo, se anota también en la lista de ese otro: uno de cada tres huecos
+   cruza. Una decisión que resulta no ser del módulo en turno pasa a la lista del suyo con
+   el porqué anotado, y vuelve si hace falta al construir este.
 4. **Cada decisión abierta lleva cuatro datos:** quién decide, si es reversible, un valor
    por defecto y un plazo.
 5. **Plazos.** Cinco días hábiles para Diego y para Adrián desde que el módulo entra en
@@ -124,9 +129,13 @@ La regla se comprobó el 2026-12-14 sobre el censo de rev11, el esquema V20 y el
 - De 40 decisiones técnicas ya tomadas, sacadas al azar de 433, 7 bloqueaban programar su
   módulo y 33 podían esperar. La clasificación es de un solo lector.
 - El 43 % de lo abierto no es reversible: a Adrián y a los terceros la regla les alivia menos.
+- Al preparar las pruebas del piloto, el 2026-12-15, 12 de sus 18 decisiones abiertas
+  resultaron no cambiar ninguna de sus once tablas: la lista se había armado por tema.
+  Pasaron a la lista de su módulo, y el punto 3 dice desde entonces cómo se comprueba.
 
 El informe, los scripts que lo rehacen y el estado vivo están fuera del repositorio, en
 `Cowork station/modulo-en-turno/`: la lista del módulo en turno
-(`piloto_MERC_decisiones.csv`), el contador de pospuestas (`pospuestos.csv`) y los 30 huecos
-para el etiquetado a ciegas. La lista se publica también en Outline, que es lo único que
-alcanza el agente de Adrián; si las dos discrepan, manda el archivo.
+(`piloto_MERC_decisiones.csv`), el contador de pospuestas (`pospuestos.csv`), las decisiones
+pasadas a otro módulo (`reasignadas.csv`) y los 30 huecos para el etiquetado a ciegas. La
+lista se publica también en Outline, que es lo único que alcanza el agente de Adrián; si
+las dos discrepan, manda el archivo.
