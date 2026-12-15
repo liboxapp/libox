@@ -22,6 +22,10 @@ que viven fuera del repositorio. Sigue al
 2. **Diego contesta 29 uno a uno.** Acepta la respuesta recomendada en 27 y elige otra en
    dos: D2-G187 y D2-G49.
 3. **Diego aprueba en bloque las otras 182** y con eso se redacta y se emite rev12.
+4. **Con la medición delante, Diego autoriza enviar a Adrián** sus asuntos nuevos de la
+   segunda lectura y el aviso de que rev12 sustituye a rev11. Hecho ese día, por documento
+   y comentario en Outline: 64 de los 66 asuntos, con las citas sobre rev12 y cada pregunta
+   cotejada antes con rev12.
 
 ## Las 29 decisiones contestadas una a una
 
@@ -81,8 +85,14 @@ alternativa, queda en el trabajo de rev12, fuera del repositorio.
 ## Lo que no se decide aquí
 
 - **El negocio.** En la segunda lectura, lo de Adrián son 162 asuntos: 96 ya estaban en su
-  lista y 66 son nuevos, sin enviar. rev12 lleva 127 marcas `[PENDIENTE ADRIÁN]`; rev11
-  llevaba 87.
+  lista y 66 son nuevos. De los nuevos se le enviaron 64: uno lo cierra rev12 y otro lo
+  contestó él ese día. rev12 lleva 127 marcas `[PENDIENTE ADRIÁN]`; rev11 llevaba 87.
+- **Lo que Adrián contestó el 14/12 y rev12 no recoge:**
+  - entregó la lista de los hallazgos del 02/12, que la primera tanda le pedía (DA-G5), y
+    propone cerrar US-190 confirmando dos de sus ocho bloques, descartando una medición ya
+    retirada y dejando el resto como no contrastado. Lo decide Diego;
+  - su agente publicó una propuesta para los seis asuntos que bloqueaban en la medición de
+    rev11. Tres son los que bloquean en la de rev12. Son propuestas: falta su decisión.
 - **El SQL.** rev12 rotula 469 requisitos para el esquema y 68 para el contrato. Los escribe
   Diego a mano. El esquema, la batería y las refutaciones siguen siendo los de rev10.
 - **Lo de terceros.** Hay 74 preguntas preparadas, 24 de ellas nuevas. No se han enviado.
