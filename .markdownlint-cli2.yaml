@@ -30,3 +30,7 @@ ignores:
   - "docs/linea-base"   # corpus canónico congelado: se emite verbatim por versiones
                         # (CD-10/CD-11); su coherencia la valida verify_corpus.py,
                         # no el lint de estilo del wiki
+  - "docs/audits"   # runs de auditoría: sus informes son inmutables (guard E5, sin
+                    # excepción) y se versionan tal como quedaron al cierre, así que
+                    # un defecto de estilo no se puede corregir. Sus enlaces los
+                    # sigue validando el job `links`
