@@ -1,9 +1,9 @@
 ---
-title: Decisiones del 15 de diciembre — módulo en turno y dudas de forma del piloto
+title: Decisiones del 15 de diciembre — módulo en turno, dudas de forma del piloto y cierre de bloqueos
 status: vigente
-tags: [decisiones, modulo-en-turno, piloto, mercado, esquema, l3, delegacion]
+tags: [decisiones, modulo-en-turno, piloto, mercado, esquema, l3, delegacion, bloqueos]
 updated: 2026-12-15
-description: Diego pasa a su módulo 12 decisiones del piloto, precisa el punto 3 de la regla y delega las dudas técnicas de forma. Quedan anotadas las 11 que decidió el agente por esa delegación, las que pasan a otro módulo y las que son de Adrián.
+description: Diego pasa a su módulo 12 decisiones del piloto, precisa el punto 3 de la regla y delega las dudas técnicas de forma. Por la tarde decide cerrar los bloqueos; el SQL del módulo se escribe ya y rev12 queda fija hasta construirlo.
 ---
 
 # Decisiones del 15 de diciembre de 2026
@@ -68,8 +68,45 @@ cualquiera; la batería dice en su cabecera en qué sitio se cambia cada una.
 - **DF-11.** Qué pasa con un mercado abierto cuando vence su acreditación de lanzamiento.
   Se añadió a MERC-04, la decisión del piloto sobre el vencimiento de una acreditación ya usada.
 
+## Por la tarde: cerrar los bloqueos
+
+Origen: Diego pidió analizar la forma de trabajo, porque sentía que cada respuesta traía diez
+preguntas, y con el resultado decidió por preguntas ese mismo día. El análisis, sus datos y
+sus scripts están en `Cowork station/analisis-enfoque-2026-12-15/`. Las respuestas literales
+están en `Cowork station/modulo-en-turno/decisiones_2026-12-15_bloqueos.md`.
+
+| N | Decisión de Diego | Qué supone |
+|---|---|---|
+| 1 | El SQL del módulo en turno se escribe ya, fuera de `src/` | El congelamiento cubre `src/`, no el esquema, que vive en el paquete |
+| 2 | El SQL de «Mercado y configuración» estará el viernes 18/12 | Es la primera fecha comprometida con Adrián, que las pidió el 03/12 |
+| 3 | Sin capital de exposición configurado, la compuerta de exposición veta | Tener capital pasa a ser requisito para abrir el mercado |
+| 4 | rev12 queda fija como base de trabajo | No se emite otro paquete hasta construir el módulo |
+| 5 | Las dos consultas al abogado del módulo le competen a Adrián | Se le pasan con el correo redactado |
+| 6 | A terceros, solo lo de los módulos de los turnos 1 y 2 | Son 33 preguntas: abogado 15, contador 10, adquirente 5 y otros 3 |
+| 7 | Pedir a Adrián fecha para el acta | Con ASS-001 ratificada por los socios en la misma sesión |
+
+A Adrián se le publicó ese día, con el texto que Diego aprobó: las decisiones 1 a 4, cinco
+preguntas cortas (MERC-20, MERC-04, RN-150, confirmar rev12 y fecha del acta) y las 33
+preguntas a terceros, para que diga quién las envía.
+
+**Lo que midió el análisis:**
+
+- **Las preguntas técnicas convergen.** Por cada respuesta de la primera ronda salió media
+  pregunta en la segunda: 433 y después 211.
+- **Son diseño real.** En una muestra de 40 respuestas, 36 fijan algo que hay que construir.
+- **Nada de eso se ha construido.** El esquema V20 es el mismo archivo de rev6 a rev12, y los
+  requisitos que el texto deja para escribir a mano pasan de 37 en rev10 a 539 en rev12.
+- **El porcentaje no lo registra.** De 77,2 a 76,5, con un margen de ±3,7 puntos.
+
+La recomendación de cerrar los bloqueos fue un juicio del agente. La regla que fijó antes de
+abrir los datos no decidía, por una ambigüedad suya, y así consta en el análisis.
+
 ## Efectos y límites
 
+- **rev12 queda fija.** Las cuatro decisiones de Adrián del 14/12 y las de este registro
+  entran en la emisión posterior al módulo.
+- **El veto no cambia la batería del módulo en turno.** La tabla del capital de exposición
+  no existe en el esquema V20. El requisito se escribe en el turno del módulo que la traiga.
 - **Objetos que el canon no nombraba:** la tabla `market_capabilities` y los códigos
   `ERR_MARKET_CONFIG_GAP` y `ERR_MARKET_CONFIG_INVALID`. Entran en la L3 con su siguiente
   versión. No se emite un paquete para escribirlos: hasta entonces constan aquí y en la
@@ -77,4 +114,5 @@ cualquiera; la batería dice en su cabecera en qué sitio se cambia cada una.
 - **Las pruebas en rojo no se han ejecutado contra una implementación,** porque no existe.
   Sí se comprobó que todas las sentencias se ejecutan.
 - **No cambia** las zonas sin generación asistida, ni los congelamientos de `src/` y de
-  `docs/linea-base/`: el SQL del módulo lo escribe Diego.
+  `docs/linea-base/`: el SQL del módulo lo escribe Diego. La decisión 1 de la tarde no
+  levanta el de `src/`, que sigue esperando la emisión conjunta, el acta y D1.
