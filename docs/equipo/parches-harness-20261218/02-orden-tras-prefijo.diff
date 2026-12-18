@@ -1,0 +1,299 @@
+diff --git a/scripts/hooks/guard_bash.py b/scripts/hooks/guard_bash.py
+index bc332b6..e40ab82 100644
+--- a/scripts/hooks/guard_bash.py
++++ b/scripts/hooks/guard_bash.py
+@@ -35,27 +35,52 @@ CANON_FILES = {'verify_corpus.py'}
+ Ctx = dict
+ 
+ 
++SUBSTITUTION_RE = re.compile(r'(?:[A-Za-z_]\w*=)?\$\(+')
++SUBSHELL_RE = re.compile(r'\(+')
++
++
++def unwrapped(tokens, state):
++    """Quita el `(` o `$(` que abre una subshell y el `)` que la cierra: `(git …)`, `x=$(gh …)`.
++
++    Solo actúa sobre palabras sin comillas: `"$(…)"` y las comillas invertidas no se abren.
++    """
++    result = []
++    for index, token in enumerate(tokens):
++        match = SUBSTITUTION_RE.match(token) or (SUBSHELL_RE.match(token) if index == 0 else None)
++        if match:
++            state['open'] += match.group(0).count('(')
++            token = token[match.end():]
++            if not token:
++                continue
++        elif state['open'] and token.endswith(')') and '(' not in token:
++            state['open'] -= 1
++            token = token[:-1]
++        result.append(token)  # las palabras vacías (`sed -i ''`) se conservan como estaban
++    return result
++
++
+ def segments(command):
+     lexer = shlex.shlex(command, posix=True, punctuation_chars=';&|<>\n')
+     lexer.whitespace = ' \t\r'
+     lexer.whitespace_split = True
+     lexer.commenters = '#'
+-    current = []
++    current, state = [], {'open': 0}
+     for token in lexer:
+         if re.fullmatch(r'[;&|\n]+', token):
+             if current:
+-                yield current
++                yield unwrapped(current, state)
+             current = []
+         else:
+             current.append(token)
+     if current:
+-        yield current
++        yield unwrapped(current, state)
+ 
+ 
+ def git_command(tokens, root):
+     """Devuelve verbo, args, cwd y config inline; no interpreta expansiones."""
+     try:
+-        start = next(i for i, t in enumerate(tokens) if os.path.basename(t) == 'git')
++        start = next(i for i, t in enumerate(tokens)
++                     if os.path.basename(t) == 'git' and not ASSIGNMENT_RE.match(t))
+     except StopIteration:
+         return None
+     options = {}
+@@ -151,6 +176,72 @@ def path_denial(targets, root, env, label):
+     return None
+ 
+ 
++# --- Dónde está el nombre de la orden ------------------------------------------------------
++# `VAR=1 cp …`, `env -i cp …` y `nohup cp …` ejecutan `cp`. Una asignación en la orden no
++# llega al entorno del guard: no abre ninguna válvula de escape.
++ASSIGNMENT_RE = re.compile(r'[A-Za-z_]\w*=')
++WRAPPERS = ('env', 'exec', 'time', 'command', 'nohup', 'sudo', 'doas', 'nice', 'timeout',
++            'caffeinate', 'noglob', 'nocorrect', 'builtin')
++WRAPPER_VALUES = {'env': ('-u', '--unset', '-C', '--chdir', '-P'), 'exec': ('-a',),
++                  'sudo': ('-u', '-g', '-C', '-h', '-p', '-U'), 'doas': ('-u', '-C'),
++                  'nice': ('-n',), 'timeout': ('-s', '-k', '--signal', '--kill-after'),
++                  'caffeinate': ('-t', '-w')}
++SHELLS = ('bash', 'sh', 'zsh', 'dash', 'ksh')
++MAX_NESTING = 8
++
++
++def command_words(tokens):
++    """Quita asignaciones y envoltorios iniciales; lo que queda empieza por la orden real.
++
++    No quita `do`, `then` ni `{`: dentro de un bucle el destino suele ser una variable, que
++    el guard no puede resolver y denegaría siempre.
++    """
++    words = list(tokens)
++    while words:
++        name = os.path.basename(words[0])
++        if ASSIGNMENT_RE.match(words[0]):
++            words = words[1:]
++        elif name in WRAPPERS:
++            valued = WRAPPER_VALUES.get(name, ())
++            words = words[1:]
++            while words and words[0].startswith('-'):
++                words = words[2:] if words[0] in valued else words[1:]
++            if name == 'timeout':
++                words = words[1:]  # la duración
++        else:
++            break
++    return words
++
++
++def nested_command(tokens):
++    """Texto que ejecuta `sh -c '…'` (y bash, zsh, dash, ksh) o `eval …`; si no lo hay, None.
++
++    El intérprete puede ir detrás de `xargs`, `find -exec` u otro envoltorio: se busca en
++    toda la orden. Un script en archivo (`bash x.sh`) no se inspecciona.
++    """
++    words = command_words(tokens)
++    if words[:1] == ['eval']:
++        return ' '.join(words[1:])
++    for start, word in enumerate(tokens):
++        if ASSIGNMENT_RE.match(word) or os.path.basename(word) not in SHELLS:
++            continue
++        rest = tokens[start + 1:]
++        i = 0
++        while i < len(rest):
++            if rest[i] == '<<<':
++                return rest[i + 1] if i + 1 < len(rest) else None
++            if rest[i] in ('-o', '+o', '-O', '+O'):
++                i += 2
++            elif re.fullmatch(r'-[A-Za-z]*c[A-Za-z]*', rest[i]):
++                following = [w for w in rest[i + 1:] if w != '--']
++                return following[0] if following else None
++            elif rest[i].startswith(('-', '+')):
++                i += 1
++            else:
++                break
++    return None
++
++
+ def shell_write(tokens, ctx):
+     root = ctx.get('root', '/repo')
+     env = ctx.get('env', {})
+@@ -158,8 +249,9 @@ def shell_write(tokens, ctx):
+     for i, token in enumerate(tokens[:-1]):
+         if token in ('>', '>>', '>|', '<>'):
+             targets.append(tokens[i + 1])
++    tokens = command_words(tokens)
+     if not tokens:
+-        return None
++        return path_denial(targets, root, env, SHELL_WRITE)
+     name = os.path.basename(tokens[0])
+     args = [t for t in tokens[1:] if not t.startswith('-')]
+     if name in ('cp', 'mv', 'install') and args:
+@@ -442,7 +534,8 @@ def gh_admin(words):
+ def gh_denial(tokens):
+     """B5: `gh pr merge`, `gh pr review --approve` y `gh api` de merge o aprobación. B6: administrar."""
+     try:
+-        start = next(i for i, t in enumerate(tokens) if os.path.basename(t) == 'gh')
++        start = next(i for i, t in enumerate(tokens)
++                     if os.path.basename(t) == 'gh' and not ASSIGNMENT_RE.match(t))
+     except StopIteration:
+         return None
+     words = gh_words(tokens[start + 1:])
+@@ -465,6 +558,11 @@ def check_segments(parsed_segments, ctx):
+         denial = shell_write(tokens, ctx) or gh_denial(tokens)
+         if denial:
+             return denial
++        inner = nested_command(tokens)
++        if inner:
++            denial = decide(inner, ctx)
++            if denial[0] == 'deny':
++                return denial
+         parsed = git_command(tokens, ctx.get('root', os.getcwd()))
+         if not parsed:
+             continue
+@@ -541,7 +639,22 @@ def check_segments(parsed_segments, ctx):
+     return None
+ 
+ 
++_nesting = 0
++
++
+ def decide(command: str, ctx: Ctx):
++    """Decide una orden; `sh -c` y `eval` vuelven a entrar aquí con su texto."""
++    global _nesting
++    if _nesting >= MAX_NESTING:
++        return 'deny', 'Demasiados niveles de `sh -c` o `eval` anidados; no verificable.'
++    _nesting += 1
++    try:
++        return decide_once(command, ctx)
++    finally:
++        _nesting -= 1
++
++
++def decide_once(command: str, ctx: Ctx):
+     try:
+         try:
+             parsed, unparsed = list(segments(command)), []
+diff --git a/scripts/hooks/tests/test_guard_hardening.py b/scripts/hooks/tests/test_guard_hardening.py
+index 94dce2e..eaae235 100644
+--- a/scripts/hooks/tests/test_guard_hardening.py
++++ b/scripts/hooks/tests/test_guard_hardening.py
+@@ -183,6 +183,104 @@ class Commands(unittest.TestCase):
+         self.assertIn('AVISO',out.getvalue())
+         self.assertNotIn('SECRET_SENTINEL',out.getvalue())
+ 
++class CommandPosition(unittest.TestCase):
++    """El nombre de la orden no siempre es la primera palabra: asignaciones, envoltorios y `sh -c`."""
++
++    def test_assignments_and_wrappers_do_not_hide_the_command(self):
++        for command in ('FOO=1 cp x scripts/hooks/guard_bash.py',
++                        'X=1 Y=2 sed -i "" s/a/b/ src/a.ts',
++                        'env python3 -c "open(\'src/x.ts\',\'w\')"',
++                        'env FOO=1 rm -rf src', 'env -i PATH=/bin cp x src/a.ts',
++                        'env -u FOO cp x src/a.ts', '/usr/bin/env cp x src/a.ts',
++                        'command cp x src/a.ts', 'exec cp x src/a.ts', 'time cp x src/a.ts',
++                        'time -p cp x src/a.ts', 'nohup cp x src/a.ts',
++                        'FOO=1 env nohup touch src/a.ts'):
++            with self.subTest(command=command):
++                self.assertEqual(bash.decide(command, ctx())[0], 'deny')
++
++    def test_inline_assignment_is_not_an_escape_valve(self):
++        for command in ('LIBOX_EDITAR_OS=1 cp x scripts/hooks/guard_bash.py',
++                        'LIBOX_DESCONGELAR_SRC=1 touch src/a.ts',
++                        'env LIBOX_EDITAR_OS=1 tee .claude/settings.json'):
++            with self.subTest(command=command):
++                self.assertEqual(bash.decide(command, ctx())[0], 'deny')
++
++    def test_shell_dash_c_and_eval_are_inspected(self):
++        for command in ("bash -c 'cp x src/a.ts'", 'sh -c "echo x > src/a.ts"',
++                        "bash -lc 'git push origin main'", "zsh -c 'gh pr merge 12 --rebase'",
++                        "FOO=1 bash -c 'sed -i s/a/b/ src/a.ts'",
++                        "bash -c \"bash -c 'touch src/a.ts'\"", 'eval "cp x src/a.ts"',
++                        "sh -c 'git commit -m x'"):
++            with self.subTest(command=command):
++                self.assertEqual(bash.decide(command, ctx(email='fuera@example.com'))[0], 'deny')
++
++    def test_more_wrappers(self):
++        for command in ('sudo cp x src/a.ts', 'sudo -u root touch src/a.ts', 'timeout 60 rm -rf src',
++                        'timeout -s KILL 60 cp x src/a.ts', 'nice -n 5 cp x src/a.ts',
++                        'caffeinate -i cp x src/a.ts', 'noglob cp x src/a.ts',
++                        'env -P /bin cp x src/a.ts'):
++            with self.subTest(command=command):
++                self.assertEqual(bash.decide(command, ctx())[0], 'deny')
++
++    def test_loops_over_a_variable_are_not_newly_denied(self):
++        """Límite aceptado: tras `do` o `then` no se busca la orden; el destino suele ser `$f`."""
++        for command in ("for f in docs/a.md docs/b.md; do sed -i '' 's/a/b/' $f; done",
++                        'for f in a b; do cp $f docs/equipo/; done',
++                        'if [ -d docs/tmp ]; then rm -rf docs/tmp; fi'):
++            with self.subTest(command=command):
++                self.assertEqual(bash.decide(command, ctx())[0], 'allow')
++
++    def test_the_command_name_is_not_an_assignment_value(self):
++        """`GH_CONFIG_DIR=~/.config/gh gh …`: la orden es el segundo `gh`, no el valor."""
++        for command in ('GH_CONFIG_DIR=~/.config/gh gh pr merge 12 --rebase',
++                        'GH_CONFIG_DIR=~/.config/gh gh secret set X --body y',
++                        'GIT_SSH=/usr/bin/git git push origin main'):
++            with self.subTest(command=command):
++                self.assertEqual(bash.decide(command, ctx())[0], 'deny')
++
++    def test_subshells_and_command_substitution(self):
++        for command in ('(git push origin main)', '(cd sub && git push origin main)',
++                        'x=$(gh pr merge 12 --rebase)', 'echo $(git push origin main)',
++                        '(gh secret set X --body y)', '(cp x src/a.ts)',
++                        'n=$(gh api -X DELETE repos/o/r/rulesets/1)'):
++            with self.subTest(command=command):
++                self.assertEqual(bash.decide(command, ctx())[0], 'deny')
++
++    def test_more_nested_shell_forms(self):
++        for command in ("bash -o pipefail -c 'cp x src/a.ts'", "bash +e -c 'cp x src/a.ts'",
++                        "bash -c -- 'git push origin main'", "bash <<< 'rm -rf src'",
++                        "xargs sh -c 'rm -rf src'", "find . -exec sh -c 'rm -rf src' \\;",
++                        "sudo bash -c 'touch src/a.ts'", "timeout 5 bash -c 'gh pr merge 12'"):
++            with self.subTest(command=command):
++                self.assertEqual(bash.decide(command, ctx())[0], 'deny')
++
++    def test_deep_nesting_is_denied_not_failed_open(self):
++        out = io.StringIO()
++        with contextlib.redirect_stderr(out):
++            self.assertEqual(bash.decide('eval ' * 600 + 'rm -rf src', ctx())[0], 'deny')
++        self.assertNotIn('AVISO', out.getvalue())
++
++    def test_wrapped_and_nested_commands_outside_protected_paths_still_allowed(self):
++        for command in ('(cd docs && ls)', 'x=$(git rev-parse HEAD)',
++                        'echo $(gh pr view 12 --json number)',
++                        'for f in a b; do cp $f docs/equipo/; done', 'sudo true',
++                        'timeout 60 python3 -B -m unittest discover -s scripts/hooks/tests',
++                        "bash -o pipefail -c 'git status'",
++                        "git commit -m 'docs: describe (git push origin main) en el manual'",
++                        "find . -name '*.md' -exec grep -l x {} +"):
++            with self.subTest(command=command):
++                self.assertEqual(bash.decide(command, ctx())[0], 'allow')
++
++    def test_prefixed_commands_outside_protected_paths_still_allowed(self):
++        for command in ('FOO=1 cp x docs/equipo/x.md', 'env', 'FOO=1', 'time git status',
++                        'env FOO=1 python3 -B -m unittest discover -s scripts/hooks/tests',
++                        "bash -c 'git status'", "sh -c 'echo hola'", 'command -v gh',
++                        'GH_TOKEN=t gh pr view 12', 'bash scripts/outline-sync.sh --check',
++                        'nohup python3 -m http.server'):
++            with self.subTest(command=command):
++                self.assertEqual(bash.decide(command, ctx())[0], 'allow')
++
++
+ class ParsingAndInterpreters(unittest.TestCase):
+     """Paso 04: sin fallo en abierto ante error de análisis; heredocs de intérprete; git que escribe."""
+ 
