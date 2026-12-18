@@ -1,0 +1,208 @@
+diff --git a/scripts/hooks/guard_bash.py b/scripts/hooks/guard_bash.py
+index 65bfb37..a244ae0 100644
+--- a/scripts/hooks/guard_bash.py
++++ b/scripts/hooks/guard_bash.py
+@@ -60,11 +60,62 @@ def unwrapped(tokens, state):
+     return result
+ 
+ 
++HASH_BOUNDARY = ' \t\n;&|'
++
++
++def shell_view(command):
++    """Acerca la orden a como la lee el shell antes de pasarla a shlex.
++
++    shlex se aparta del shell en tres cosas, y con cada una dejaba de verse parte de la orden:
++    abre comentario en cualquier `#`, aunque esté pegado a una palabra (`echo a#b; git push origin
++    main`); al saltarse un comentario se lleva el salto de línea y pega la orden siguiente a la
++    anterior; y toma por separador el salto de línea que sigue a una barra invertida (`git push \`
++    seguido de `origin main`). Aquí los comentarios se quitan como los quita el shell y el resto
++    le llega a shlex sin nada que tomar por comentario.
++    """
++    out, quote, comment, boundary, i = [], '', False, True, 0
++    while i < len(command):
++        char = command[i]
++        following = command[i + 1:i + 2]
++        if comment:
++            if char != '\n':  # el comentario no se copia; el salto de línea que lo cierra, sí
++                i += 1
++                continue
++            comment = False
++        elif quote == "'":
++            quote = '' if char == "'" else quote
++        elif quote == '"':
++            if char == '\\' and following and following in '"\\\n':
++                if following != '\n':  # la continuación de línea desaparece, como en el shell
++                    out.append(char + following)
++                i += 2
++                continue
++            quote = '' if char == '"' else quote
++        elif char == '\\':
++            i += 2
++            if following != '\n':
++                out.append(char + following)
++                boundary = False
++            continue
++        elif char in '\'"':
++            quote = char
++        elif char == '#':
++            if boundary:
++                comment = True
++                i += 1
++                continue
++            char = '\\#'  # pegado a una palabra no abre comentario: se deja escapado
++        out.append(char)
++        boundary = not quote and char in HASH_BOUNDARY
++        i += 1
++    return ''.join(out)
++
++
+ def segments(command):
+-    lexer = shlex.shlex(command, posix=True, punctuation_chars=';&|<>\n')
++    lexer = shlex.shlex(shell_view(command), posix=True, punctuation_chars=';&|<>\n')
+     lexer.whitespace = ' \t\r'
+     lexer.whitespace_split = True
+-    lexer.commenters = '#'
++    lexer.commenters = ''  # los comentarios ya los quitó shell_view
+     current, state = [], {'open': 0}
+     for token in lexer:
+         if re.fullmatch(r'[;&|\n]+', token):
+diff --git a/scripts/hooks/tests/test_guard_troceo.py b/scripts/hooks/tests/test_guard_troceo.py
+new file mode 100644
+index 0000000..fb2c8aa
+--- /dev/null
++++ b/scripts/hooks/tests/test_guard_troceo.py
+@@ -0,0 +1,133 @@
++"""El troceo de la orden sigue al shell en `#` y en la continuación de línea. Python 3.9+."""
++import sys
++import unittest
++from pathlib import Path
++from unittest import mock
++
++sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
++
++import guard_bash as g  # noqa: E402
++from test_guard_bash import ctx  # noqa: E402
++
++PUSH = "git push origin main"
++TRAILER = "Co-Authored-By: Claude <noreply@anthropic.com>"
++
++
++class Troceo(unittest.TestCase):
++    def setUp(self):
++        # Ante un error interno el guard permite y avisa: aquí ese aviso es un fallo de la prueba.
++        aviso = mock.patch.object(g, "warn", side_effect=AssertionError("el guard falló abierto"))
++        aviso.start()
++        self.addCleanup(aviso.stop)
++
++    def niega(self, cmd, guard):
++        kind, msg = g.decide(cmd, ctx())
++        self.assertEqual(kind, "deny", cmd)
++        self.assertIn(guard, msg, cmd)
++
++    def permite(self, cmd):
++        self.assertEqual(g.decide(cmd, ctx()), ("allow", ""), cmd)
++
++
++class AlmohadillaComoElShell(Troceo):
++    def test_pegada_a_una_palabra_no_oculta_el_resto(self):
++        for antes in ("echo a#b", "curl -s https://x.y/z#frag", 'echo "a"#b', "echo $#", "echo ${#x}", "echo a\\ #b"):
++            for union in ("; ", " && ", " || ", "\n"):
++                with self.subTest(antes=antes, union=union):
++                    self.niega(antes + union + PUSH, "B2")
++
++    def test_no_oculta_los_demas_guards(self):
++        self.niega('echo a#b; git commit -m "docs: x" -m "%s"' % TRAILER, "B1")
++        self.niega("echo a#b; gh pr merge 12 --rebase --admin", "B5")
++        self.assertEqual(g.decide("echo a#b; echo x > scripts/hooks/x.py", ctx())[0], "deny")
++
++    def test_un_comentario_de_verdad_sigue_sin_leerse(self):
++        for cmd in ("echo a #b; " + PUSH, "echo ok # " + PUSH, "#" + PUSH, "git status;# " + PUSH,
++                    "echo a && # " + PUSH, "echo a |# " + PUSH, "ls # nota", "ls\t# " + PUSH):
++            with self.subTest(cmd=cmd):
++                self.permite(cmd)
++
++    def test_tras_un_comentario_se_lee_la_linea_siguiente(self):
++        for cmd in ("# nota\n" + PUSH, "# don't\n" + PUSH, "echo a #b\n" + PUSH, "echo a # 'b\n" + PUSH,
++                    '# "sin cerrar\n' + PUSH):
++            with self.subTest(cmd=cmd):
++                self.niega(cmd, "B2")
++
++    def test_entre_comillas_o_escapada_no_abre_comentario(self):
++        for cmd in ('echo "a #b"; ' + PUSH, "echo 'a #b'; " + PUSH, 'echo "#"; ' + PUSH, "echo \\#; " + PUSH,
++                    "echo '#' \"#\" \\# && " + PUSH):
++            with self.subTest(cmd=cmd):
++                self.niega(cmd, "B2")
++
++    def test_los_tokens_conservan_la_almohadilla(self):
++        self.assertEqual(list(g.segments("echo a#b '#c' $# x# a##b")), [["echo", "a#b", "#c", "$#", "x#", "a##b"]])
++        self.assertEqual(list(g.segments("echo \ue000#a \ue000")), [["echo", "\ue000#a", "\ue000"]])
++
++    def test_el_comentario_no_pega_la_orden_siguiente_a_la_anterior(self):
++        self.assertEqual(list(g.segments("echo a #b\ngit status")), [["echo", "a"], ["git", "status"]])
++        self.assertEqual(list(g.segments("echo a # b 'c\n# d\n\ngit status # e")), [["echo", "a"], ["git", "status"]])
++        for cmd in ("true # nota\ncp x scripts/hooks/guard_bash.py", "git status # ver\ncp x .claude/rules/y.md",
++                    "echo a # x\necho y > scripts/hooks/z.py"):
++            with self.subTest(cmd=cmd):
++                self.assertEqual(g.decide(cmd, ctx())[0], "deny")
++
++    def test_donde_el_shell_no_empieza_palabra_no_se_abre_comentario(self):
++        for cmd in ("echo a\r#b; " + PUSH, "echo `#x`; " + PUSH, "echo $(echo x)#y; " + PUSH):
++            with self.subTest(cmd=cmd):
++                self.niega(cmd, "B2")
++
++    def test_tras_un_parentesis_se_lee_de_mas_a_proposito(self):
++        # En bash `$(#x)` y `(#x` sí abren comentario. Aquí se leen: denegar de más es el lado seguro.
++        for cmd in ("echo $(#x); " + PUSH, "(#x; " + PUSH):
++            with self.subTest(cmd=cmd):
++                self.niega(cmd, "B2")
++
++
++class ContinuacionComoElShell(Troceo):
++    def test_la_barra_al_final_de_linea_une_la_orden(self):
++        self.niega("git push \\\n  origin main", "B2")
++        self.niega("git \\\npush origin main", "B2")
++        self.niega("g\\\nit push origin main", "B2")
++        self.niega("git push origin \\\nmain", "B2")
++        self.niega('git commit -m "docs: x" \\\n  -m "%s"' % TRAILER, "B1")
++        self.niega("gh pr \\\n merge 12", "B5")
++        self.niega("gh pr merge 12 \\\n --admin", "B5")
++        self.assertEqual(g.decide("echo x \\\n > scripts/hooks/x.py", ctx())[0], "deny")
++
++    def test_los_tokens_quedan_en_la_misma_orden(self):
++        self.assertEqual(list(g.segments("git push \\\n origin main")), [["git", "push", "origin", "main"]])
++        self.assertEqual(list(g.segments("gh pr create --title x \\\n  --body y")),
++                         [["gh", "pr", "create", "--title", "x", "--body", "y"]])
++        self.assertEqual(list(g.segments("echo a\\\n#b; git status")), [["echo", "a#b"], ["git", "status"]])
++
++    def test_una_barra_escapada_no_une_las_lineas(self):
++        self.assertEqual(list(g.segments("echo a\\\\\ngit status")), [["echo", "a\\"], ["git", "status"]])
++        self.niega("echo a\\\\\n" + PUSH, "B2")
++
++    def test_en_un_comentario_la_barra_no_se_lleva_la_linea_siguiente(self):
++        self.niega("# nota \\\n" + PUSH, "B2")
++        self.niega("echo a # nota \\\n" + PUSH, "B2")
++
++    def test_dentro_de_comillas_dobles_tambien_une_y_en_simples_no(self):
++        self.assertEqual(list(g.segments('echo "a \\\n b"')), [["echo", "a  b"]])
++        self.assertEqual(list(g.segments("echo 'a \\\n b'")), [["echo", "a \\\n b"]])
++        self.niega('git commit -m "a \\\n b" -m "%s"' % TRAILER, "B1")
++        self.niega('git commit -m "docs: x" -m "Co-Authored-By: \\\nClaude <noreply@anthropic.com>"', "B1")
++
++
++class LoDemasNoCambia(Troceo):
++    def test_ordenes_corrientes(self):
++        for cmd in ("git status", "gh pr view 12", "echo a; echo b", "git push -u origin docs/una-rama",
++                    "gh issue view 12 # ver", "python3 -c 'print(1)'", "gh pr create --title x \\\n  --body y",
++                    'git commit -m "docs: cierra #12" \\\n  -m "cuerpo"', "curl -s https://x.y/z#frag | head -3"):
++            with self.subTest(cmd=cmd):
++                self.permite(cmd)
++
++    def test_comillas_sin_cerrar_siguen_sin_darse_por_buenas(self):
++        with self.assertRaises(ValueError):
++            list(g.segments("echo 'sin cerrar"))
++        self.niega("echo it's; " + PUSH, "git")
++
++
++if __name__ == "__main__":
++    unittest.main()

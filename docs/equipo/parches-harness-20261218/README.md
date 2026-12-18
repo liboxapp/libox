@@ -25,6 +25,10 @@ protegida: trabajó sobre una copia sin git fuera del repositorio.
 
 Los cinco se aplican en ese orden: cada uno parte del anterior.
 
+Hay dos parches más del mismo día, el 07 y el 08, en
+[troceo-y-carpetas.md](troceo-y-carpetas.md): el guard lee la orden como el shell y protege la
+carpeta entera de una ruta del OS.
+
 ## Verificación
 
 Sobre una exportación limpia de `872478a` (sin `.git`), con `git apply` y Python 3.9.6.
