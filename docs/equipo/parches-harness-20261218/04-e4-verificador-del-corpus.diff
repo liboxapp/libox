@@ -1,0 +1,158 @@
+diff --git a/scripts/hooks/guard_bash.py b/scripts/hooks/guard_bash.py
+index 22630c9..65bfb37 100644
+--- a/scripts/hooks/guard_bash.py
++++ b/scripts/hooks/guard_bash.py
+@@ -156,6 +156,7 @@ def message_file(root, name):
+ 
+ INTERPRETERS = ('python', 'node', 'ruby', 'perl')
+ WRITE_CALL_RE = re.compile(r'open\(|write|unlink|remove|rename')
++INPLACE_RE = re.compile(r'-[A-Za-z]*i[A-Za-z]*(?:\.\w+)?')
+ SHELL_WRITE = 'Escritura shell detectada (heurística): '
+ GIT_WRITE = 'Escritura git detectada (heurística): '
+ 
+@@ -260,8 +261,11 @@ def shell_write(tokens, ctx):
+             return 'deny', MSG_B7.format(detail=(
+                 '`rm -r` sobre el directorio de la sesión borra el árbol entero, también lo '
+                 'que no está en ningún commit'))
+-    if name in ('cp', 'mv', 'install') and args:
++    if name in ('cp', 'mv', 'install', 'ln') and args:
+         targets.extend(args[-2:] if name == 'mv' else args[-1:])
++    elif name.startswith(('perl', 'ruby')) and any(INPLACE_RE.fullmatch(t) for t in tokens[1:]):
++        script = {tokens[i + 1] for i, t in enumerate(tokens[:-1]) if re.fullmatch(r'-[A-Za-z]*e', t)}
++        targets.extend(a for a in args if a not in script)  # `perl -pi -e '…' archivo`, como sed -i
+     elif name in ('rm', 'touch', 'mkdir', 'truncate', 'tee', 'chmod', 'chown'):
+         targets.extend(args)
+     elif name == 'sed' and any(t == '-i' or t.startswith('-i') for t in tokens[1:]):
+@@ -369,6 +373,7 @@ def regex_denial(line, ctx):
+ # --- git checkout / restore / apply --------------------------------------------------------
+ # Solo se decide lo visible en la orden. No se cubren: --pathspec-from-file, parches por
+ # stdin (`git apply` sin archivo, `git am`), alias de git ni rutas con expansiones del shell.
++GIT_PATH_VERBS = ('checkout', 'restore', 'apply', 'rm', 'mv')
+ APPLY_READ_ONLY = ('--check', '--stat', '--numstat', '--summary')
+ APPLY_VALUES = {'-p', '-C', '--directory', '--exclude', '--include', '--whitespace'}
+ PATCH_PATH_RE = re.compile(r'^(?:diff --git a/(\S+) b/(\S+)|(?:\+\+\+|---) (?:[ab]/)?(\S+)'
+@@ -427,6 +432,8 @@ def git_write_targets(verb, args, root):
+         if staged_only and not source:
+             return [], root  # solo saca del índice
+         return positional(args, {'--source', '-s'}), root
++    if verb in ('rm', 'mv'):
++        return positional(args, set()), root  # borrar o mover una ruta protegida también la cambia
+     if verb == 'apply':
+         if any(a in APPLY_READ_ONLY for a in args) and '--apply' not in args:
+             return [], root
+@@ -512,12 +519,12 @@ def discard_denial(verb, args, root, ctx, state_root):
+                 '`git worktree remove --force` borra un worktree aunque tenga cambios. '
+                 'Sin --force, git se niega si los hay'))
+         return None
+-    if verb in ('checkout', 'restore'):
++    if verb in ('checkout', 'restore', 'rm'):
+         targets, base = git_write_targets(verb, args, root)
+         if any(whole_tree(t, b) for t in targets for b in {base, state_root or base}):
+             return 'deny', MSG_B7.format(detail=(
+-                'restaurar el árbol entero descarta todos los cambios sin commit. '
+-                'Restaure rutas concretas'))
++                'restaurar o borrar el árbol entero descarta todos los cambios sin commit. '
++                'Indique rutas concretas'))
+     forced = ((verb == 'reset' and has_long(options, '--hard'))
+               or (verb == 'checkout' and force)
+               or (verb == 'switch' and (force or has_long(options, '--discard-changes'))))
+@@ -684,7 +691,7 @@ def check_segments(parsed_segments, ctx):
+         if not parsed:
+             continue
+         verb, args, root, options, prefix = parsed
+-        if verb in ('checkout', 'restore', 'apply'):
++        if verb in GIT_PATH_VERBS:
+             targets, base = git_write_targets(verb, args, root)
+             # El árbol entero lo deniega B7, más abajo, con un mensaje que dice qué se pierde.
+             denial = path_denial([t for t in targets if not whole_tree(t, base)], base,
+@@ -698,7 +705,7 @@ def check_segments(parsed_segments, ctx):
+         denial = discard_denial(verb, args, root, ctx, None if elsewhere or not located else located[2])
+         if denial:
+             return denial
+-        if verb in ('checkout', 'restore', 'apply'):
++        if verb in GIT_PATH_VERBS:
+             continue
+         if verb == 'add':
+             chained = True
+diff --git a/scripts/hooks/guard_edit.py b/scripts/hooks/guard_edit.py
+index 67982da..541d580 100644
+--- a/scripts/hooks/guard_edit.py
++++ b/scripts/hooks/guard_edit.py
+@@ -61,7 +61,8 @@ MSG_E3 = (
+ OS_PREFIXES = ('scripts/hooks/', '.claude/rules/', '.claude/agents/',
+                '.claude/skills/', 'scripts/ci/', 'scripts/audit/', '.github/')
+ OS_FILES = {'.claude/settings.json', '.claude/settings.local.json',
+-            'scripts/team_digest.py', 'scripts/team-digest.sh'}
++            'scripts/team_digest.py', 'scripts/team-digest.sh',
++            'verify_corpus.py'}  # decide CD-10 en cada commit del canon y en CI
+ OS_RE = re.compile(r'\.claude/hookify\.[^/]+')  # reglas hookify (.claude/hookify.*.md)
+ 
+ 
+@@ -105,7 +106,8 @@ def decide(tool_input: dict, root: str, env: Dict[str, str],
+             base = key.rsplit('/', 1)[-1]
+             if is_os(key):
+                 if env.get('LIBOX_EDITAR_OS') != '1':
+-                    return 'deny', ('E4: ruta del OS protegida (hooks, reglas, agentes, skills, CI o settings). '
++                    return 'deny', ('E4: ruta del OS protegida (hooks, reglas, agentes, skills, CI, settings o el '
++                                    'verificador del corpus). '
+                                     'LIBOX_EDITAR_OS=1 solo actúa si estaba en el entorno al lanzar Claude Code; '
+                                     'declarada en settings.local.json no llegó a los hooks en la app de escritorio. '
+                                     'En esta sesión, entregue el cambio a Diego como parche con su prueba.')
+diff --git a/scripts/hooks/tests/test_guard_hardening.py b/scripts/hooks/tests/test_guard_hardening.py
+index 4dcfb24..4ef8226 100644
+--- a/scripts/hooks/tests/test_guard_hardening.py
++++ b/scripts/hooks/tests/test_guard_hardening.py
+@@ -64,7 +64,8 @@ class Paths(unittest.TestCase):
+             context = ctx(tracked=[]); context['root'] = str(root); context['env'] = {}
+             for command in ('git restore .', 'git checkout -- .', 'git checkout .',
+                             'git restore --source HEAD~1 .', 'git restore :/', "git restore '*'",
+-                            "git checkout -- '*'", "git restore ':(top)'", "git restore ':(top).'"):
++                            "git checkout -- '*'", "git restore ':(top)'", "git restore ':(top).'",
++                            'git rm -r .', 'git rm -rf :/'):
+                 with self.subTest(root=root.name, command=command):
+                     kind, msg = bash.decide(command, context)
+                     self.assertEqual(kind, 'deny')
+@@ -131,6 +132,32 @@ class Paths(unittest.TestCase):
+         for path in ('CLAUDE.md', 'docs/equipo/x.md', 'scripts/outline-sync.sh', '.claude/worktrees/x/a.md'):
+             self.assertEqual(self.check(self.root / path), 'allow', path)
+ 
++    def test_os_covers_the_corpus_verifier(self):
++        """`verify_corpus.py` decide si el canon pasa CD-10: se edita como el resto del OS."""
++        path = self.root / 'verify_corpus.py'
++        kind, msg = edit.decide({'file_path': str(path), 'content': 'x'}, str(self.root), {})
++        self.assertEqual(kind, 'deny')
++        self.assertIn('E4', msg)
++        with contextlib.redirect_stderr(io.StringIO()):
++            self.assertEqual(self.check(path, {'LIBOX_EDITAR_OS': '1'}), 'allow')
++        context = ctx(); context['root'] = str(self.root); context['env'] = {}
++        for command in ('printf x > verify_corpus.py', 'sed -i "s/a/b/" verify_corpus.py',
++                        'git checkout HEAD~1 -- verify_corpus.py', 'cp /tmp/x verify_corpus.py',
++                        'git rm verify_corpus.py', 'git rm --cached verify_corpus.py',
++                        'git mv verify_corpus.py viejo.py', 'ln -sf /tmp/v.py verify_corpus.py',
++                        "perl -pi -e 's/a/b/' verify_corpus.py",
++                        "perl -i.bak -pe 's/a/b/' verify_corpus.py"):
++            with self.subTest(command=command):
++                self.assertEqual(bash.decide(command, context)[0], 'deny')
++        for command in ('git rm docs/equipo/x.md', 'git mv docs/equipo/a.md docs/equipo/b.md',
++                        'ln -s ../x.md docs/equipo/y.md', "perl -pi -e 's/a/b/' docs/equipo/x.md",
++                        "perl -ne 'print if /x/' verify_corpus.py"):
++            with self.subTest(command=command):
++                self.assertEqual(bash.decide(command, context)[0], 'allow')
++        # Ejecutarlo no es escribirlo.
++        self.assertEqual(bash.decide('python3 verify_corpus.py --dir docs/linea-base', context)[0],
++                         'allow')
++
+     def test_malformed_payload_warns_without_echoing(self):
+         for script in ('guard_edit.py', 'guard_bash.py'):
+             p=subprocess.run([sys.executable, str(Path(edit.__file__).parent / script)],
+@@ -374,7 +401,9 @@ class ParsingAndInterpreters(unittest.TestCase):
+                         'git restore --source HEAD~1 docs/linea-base/X_V2.md',
+                         'git restore -s HEAD~1 src/a.ts',
+                         'git restore --source=HEAD~1 scripts/hooks/guard_bash.py',
+-                        'git -C docs restore linea-base/X_V2.md'):
++                        'git -C docs restore linea-base/X_V2.md',
++                        'git rm docs/linea-base/X_V2.md', 'git rm -q --cached src/a.ts',
++                        'git mv src/a.ts src/b.ts', 'git mv docs/linea-base/X_V2.md docs/x.md'):
+             with self.subTest(command=command):
+                 self.assertEqual(self.decide(command), 'deny')
+ 

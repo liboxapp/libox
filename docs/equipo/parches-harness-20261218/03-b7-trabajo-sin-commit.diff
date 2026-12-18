@@ -1,0 +1,439 @@
+diff --git a/scripts/hooks/guard_bash.py b/scripts/hooks/guard_bash.py
+index e40ab82..22630c9 100644
+--- a/scripts/hooks/guard_bash.py
++++ b/scripts/hooks/guard_bash.py
+@@ -1,5 +1,5 @@
+ #!/usr/bin/env python3
+-"""B1–B6 y escrituras obvias: heurística local, no sandbox. Python 3.9+.
++"""B1–B7 y escrituras obvias: heurística local, no sandbox. Python 3.9+.
+ 
+ No ejecuta el comando inspeccionado. Ante error propio permite con AVISO.
+ El CI y ruleset siguen siendo la barrera de integración común.
+@@ -29,6 +29,7 @@ MSG_B6 = ('B6: un agente no administra el repositorio en GitHub (rulesets, prote
+           'secretos, variables, workflows, visibilidad, archivado o borrado). El token de la sesión '
+           'tiene permisos de administración y el ruleset no se protege a sí mismo. Lo ejecuta Diego '
+           'desde su terminal; las lecturas siguen permitidas.')
++MSG_B7 = 'B7: la orden puede descartar trabajo sin commit, que no se recupera: {detail}.'
+ ORG_DOMAIN = '@liboxapp.com'
+ CANON_PREFIX = 'docs/linea-base/'
+ CANON_FILES = {'verify_corpus.py'}
+@@ -254,6 +255,11 @@ def shell_write(tokens, ctx):
+         return path_denial(targets, root, env, SHELL_WRITE)
+     name = os.path.basename(tokens[0])
+     args = [t for t in tokens[1:] if not t.startswith('-')]
++    if name == 'rm' and ('--recursive' in tokens or {'r', 'R'} & flag_letters(tokens[1:])):
++        if any(session_tree(target, root) for target in args):
++            return 'deny', MSG_B7.format(detail=(
++                '`rm -r` sobre el directorio de la sesión borra el árbol entero, también lo '
++                'que no está en ningún commit'))
+     if name in ('cp', 'mv', 'install') and args:
+         targets.extend(args[-2:] if name == 'mv' else args[-1:])
+     elif name in ('rm', 'touch', 'mkdir', 'truncate', 'tee', 'chmod', 'chown'):
+@@ -324,6 +330,8 @@ def interpreter_heredoc_denial(command, ctx):
+ REDIRECT_RE = re.compile(r'(?:^|[^<>&\d])\d*(?:>>|>\||&>>|&>|<>|>)[ \t]*([^\s;&|<>()]+)')
+ TEE_RE = re.compile(r'\btee\b([^;&|<>\n]*)')
+ GIT_WRITE_RE = re.compile(r'\bgit\b.*\b(?:commit|push)\b')
++GIT_DISCARD_RE = re.compile(r'\bgit\b.*\b(?:reset\b.*--hard\b|clean\s+-|stash\s+(?:clear|drop)\b'
++                            r'|worktree\s+remove\b.*\s(?:--force|-f)\b)')
+ MSG_UNPARSED_GIT = ('B1–B4: orden git con comillas sin cerrar; no verificable. '
+                     'Corrija las comillas o separe la orden.')
+ 
+@@ -346,6 +354,8 @@ def regex_denial(line, ctx):
+     """Exploración por expresiones regulares de una línea no analizable: solo lo evidente."""
+     if GIT_WRITE_RE.search(line):
+         return 'deny', MSG_UNPARSED_GIT
++    if GIT_DISCARD_RE.search(line):
++        return 'deny', MSG_B7.format(detail='orden git con comillas sin cerrar; no verificable')
+     if GH_TEXT_RE.search(line):
+         return 'deny', MSG_B5
+     if GH_ADMIN_TEXT_RE.search(line):
+@@ -406,7 +416,10 @@ def git_write_targets(verb, args, root):
+             return [], root
+         if '--' in args:
+             return args[args.index('--') + 1:], root
+-        return positional(args, set())[1:], root  # el primer operando es la referencia
++        operands = positional(args, set())
++        if operands and (operands[0] in ('.', ':/') or operands[0].startswith(('./', ':/'))):
++            return operands, root  # `git checkout .`: sin referencia, todo son rutas
++        return operands[1:], root  # el primer operando es la referencia
+     if verb == 'restore':
+         source = list(values(args, '--source', '-s'))
+         staged_only = (any(a in ('--staged', '-S') for a in args)
+@@ -426,6 +439,108 @@ def git_write_targets(verb, args, root):
+     return [], root
+ 
+ 
++# --- B7: descartar trabajo sin commit ------------------------------------------------------
++# Lo que no está en un commit no se recupera. `reset --hard` y los cambios de rama forzados
++# solo se deniegan si hay archivos rastreados con cambios; el resto, siempre. No cubre
++# `rm` sobre archivos sin rastrear, `git branch -D` (queda el reflog) ni alias de git.
++def flag_letters(args):
++    letters = set()
++    for arg in args:
++        if arg == '--':
++            break
++        if re.fullmatch(r'-[A-Za-z]+', arg):
++            letters.update(arg[1:])
++    return letters
++
++
++def has_long(options, name):
++    """Git acepta cualquier prefijo único de una opción larga: `--har` es `--hard`."""
++    return any(o.startswith('--') and len(o) > 3 and name.startswith(o.split('=')[0])
++               for o in options)
++
++
++def whole_tree(path, root):
++    """La ruta abarca el árbol entero: `:/`, `*`, `:(top)` o una raíz de repositorio."""
++    if path in ('*', ':/', ':/.', ':/*', ':(top)', ':(top).', ':(top)*'):
++        return True
++    try:
++        return (Path(os.path.abspath(os.path.join(root, path))) / '.git').exists()
++    except OSError:
++        return False
++
++
++def session_tree(target, root):
++    """`rm -r` sobre el directorio de la sesión o uno que lo contiene."""
++    path = os.path.abspath(os.path.join(root, target)).rstrip(os.sep) + os.sep
++    return (os.path.abspath(root).rstrip(os.sep) + os.sep).startswith(path)
++
++
++def follow_cd(tokens, where):
++    """Directorio tras un `cd` literal; None si no se puede saber (variables, `cd -`)."""
++    words = command_words(tokens)
++    if words[:1] not in (['cd'], ['pushd']):
++        return where
++    operands = [w for w in words[1:] if not w.startswith('-') or w == '-']
++    target = operands[0] if operands else '~'
++    if where is None or target == '-' or re.search(r'[$`*?]', target):
++        return None
++    return os.path.abspath(os.path.join(where, os.path.expanduser(target)))
++
++
++def discard_denial(verb, args, root, ctx, state_root):
++    """`root` es la raíz de la sesión; `state_root`, el árbol al que va la orden (None: no se sabe)."""
++    options = set(args[:args.index('--')] if '--' in args else args)
++    letters = flag_letters(args)
++    plain = [a for a in args if not a.startswith('-')]
++    force = has_long(options, '--force') or 'f' in letters
++    if verb == 'clean':
++        if has_long(options, '--dry-run') or 'n' in letters:
++            return None
++        return 'deny', MSG_B7.format(detail=(
++            '`git clean` borra archivos sin rastrear, y con -x también los ignorados, como '
++            '`.claude/settings.local.json`. Use `git clean -n` para ver qué borraría'))
++    if verb == 'stash':
++        if plain[:1] == ['clear'] or plain in (['drop'], ['pop']):
++            return 'deny', MSG_B7.format(detail=(
++                'el stash es común a todos los worktrees y sesiones, y sin entrada explícita se '
++                'actúa sobre la última, que puede ser de otra sesión. Localice la suya por la '
++                'etiqueta e indíquela: `git stash drop stash@{n}`'))
++        return None
++    if verb == 'worktree':
++        if plain[:1] == ['remove'] and force:
++            return 'deny', MSG_B7.format(detail=(
++                '`git worktree remove --force` borra un worktree aunque tenga cambios. '
++                'Sin --force, git se niega si los hay'))
++        return None
++    if verb in ('checkout', 'restore'):
++        targets, base = git_write_targets(verb, args, root)
++        if any(whole_tree(t, b) for t in targets for b in {base, state_root or base}):
++            return 'deny', MSG_B7.format(detail=(
++                'restaurar el árbol entero descarta todos los cambios sin commit. '
++                'Restaure rutas concretas'))
++    forced = ((verb == 'reset' and has_long(options, '--hard'))
++              or (verb == 'checkout' and force)
++              or (verb == 'switch' and (force or has_long(options, '--discard-changes'))))
++    if not forced:
++        return None
++    if state_root is None:
++        return 'deny', MSG_B7.format(detail=(
++            'no se puede saber a qué árbol va la orden (cd con variables, --git-dir, '
++            '--work-tree o GIT_DIR). Use `git -C <ruta>` con una ruta literal'))
++    try:
++        changed = [name for name in
++                   ctx.get('context_at', lambda _root: ctx)(state_root)['tracked_changes']() if name]
++    except Exception:  # noqa: BLE001 — aquí no se permite en abierto: lo descartado no vuelve
++        return 'deny', MSG_B7.format(detail=(
++            'no se pudo comprobar si el árbol tiene cambios. Ejecute `git status` y reintente'))
++    if changed:
++        return 'deny', MSG_B7.format(detail=(
++            '`git {} {}` descartaría los cambios de {} archivo(s) rastreado(s). Guárdelos antes '
++            'en un commit o con `git stash push -u -m <etiqueta>`'.format(
++                verb, ' '.join(a for a in args if a.startswith('-')), len(changed))))
++    return None
++
++
+ # --- B5: integrar o aprobar PR -------------------------------------------------------------
+ GH_API_MERGE_RE = re.compile(r'/pulls/[^/\s]+/merge\b|mergePullRequest|enablePullRequestAutoMerge')
+ GH_API_APPROVE_RE = re.compile(r'APPROVE\b')
+@@ -554,10 +669,12 @@ def gh_denial(tokens):
+ 
+ def check_segments(parsed_segments, ctx):
+     chained = False
++    where = ctx.get('root', os.getcwd())  # directorio tras los `cd` de la orden; solo lo usa B7
+     for tokens in parsed_segments:
+         denial = shell_write(tokens, ctx) or gh_denial(tokens)
+         if denial:
+             return denial
++        where = follow_cd(tokens, where)
+         inner = nested_command(tokens)
+         if inner:
+             denial = decide(inner, ctx)
+@@ -569,9 +686,19 @@ def check_segments(parsed_segments, ctx):
+         verb, args, root, options, prefix = parsed
+         if verb in ('checkout', 'restore', 'apply'):
+             targets, base = git_write_targets(verb, args, root)
+-            denial = path_denial(targets, base, ctx.get('env', {}), GIT_WRITE)
++            # El árbol entero lo deniega B7, más abajo, con un mensaje que dice qué se pierde.
++            denial = path_denial([t for t in targets if not whole_tree(t, base)], base,
++                                 ctx.get('env', {}), GIT_WRITE)
+             if denial:
+                 return denial
++        # B7 lee el árbol al que va la orden: el de los `cd` previos y el `-C`, no el de la sesión.
++        located = git_command(tokens, where) if where else None
++        elsewhere = options.get('unsupported') or any(
++            item.startswith(('GIT_DIR=', 'GIT_WORK_TREE=')) for item in prefix)
++        denial = discard_denial(verb, args, root, ctx, None if elsewhere or not located else located[2])
++        if denial:
++            return denial
++        if verb in ('checkout', 'restore', 'apply'):
+             continue
+         if verb == 'add':
+             chained = True
+@@ -704,6 +831,7 @@ def main():
+             return {'root': where, 'env': dict(os.environ), 'context_at': context_at,
+                     'staged_files': lambda: git('diff', '--cached', '--name-only', '-z').split('\0'),
+                     'changed_files': lambda: git('ls-files', '--full-name', '-m', '-o', '--exclude-standard', '-z').split('\0'),
++                    'tracked_changes': lambda: git('status', '--porcelain', '--untracked-files=no', '-z').split('\0'),
+                     'user_email': lambda: (git('config', 'user.email', optional=True) or '').strip(),
+                     'author_email': lambda: git('config', '--get', 'author.email', optional=True),
+                     'branch': lambda: git('branch', '--show-current').strip(),
+diff --git a/scripts/hooks/tests/test_guard_bash.py b/scripts/hooks/tests/test_guard_bash.py
+index ac86e1e..2ce5592 100644
+--- a/scripts/hooks/tests/test_guard_bash.py
++++ b/scripts/hooks/tests/test_guard_bash.py
+@@ -8,13 +8,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+ import guard_bash as g  # noqa: E402
+ 
+ 
+-def ctx(staged=(), changed=(), email="dev@liboxapp.com", verify=(True, "sin fallos")):
+-    return {
++def ctx(staged=(), changed=(), email="dev@liboxapp.com", verify=(True, "sin fallos"), tracked=None):
++    context = {
+         "staged_files": lambda: list(staged),
+         "changed_files": lambda: list(changed),
+         "user_email": lambda: email,
+         "verify_corpus": lambda: verify,
+     }
++    if tracked is not None:  # archivos rastreados con cambios sin commit
++        context["tracked_changes"] = lambda: list(tracked)
++    return context
+ 
+ 
+ class B1Coautor(unittest.TestCase):
+@@ -238,6 +241,145 @@ class B6AdministraDiego(unittest.TestCase):
+                 self.assertEqual(g.decide(cmd, ctx())[0], "allow")
+ 
+ 
++class B7TrabajoSinCommit(unittest.TestCase):
++    """Órdenes git que descartan trabajo que no está en ningún commit."""
++
++    DESCARTAN = ("git reset --hard", "git reset --hard HEAD~3", "git reset --hard origin/main",
++                 "git -C docs reset --hard", "git checkout -f main", "git checkout --force main",
++                 "git switch -f main", "git switch --discard-changes main",
++                 "cd x && git reset --hard")
++
++    def test_bloquea_descartar_con_cambios_rastreados(self):
++        for cmd in self.DESCARTAN:
++            with self.subTest(cmd=cmd):
++                kind, msg = g.decide(cmd, ctx(tracked=["docs/equipo/x.md"]))
++                self.assertEqual(kind, "deny")
++                self.assertIn("B7", msg)
++
++    def test_permite_las_mismas_ordenes_con_arbol_limpio(self):
++        for cmd in self.DESCARTAN:
++            with self.subTest(cmd=cmd):
++                self.assertEqual(g.decide(cmd, ctx(tracked=[]))[0], "allow")
++
++    def test_bloquea_si_no_se_conoce_el_estado_del_arbol(self):
++        self.assertEqual(g.decide("git reset --hard", ctx())[0], "deny")
++        c = ctx()
++        c["tracked_changes"] = lambda: (_ for _ in ()).throw(RuntimeError("git status falló"))
++        for cmd in ("git reset --hard", "git checkout -f main",
++                    "git checkout -f HEAD -- scripts/hooks/guard_bash.py"):
++            with self.subTest(cmd=cmd):
++                self.assertEqual(g.decide(cmd, c)[0], "deny")
++        # Tras el fallo, los segmentos siguientes se siguen comprobando.
++        kind, msg = g.decide("git switch main && git push origin main", c)
++        self.assertEqual(kind, "deny")
++        self.assertIn("B2", msg)
++
++    @staticmethod
++    def arboles(estados, sesion="/sesion"):
++        def context_at(root):
++            c = ctx(tracked=estados.get(root, []))
++            c["root"] = root
++            c["context_at"] = context_at
++            return c
++        return context_at(sesion)
++
++    def test_lee_el_arbol_al_que_va_la_orden(self):
++        """La sesión está limpia y el destino del `cd` o del `-C` tiene cambios."""
++        c = self.arboles({"/sesion": [], "/otro": ["docs/a.md"], "/limpio": []})
++        for cmd in ("cd /otro && git reset --hard", "git -C /otro reset --hard",
++                    "cd /otro; git checkout -f main", "cd /otro\ngit switch --discard-changes main",
++                    "cd / && cd otro && git reset --hard", "FOO=1 cd /otro && git reset --hard",
++                    "(cd /otro && git reset --hard)", "x=$(git -C /otro reset --hard)",
++                    "bash -c 'git -C /otro reset --hard'"):
++            with self.subTest(cmd=cmd):
++                kind, msg = g.decide(cmd, c)
++                self.assertEqual(kind, "deny")
++                self.assertIn("B7", msg)
++        for cmd in ("git reset --hard", "cd /limpio && git reset --hard", "git -C /limpio reset --hard"):
++            with self.subTest(cmd=cmd):
++                self.assertEqual(g.decide(cmd, c)[0], "allow")
++        # Al revés: la sesión tiene cambios y la orden va a un árbol limpio.
++        c = self.arboles({"/sesion": ["docs/a.md"], "/limpio": []})
++        self.assertEqual(g.decide("cd /limpio && git reset --hard", c)[0], "allow")
++        self.assertEqual(g.decide("git reset --hard", c)[0], "deny")
++
++    def test_bloquea_si_no_se_sabe_a_que_arbol_va(self):
++        c = self.arboles({"/sesion": []})
++        for cmd in ('cd "$W" && git reset --hard', "cd - && git reset --hard",
++                    "git --work-tree=/otro --git-dir=/otro/.git reset --hard",
++                    "git --git-dir /otro/.git reset --hard",
++                    "GIT_WORK_TREE=/otro git checkout -f main", "GIT_DIR=/otro/.git git reset --hard"):
++            with self.subTest(cmd=cmd):
++                kind, msg = g.decide(cmd, c)
++                self.assertEqual(kind, "deny")
++                self.assertIn("B7", msg)
++
++    def test_opciones_largas_abreviadas(self):
++        for cmd in ("git reset --har", "git reset --ha HEAD~1", "git checkout --forc main",
++                    "git switch --discard main", "git switch --fo main"):
++            with self.subTest(cmd=cmd):
++                self.assertEqual(g.decide(cmd, ctx(tracked=["docs/a.md"]))[0], "deny")
++        for cmd in ("git worktree remove --forc x", "git clean --forc -d"):
++            with self.subTest(cmd=cmd):
++                self.assertEqual(g.decide(cmd, ctx(tracked=[]))[0], "deny")
++        for cmd in ("git clean --dry -fd", "git switch --detach main", "git checkout --ours docs/a.md",
++                    "git reset --soft HEAD~1"):
++            with self.subTest(cmd=cmd):
++                self.assertEqual(g.decide(cmd, ctx(tracked=["docs/a.md"]))[0], "allow")
++
++    def test_permite_lo_que_no_descarta(self):
++        for cmd in ("git reset", "git reset --soft HEAD~1", "git reset --mixed HEAD~1",
++                    "git reset HEAD docs/equipo/x.md", "git checkout main", "git switch main",
++                    "git switch -c feat/x", "git checkout -b feat/f"):
++            with self.subTest(cmd=cmd):
++                self.assertEqual(g.decide(cmd, ctx(tracked=["docs/equipo/x.md"]))[0], "allow")
++
++    def test_bloquea_clean_que_borra(self):
++        for cmd in ("git clean -fdx", "git clean -f", "git clean -fd docs", "git clean --force -d",
++                    "git clean -ffdx", "git -C docs clean -fd"):
++            with self.subTest(cmd=cmd):
++                kind, msg = g.decide(cmd, ctx(tracked=[]))
++                self.assertEqual(kind, "deny")
++                self.assertIn("B7", msg)
++
++    def test_permite_clean_en_seco(self):
++        for cmd in ("git clean -n", "git clean -nfd", "git clean --dry-run -fdx", "git clean -fdxn"):
++            with self.subTest(cmd=cmd):
++                self.assertEqual(g.decide(cmd, ctx(tracked=[]))[0], "allow")
++
++    def test_bloquea_vaciar_el_stash_comun(self):
++        for cmd in ("git stash clear", "git stash drop", "git stash drop -q", "git stash pop",
++                    "git stash pop -q", "git stash pop --index"):
++            with self.subTest(cmd=cmd):
++                kind, msg = g.decide(cmd, ctx(tracked=[]))
++                self.assertEqual(kind, "deny")
++                self.assertIn("B7", msg)
++
++    def test_permite_stash_con_entrada_explicita(self):
++        for cmd in ("git stash drop 'stash@{2}'", "git stash drop 4f1c2ab", "git stash list",
++                    "git stash push -u -m etiqueta", "git stash apply 'stash@{0}'",
++                    "git stash pop 'stash@{0}'", "git stash pop --index 4f1c2ab",
++                    "git stash show -p"):
++            with self.subTest(cmd=cmd):
++                self.assertEqual(g.decide(cmd, ctx(tracked=[]))[0], "allow")
++
++    def test_worktree_remove_solo_sin_forzar(self):
++        for cmd in ("git worktree remove --force ../x", "git worktree remove -f x"):
++            with self.subTest(cmd=cmd):
++                kind, msg = g.decide(cmd, ctx(tracked=[]))
++                self.assertEqual(kind, "deny")
++                self.assertIn("B7", msg)
++        for cmd in ("git worktree remove x", "git worktree list", "git worktree add ../x -b feat/x"):
++            with self.subTest(cmd=cmd):
++                self.assertEqual(g.decide(cmd, ctx(tracked=[]))[0], "allow")
++
++    def test_bloquea_tras_error_de_analisis(self):
++        for cmd in ("echo it's; git reset --hard", "echo it's; git clean -fdx",
++                    "echo it's; git stash clear"):
++            with self.subTest(cmd=cmd):
++                self.assertEqual(g.decide(cmd, ctx(tracked=[]))[0], "deny")
++
++
+ class Robustez(unittest.TestCase):
+     def test_comando_vacio_permite(self):
+         self.assertEqual(g.decide("", ctx())[0], "allow")
+diff --git a/scripts/hooks/tests/test_guard_hardening.py b/scripts/hooks/tests/test_guard_hardening.py
+index eaae235..4dcfb24 100644
+--- a/scripts/hooks/tests/test_guard_hardening.py
++++ b/scripts/hooks/tests/test_guard_hardening.py
+@@ -55,6 +55,53 @@ class Paths(unittest.TestCase):
+         self.assertEqual(bash.decide('sed -i "s/before/after/" docs/linea-base/Contract_V1.md', context)[0], 'deny')
+         self.assertEqual(file.read_text(), 'before')
+ 
++    def test_whole_tree_restore_denied_from_any_root(self):
++        """`git restore .` no depende de si la sesión está en el checkout principal o en un worktree."""
++        work = self.root / '.claude/worktrees/w1'
++        work.mkdir(parents=True)
++        (work / '.git').write_text('gitdir: unused')
++        for root in (self.root, work):
++            context = ctx(tracked=[]); context['root'] = str(root); context['env'] = {}
++            for command in ('git restore .', 'git checkout -- .', 'git checkout .',
++                            'git restore --source HEAD~1 .', 'git restore :/', "git restore '*'",
++                            "git checkout -- '*'", "git restore ':(top)'", "git restore ':(top).'"):
++                with self.subTest(root=root.name, command=command):
++                    kind, msg = bash.decide(command, context)
++                    self.assertEqual(kind, 'deny')
++                    self.assertIn('B7', msg)
++            for command in ('git restore docs/equipo/x.md', 'git checkout -- docs/equipo/x.md',
++                            'git restore --staged .'):
++                with self.subTest(root=root.name, command=command):
++                    self.assertEqual(bash.decide(command, context)[0], 'allow')
++            self.assertEqual(bash.decide('git checkout ./src/a.ts', context)[0], 'deny')
++
++    def test_recursive_rm_of_the_session_directory_denied_from_any_root(self):
++        """`rm -rf .` borra el árbol entero, también lo que no está en ningún commit."""
++        work = self.root / '.claude/worktrees/w2'
++        work.mkdir(parents=True)
++        (work / '.git').write_text('gitdir: unused')
++        (work / 'docs/equipo/tmp').mkdir(parents=True)
++        for root in (self.root, work):
++            context = ctx(); context['root'] = str(root); context['env'] = {}
++            for command in ('rm -rf .', 'rm -r ./', 'rm -fR ..', 'rm --recursive --force .',
++                            'rm -rf ' + str(root), 'FOO=1 rm -rf .', 'rm -rf docs/equipo/tmp .'):
++                with self.subTest(root=root.name, command=command):
++                    kind, msg = bash.decide(command, context)
++                    self.assertEqual(kind, 'deny')
++                    self.assertIn('B7', msg)
++            with self.subTest(root=root.name):
++                self.assertEqual(bash.decide('rm -rf docs/equipo/tmp', context)[0], 'allow')
++
++    def test_repository_roots_outside_the_project_are_not_frozen(self):
++        """Borrar un clon desechable fuera del proyecto sigue permitido."""
++        with tempfile.TemporaryDirectory() as outside:
++            clone = Path(outside).resolve() / 'clon'
++            (clone / '.git').mkdir(parents=True)
++            context = ctx(); context['root'] = str(self.root); context['env'] = {}
++            self.assertEqual(bash.decide('rm -rf ' + str(clone), context)[0], 'allow')
++            self.assertEqual(bash.decide('cp informe.md ' + str(clone), context)[0], 'allow')
++            self.assertEqual(self.check(clone), 'allow')
++
+     def test_casefold_and_allowlist(self):
+         for path in ('SRC/new.ts', 'vitest.config.ts', 'backend/new.ts', '../escape.ts'):
+             self.assertEqual(self.check(path), 'deny', path)

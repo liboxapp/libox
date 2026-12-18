@@ -1,0 +1,292 @@
+diff --git a/scripts/hooks/guard_bash.py b/scripts/hooks/guard_bash.py
+index d5886f8..bc332b6 100644
+--- a/scripts/hooks/guard_bash.py
++++ b/scripts/hooks/guard_bash.py
+@@ -1,5 +1,5 @@
+ #!/usr/bin/env python3
+-"""B1–B5 y escrituras obvias: heurística local, no sandbox. Python 3.9+.
++"""B1–B6 y escrituras obvias: heurística local, no sandbox. Python 3.9+.
+ 
+ No ejecuta el comando inspeccionado. Ante error propio permite con AVISO.
+ El CI y ruleset siguen siendo la barrera de integración común.
+@@ -25,6 +25,10 @@ MSG_B3 = 'B3: el corpus tiene fallos; ejecute verify_corpus.py antes del commit.
+ MSG_B4 = 'B4: correo fuera de la organización; use git config user.email <tu>@liboxapp.com.'
+ MSG_B5 = ('B5: un agente no integra ni aprueba PR (sin aprobaciones obligatorias, nada más lo impide); '
+           'integra Diego. Deje el PR listo y avísele.')
++MSG_B6 = ('B6: un agente no administra el repositorio en GitHub (rulesets, protección de ramas, '
++          'secretos, variables, workflows, visibilidad, archivado o borrado). El token de la sesión '
++          'tiene permisos de administración y el ruleset no se protege a sí mismo. Lo ejecuta Diego '
++          'desde su terminal; las lecturas siguen permitidas.')
+ ORG_DOMAIN = '@liboxapp.com'
+ CANON_PREFIX = 'docs/linea-base/'
+ CANON_FILES = {'verify_corpus.py'}
+@@ -252,6 +256,8 @@ def regex_denial(line, ctx):
+         return 'deny', MSG_UNPARSED_GIT
+     if GH_TEXT_RE.search(line):
+         return 'deny', MSG_B5
++    if GH_ADMIN_TEXT_RE.search(line):
++        return 'deny', MSG_B6
+     targets = [t.strip('\'"') for t in REDIRECT_RE.findall(line)]
+     for match in TEE_RE.finditer(line):
+         targets.extend(w.strip('\'"') for w in match.group(1).split() if not w.startswith('-'))
+@@ -336,13 +342,110 @@ GH_TEXT_RE = re.compile(r'\bgh\s+(?:pr\s+merge\b|pr\s+review\b.*(?:--approve\b|\
+                         r'|/reviews\b.*APPROVE\b))')
+ 
+ 
++# --- B6: administrar el repositorio en GitHub ----------------------------------------------
++# Solo escrituras: las lecturas (GET, list, view) no se tocan. No cubre curl contra la API
++# ni lo que se haga desde el navegador.
++GH_ADMIN_SUBCOMMANDS = {
++    ('repo', 'edit'), ('repo', 'delete'), ('repo', 'archive'), ('repo', 'unarchive'),
++    ('repo', 'rename'), ('secret', 'set'), ('secret', 'delete'), ('secret', 'remove'),
++    ('variable', 'set'), ('variable', 'delete'), ('variable', 'remove'),
++    ('workflow', 'disable'), ('workflow', 'enable'),
++}
++GH_ADMIN_PATHS = (r'/rulesets\b|/branches/[^/\s]+/protection\b|/actions/(?:permissions|policies'
++                  r'|runners|secrets|variables|workflows/[^/\s]+/(?:disable|enable))\b'
++                  r'|/(?:dependabot|codespaces)/secrets\b|/branches/[^/\s]+/rename\b'
++                  r'|/environments\b|/hooks\b|/keys\b|/collaborators\b|/invitations\b'
++                  r'|/memberships\b|/properties/values\b|/transfer\b')
++GH_ADMIN_PATH_RE = re.compile(GH_ADMIN_PATHS)
++GH_REPO_ROOT_RE = re.compile(r'(?:.*/)?(?:repos/[^/\s?]+/[^/\s?]+|repositories/\d+)/?(?:\?.*)?')
++GH_ADMIN_MUTATIONS = (r'\b(?:(?:create|update|delete)(?:RepositoryRuleset|BranchProtectionRule'
++                      r'|Environment)|updateRepository|archiveRepository|unarchiveRepository)\b')
++GH_ADMIN_MUTATION_RE = re.compile(GH_ADMIN_MUTATIONS)
++GH_GRAPHQL_RE = re.compile(r'\bgh\b[^\n]*\bapi\b[^\n]*\bgraphql\b')
++GH_API_FIELDS = ('--field', '--raw-field', '--input')
++GH_API_VALUED = {'--method', '--header', '--field', '--raw-field', '--input', '--jq',
++                 '--template', '--preview', '--hostname', '--cache'}
++GH_ADMIN_TEXT_RE = re.compile(
++    r'\bgh\s+(?:repo\s+(?:edit|delete|archive|unarchive|rename|deploy-key\s+(?:add|delete))\b'
++    r'|(?:secret|variable)\s+(?:set|delete|remove)\b|workflow\s+(?:disable|enable)\b'
++    r'|api\b.*(?:' + GH_ADMIN_MUTATIONS + r'|(?:' + GH_ADMIN_PATHS + r').*\s(?:-X|--method|-f|-F'
++    r'|--field|--raw-field|--input)|\s(?:-X|--method|-f|-F|--field|--raw-field|--input).*(?:'
++    + GH_ADMIN_PATHS + r')))')
++
++
++def gh_api_request(words):
++    """Devuelve (escribe, endpoint) de `gh api …`, sin confundir valores de opciones con el endpoint.
++
++    `gh api` envía POST si lleva campos o cuerpo y no se fija otro método. Las opciones
++    cortas se pueden combinar (`-iX DELETE`, `-if campo=valor`).
++    """
++    method, fields, endpoint, i = None, False, None, 0
++    while i < len(words):
++        word = words[i]
++        following = words[i + 1] if i + 1 < len(words) else ''
++        step = 1
++        if word.startswith('--'):
++            name, sep, value = word.partition('=')
++            if name == '--method':
++                method = value if sep else following
++            if name in GH_API_FIELDS:
++                fields = True
++            if not sep and name in GH_API_VALUED:
++                step = 2
++        elif word.startswith('-') and len(word) > 1:
++            for position, letter in enumerate(word[1:], 1):
++                if letter in 'XfFHqtp':  # llevan valor: lo que sigue en la palabra, o la siguiente
++                    rest = word[position + 1:]
++                    if letter == 'X':
++                        method = rest or following
++                    if letter in 'fF':
++                        fields = True
++                    step = 1 if rest else 2
++                    break
++        elif endpoint is None:
++            endpoint = word
++        i += step
++    writes = (method if method is not None else 'POST' if fields else 'GET').upper() != 'GET'
++    return writes, endpoint or ''
++
++
++def gh_words(words):
++    """Quita la opción de repositorio, que gh admite antes del subcomando (`gh pr -R o/r merge`)."""
++    result, i = [], 0
++    while i < len(words):
++        if words[i] in ('-R', '--repo'):
++            i += 2
++        elif words[i].startswith('--repo=') or (words[i].startswith('-R') and len(words[i]) > 2):
++            i += 1
++        else:
++            result.append(words[i])
++            i += 1
++    return result
++
++
++def gh_admin(words):
++    """Escrituras que cambian quién manda en el repositorio o qué controles corren."""
++    plain = [w for w in words if not w.startswith('-')]
++    if tuple(plain[:2]) in GH_ADMIN_SUBCOMMANDS:
++        return True
++    if plain[:2] == ['repo', 'deploy-key'] and plain[2:3] in (['add'], ['delete']):
++        return True
++    if words[:1] != ['api']:
++        return False
++    writes, endpoint = gh_api_request(words[1:])
++    if endpoint.rstrip('/').rsplit('/', 1)[-1] == 'graphql':
++        return bool(GH_ADMIN_MUTATION_RE.search(' '.join(words[1:])))
++    # Solo cuenta el endpoint: el valor de un campo puede nombrar `scripts/hooks/` sin serlo.
++    return writes and bool(GH_ADMIN_PATH_RE.search(endpoint) or GH_REPO_ROOT_RE.fullmatch(endpoint))
++
++
+ def gh_denial(tokens):
+-    """`gh pr merge`, `gh pr review --approve` y `gh api` de merge o aprobación."""
++    """B5: `gh pr merge`, `gh pr review --approve` y `gh api` de merge o aprobación. B6: administrar."""
+     try:
+         start = next(i for i, t in enumerate(tokens) if os.path.basename(t) == 'gh')
+     except StopIteration:
+         return None
+-    words = tokens[start + 1:]
++    words = gh_words(tokens[start + 1:])
+     if words[:2] == ['pr', 'merge']:
+         return 'deny', MSG_B5
+     if words[:2] == ['pr', 'review'] and any(w in ('--approve', '-a') for w in words[2:]):
+@@ -351,6 +454,8 @@ def gh_denial(tokens):
+         text = ' '.join(words[1:])
+         if GH_API_MERGE_RE.search(text) or ('/reviews' in text and GH_API_APPROVE_RE.search(text)):
+             return 'deny', MSG_B5
++    if gh_admin(words):
++        return 'deny', MSG_B6
+     return None
+ 
+ 
+@@ -447,6 +552,9 @@ def decide(command: str, ctx: Ctx):
+             denial = regex_denial(line, ctx)
+             if denial:
+                 return denial
++        # La mutación puede llegar por la entrada estándar (heredoc o tubería hacia --input -).
++        if GH_GRAPHQL_RE.search(command) and GH_ADMIN_MUTATION_RE.search(command):
++            return 'deny', MSG_B6
+         denial = interpreter_heredoc_denial(command, ctx) or check_segments(parsed, ctx)
+         if denial:
+             return denial
+diff --git a/scripts/hooks/tests/test_guard_bash.py b/scripts/hooks/tests/test_guard_bash.py
+index 4ab8568..ac86e1e 100644
+--- a/scripts/hooks/tests/test_guard_bash.py
++++ b/scripts/hooks/tests/test_guard_bash.py
+@@ -120,6 +120,124 @@ class B5IntegraDiego(unittest.TestCase):
+                 self.assertEqual(g.decide(cmd, ctx())[0], "allow")
+ 
+ 
++class B6AdministraDiego(unittest.TestCase):
++    """El token de la sesión administra el repositorio y el ruleset no se protege a sí mismo."""
++
++    def test_bloquea_escrituras_de_administracion_por_api(self):
++        for cmd in ("gh api -X DELETE repos/liboxapp/libox/rulesets/17348180",
++                    "gh api --method PUT repos/o/r/rulesets/1 --input ruleset.json",
++                    "gh api --method=PUT repos/o/r/rulesets/1 --input ruleset.json",
++                    "gh api repos/o/r/rulesets -f name=x",
++                    "gh api orgs/liboxapp/rulesets -F enforcement=disabled",
++                    "gh api -XPATCH repos/o/r -f visibility=public",
++                    "gh api -X DELETE repos/o/r",
++                    "gh api -X DELETE https://api.github.com/repos/o/r/",
++                    "gh api -X PUT repos/o/r/branches/main/protection --input p.json",
++                    "gh api -X PUT repos/o/r/actions/workflows/hooks.yml/disable",
++                    "gh api -X PUT repos/o/r/actions/secrets/X -f encrypted_value=a",
++                    "gh api -X PUT repos/o/r/actions/permissions -F enabled=false",
++                    "gh api -X POST repos/liboxapp/libox/actions/policies --input politica.json",
++                    "gh api -X DELETE repos/o/r/actions/runners/3",
++                    "gh api -X POST repos/o/r/hooks -f name=web",
++                    "gh api -X PUT repos/o/r/collaborators/alguien",
++                    "gh api -X POST repos/o/r/keys -f key=x",
++                    "gh api graphql -f query='mutation { deleteRepositoryRuleset(input: {}) "
++                    "{ clientMutationId } }'",
++                    "gh api graphql -f query='mutation { updateRepository(input: {}) { clientMutationId } }'"):
++            with self.subTest(cmd=cmd):
++                kind, msg = g.decide(cmd, ctx())
++                self.assertEqual(kind, "deny")
++                self.assertIn("B6", msg)
++
++    def test_bloquea_subcomandos_de_administracion(self):
++        for cmd in ("gh repo edit liboxapp/libox --visibility public "
++                    "--accept-visibility-change-consequences",
++                    "gh repo delete liboxapp/libox --yes", "gh repo archive o/r -y",
++                    "gh repo unarchive o/r -y", "gh repo rename otro",
++                    "gh repo deploy-key add clave.pub -w", "gh repo deploy-key delete 12",
++                    "gh secret set TOKEN --body x", "gh secret delete TOKEN",
++                    "gh variable set X --body y", "gh variable delete X",
++                    "gh workflow disable hooks.yml", "gh workflow enable outline-sync.yml",
++                    "cd x && GH_TOKEN=t gh secret set X --body y"):
++            with self.subTest(cmd=cmd):
++                kind, msg = g.decide(cmd, ctx())
++                self.assertEqual(kind, "deny")
++                self.assertIn("B6", msg)
++                self.assertIn("Diego", msg)
++
++    def test_bloquea_formas_menos_habituales_de_la_misma_escritura(self):
++        for cmd in ("gh secret -R liboxapp/libox set TOKEN --body x",
++                    "gh variable --repo liboxapp/libox delete X",
++                    "gh workflow -R liboxapp/libox disable hooks.yml",
++                    "gh workflow --repo=o/r disable hooks.yml",
++                    "gh api -iX DELETE repos/liboxapp/libox/rulesets/17348180",
++                    "gh api -iXDELETE repos/o/r", "gh api repos/o/r/rulesets -if name=x",
++                    "gh api -H 'Accept: application/vnd.github+json' -X PUT repos/o/r/rulesets/1",
++                    "gh api -X PATCH repositories/123456 -f visibility=public",
++                    "gh api -X DELETE 'repos/liboxapp/libox?'",
++                    "gh api -X PUT repos/o/r/codespaces/secrets/X -f encrypted_value=a",
++                    "gh api -X POST repos/o/r/branches/main/rename -f new_name=x",
++                    "gh api graphql --input - <<'EOF'\n{\"query\":\"mutation{deleteRepositoryRuleset"
++                    "(input:{}){clientMutationId}}\"}\nEOF",
++                    "printf '%s' '{\"query\":\"mutation{updateRepository(input:{})"
++                    "{clientMutationId}}\"}' | gh api graphql --input -"):
++            with self.subTest(cmd=cmd):
++                kind, msg = g.decide(cmd, ctx())
++                self.assertEqual(kind, "deny")
++                self.assertIn("B6", msg)
++
++    def test_b5_con_la_opcion_de_repositorio_antes_del_subcomando(self):
++        for cmd in ("gh pr -R o/r merge 12 --rebase", "gh pr --repo o/r review 12 --approve"):
++            with self.subTest(cmd=cmd):
++                kind, msg = g.decide(cmd, ctx())
++                self.assertEqual(kind, "deny")
++                self.assertIn("B5", msg)
++
++    def test_los_valores_de_los_campos_no_cuentan_como_endpoint(self):
++        """Comentar un PR que nombra `scripts/hooks/` no es administrar webhooks."""
++        for cmd in ("gh api repos/liboxapp/libox/pulls/12/comments -f body=ok -f commit_id=abc "
++                    "-f path=scripts/hooks/guard_bash.py -F line=10",
++                    "gh api repos/liboxapp/libox/issues/12/comments "
++                    "-f body='Cambia scripts/hooks/guard_bash.py y docs/keys.md'",
++                    "gh api graphql -f query='query{repository(owner:\"liboxapp\",name:\"libox\")"
++                    "{object(expression:\"main:scripts/hooks/guard_bash.py\"){id}}}'",
++                    "gh api -H 'Accept: application/vnd.github+json' repos/o/r/rulesets",
++                    "gh api --paginate repos/o/r/rulesets --jq '.[].name'"):
++            with self.subTest(cmd=cmd):
++                self.assertEqual(g.decide(cmd, ctx())[0], "allow")
++
++    def test_bloquea_tras_error_de_analisis(self):
++        for cmd in ("echo it's; gh api -X DELETE repos/o/r/rulesets/1",
++                    "echo it's; gh workflow disable hooks.yml"):
++            with self.subTest(cmd=cmd):
++                self.assertEqual(g.decide(cmd, ctx())[0], "deny")
++
++    def test_permite_leer_la_administracion(self):
++        for cmd in ("gh api repos/o/r/rulesets/17348180", "gh api repos/o/r/rulesets",
++                    "gh api -X GET repos/o/r/rulesets -f per_page=100",
++                    "gh api --method GET repos/o/r/rulesets -F per_page=100",
++                    "gh api repos/o/r", "gh api repos/o/r/branches/main/protection",
++                    "gh api repos/o/r/actions/permissions",
++                    "gh ruleset list", "gh ruleset view 17348180", "gh repo view --json visibility",
++                    "gh secret list", "gh variable list", "gh workflow list",
++                    "gh workflow view hooks.yml", "gh repo deploy-key list",
++                    "gh api graphql -f query='query { repository(owner: \"o\", name: \"r\") "
++                    "{ rulesets(first: 5) { nodes { name } } } }'"):
++            with self.subTest(cmd=cmd):
++                self.assertEqual(g.decide(cmd, ctx())[0], "allow")
++
++    def test_permite_el_trabajo_habitual_con_gh(self):
++        for cmd in ("gh pr create --title x --body y", "gh pr edit 12 --add-label docs",
++                    "gh api -X POST repos/o/r/issues/12/comments -f body=x",
++                    "gh api -X PATCH repos/o/r/pulls/12 -f title=x",
++                    "gh api repos/o/r/pulls -f title=x -f head=rama -f base=main",
++                    "gh api -X POST repos/o/r/actions/runs/1/rerun-failed-jobs",
++                    "gh run rerun 123 --failed", "gh workflow run hooks.yml",
++                    "gh repo clone o/r", "gh issue create --title x --body y"):
++            with self.subTest(cmd=cmd):
++                self.assertEqual(g.decide(cmd, ctx())[0], "allow")
++
++
+ class Robustez(unittest.TestCase):
+     def test_comando_vacio_permite(self):
+         self.assertEqual(g.decide("", ctx())[0], "allow")
