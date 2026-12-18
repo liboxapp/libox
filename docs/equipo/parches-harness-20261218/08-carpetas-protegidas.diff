@@ -1,0 +1,312 @@
+diff --git a/scripts/hooks/guard_edit.py b/scripts/hooks/guard_edit.py
+index 67982da..cf858bc 100644
+--- a/scripts/hooks/guard_edit.py
++++ b/scripts/hooks/guard_edit.py
+@@ -10,4 +10,5 @@ E4 protege el OS; E5 impide sobrescribir informes sin válvula de escape.
+ El freeze usa allowlist. Errores: permite con AVISO visible.
+ """
++import fnmatch
+ import json
+ import os
+@@ -66,6 +67,102 @@ OS_RE = re.compile(r'\.claude/hookify\.[^/]+')  # reglas hookify (.claude/hookif
+ 
+ 
++OS_DIRS = tuple(prefix.rstrip('/') for prefix in OS_PREFIXES)
++HOOKS_DIR = os.path.dirname(os.path.abspath(__file__))  # la carpeta desde la que corren estos hooks
++MSG_E4_REACH = ('E4: esa ruta alcanza el OS protegido: es la carpeta desde la que corren los hooks, una que la '
++                'contiene o un comodín que nombra una regla hookify. Entregue el cambio a Diego como parche.')
++MSG_BRACES = 'Demasiadas alternativas entre llaves en la ruta; nombre las rutas una a una.'
++
++
++def expand(path: str):
++    """Alternativas de una ruta con llaves del shell (`scripts/{hooks,ci}`); None si son demasiadas."""
++    pending, done = [path], []
++    while pending:
++        current = pending.pop()
++        match = re.search(r'\{([^{}]*,[^{}]*)\}', current)
++        if not match:
++            done.append(current)
++            continue
++        pending.extend(current[:match.start()] + option + current[match.end():]
++                       for option in match.group(1).split(','))
++        if len(done) + len(pending) > 64:
++            return None
++    return done
++
++
++def spellings(path: str, env: Dict[str, str], root: str) -> list:
++    """Otras formas de la ruta tras lo que el shell expande: llaves, `~` y `$HOME`. [None]: demasiadas."""
++    options = expand(path)
++    if options is None:
++        return [None]
++    homes = {'~': env.get('HOME') or os.path.expanduser('~'), '~+': root}  # `~+` es el directorio actual
++    homes['$HOME'] = homes['${HOME}'] = homes['~']
++    result = []
++    for option in options:
++        forms = [base + option[len(prefix):] for prefix, base in homes.items()
++                 if option == prefix or option.startswith(prefix + '/')]
++        if option.startswith('~') and not forms:
++            forms.append(os.path.expanduser(option))  # `~usuario/…`
++        result.extend(form for form in forms if form not in (option, path))
++        if option != path:
++            result.append(option)
++    return result
++
++
++def names(pattern: str, name: str) -> bool:
++    """¿El componente `pattern` puede nombrar `name`? Como en el shell, `*` no casa con archivos de punto."""
++    if pattern == name:
++        return True
++    # Lo que este guard no sabe expandir vale por cualquier nombre: secuencias `{a..z}` (no `${VAR}`),
++    # calificadores y alternancias de zsh (`rules(/)`, `(a|b)`) y clases POSIX `[[:alpha:]]`.
++    if re.search(r'(?<!\$)\{[^{},]*\}|\(|\[:', pattern):
++        pattern = '*'
++    if name.startswith('.') and not pattern.startswith('.'):
++        return False
++    return fnmatch.fnmatchcase(name, pattern.replace('[^', '[!'))
++
++
++def reaches(key: str, protected: str, directory: bool) -> bool:
++    """¿La ruta `key` nombra `protected`, una carpeta que lo contiene o, si es carpeta, algo de dentro?
++
++    Una orden sobre la carpeta entera (`rm -rf scripts/hooks`) toca todo lo que hay en ella. Los
++    comodines del shell valen por lo que puedan nombrar: `scripts/*` alcanza `scripts/hooks`.
++    Una variable no se interpreta.
++    """
++    if key in ('', '.'):
++        return True
++    parts, target = key.rstrip('/').split('/'), protected.split('/')
++    if len(parts) > len(target) and not directory:
++        return False
++    return all(names(pattern, name) for pattern, name in zip(parts, target))
++
++
+ def is_os(key: str) -> bool:
+-    return key.startswith(OS_PREFIXES) or key in OS_FILES or bool(OS_RE.fullmatch(key))
++    if key.startswith(OS_PREFIXES) or key in OS_FILES or bool(OS_RE.fullmatch(key)):
++        return True
++    return (any(reaches(key, folder, True) for folder in OS_DIRS)
++            or any(reaches(key, name, False) for name in OS_FILES))
++
++
++def hookify_match(key: str, absolute: str) -> bool:
++    """Un comodín que nombra alguna regla hookify (`.claude/hookify.*`) de las que hay en disco."""
++    folder, _, pattern = key.rpartition('/')
++    if '/' in folder or not names(folder, '.claude') or not any(char in key for char in '*?[{('):
++        return False
++    try:
++        found = os.listdir(os.path.join(os.path.dirname(os.path.dirname(absolute)), '.claude'))
++    except OSError:
++        return False
++    return any(OS_RE.fullmatch('.claude/' + name.casefold()) and names(pattern, name.casefold()) for name in found)
++
++
++def covers_hooks(path: str) -> bool:
++    """¿`path` es la carpeta desde la que corren estos hooks o una que la contiene?"""
++    for candidate in {path, os.path.realpath(path)}:
++        for hooks in {HOOKS_DIR, os.path.realpath(HOOKS_DIR)}:
++            if hooks == candidate or hooks.startswith(candidate.rstrip(os.sep) + os.sep):
++                return True
++    return False
++
++
+ WRITE_PREFIXES = ('docs/', 'scripts/', '.github/', '.claude/', '.agents/', '.obsidian/')
+ WRITE_FILES = {'readme.md', 'agents.md', 'claude.md', 'contributing.md', 'changelog.md',
+@@ -91,12 +188,23 @@ def new_content(tool_input: dict) -> str:
+ 
+ def decide(tool_input: dict, root: str, env: Dict[str, str],
+-           exists: Callable[[str], bool] = os.path.exists) -> Tuple[str, str]:
++           exists: Callable[[str], bool] = os.path.exists, expanded: bool = False) -> Tuple[str, str]:
+     try:
+         fp = tool_input.get('file_path') or tool_input.get('notebook_path') or tool_input.get('path') or ''
+         if not fp:
+             return 'allow', ''
++        # Lo que el shell hará con llaves, `~` y `$HOME`: cada forma se comprueba además de la literal.
++        for other in ([] if expanded else spellings(fp, env, root)):
++            if other is None:
++                return 'deny', MSG_BRACES
++            kind, reason = decide({**tool_input, 'file_path': other, 'notebook_path': '', 'path': ''},
++                                  root, env, exists, True)
++            if kind == 'deny':
++                return kind, reason
+         if not os.path.isabs(fp) and os.path.normpath(fp).startswith('..' + os.sep):
+             return 'deny', 'Ruta relativa fuera del proyecto; use una ruta absoluta verificable.'
+         absolute_input = os.path.abspath(os.path.join(root, fp))
++        if env.get('LIBOX_EDITAR_OS') != '1' and (covers_hooks(absolute_input) or any(
++                hookify_match(rel.casefold(), absolute) for rel, absolute in candidates(fp, root))):
++            return 'deny', MSG_E4_REACH
+         if is_existing_report(absolute_input):
+             return 'deny', 'E5: informe existente inmutable; crear un nuevo intento sin sobrescribir.'
+diff --git a/scripts/hooks/tests/test_guard_carpetas.py b/scripts/hooks/tests/test_guard_carpetas.py
+new file mode 100644
+index 0000000..2772897
+--- /dev/null
++++ b/scripts/hooks/tests/test_guard_carpetas.py
+@@ -0,0 +1,167 @@
++"""Una orden sobre la carpeta entera de una ruta del OS se trata como lo de dentro (E4). Python 3.9+."""
++import os
++import sys
++import tempfile
++import unittest
++from pathlib import Path
++from unittest import mock
++
++sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
++
++import guard_bash as g  # noqa: E402
++import guard_edit  # noqa: E402
++from test_guard_bash import ctx  # noqa: E402
++
++OS_DIRS = ("scripts/hooks", ".claude/rules", ".claude/agents", ".claude/skills", "scripts/ci",
++           "scripts/audit", ".github")
++SIN_FREEZE = {"LIBOX_DESCONGELAR_SRC": "1"}  # para ver que E4 no depende del congelamiento
++
++
++class Carpetas(unittest.TestCase):
++    def setUp(self):
++        # Ante un error interno los guards permiten y avisan: aquí ese aviso es un fallo de la prueba.
++        for modulo in (g, guard_edit):
++            aviso = mock.patch.object(modulo, "warn", side_effect=AssertionError("el guard falló abierto"))
++            aviso.start()
++            self.addCleanup(aviso.stop)
++        tmp = tempfile.TemporaryDirectory()
++        self.addCleanup(tmp.cleanup)
++        self.root = os.path.realpath(tmp.name)
++        Path(self.root, ".claude").mkdir()
++        Path(self.root, ".claude", "hookify.no-push-main.local.md").write_text("regla\n", encoding="utf-8")
++        Path(self.root, ".claude", "notas.md").write_text("notas\n", encoding="utf-8")
++
++    def decide(self, cmd, env=None):
++        return g.decide(cmd, dict(ctx(), root=self.root, env=dict(env or SIN_FREEZE)))
++
++    def niega(self, cmd, env=None):
++        kind, msg = self.decide(cmd, env)
++        self.assertEqual(kind, "deny", cmd)
++        self.assertIn("E4", msg, cmd)
++
++    def permite(self, cmd, env=None):
++        self.assertEqual(self.decide(cmd, env), ("allow", ""), cmd)
++
++
++class CarpetaDelOS(Carpetas):
++    def test_borrar_la_carpeta_entera(self):
++        for carpeta in OS_DIRS:
++            for forma in (carpeta, carpeta + "/", "./" + carpeta, carpeta + "/.", carpeta + "//"):
++                with self.subTest(forma=forma):
++                    self.niega("rm -rf " + forma)
++
++    def test_otras_escrituras_sobre_la_carpeta(self):
++        for cmd in ("mv scripts/hooks docs/x", "mv docs/x scripts/hooks", "cp -r docs/x scripts/hooks",
++                    "chmod -R 000 .claude/rules", "git checkout HEAD~1 -- scripts/hooks",
++                    "git restore --source=HEAD~1 .claude/rules", "git checkout origin/main -- .github"):
++            with self.subTest(cmd=cmd):
++                self.niega(cmd)
++
++    def test_una_carpeta_que_la_contiene(self):
++        for cmd in ("rm -rf scripts", "rm -rf .claude", "mv .claude docs/x", "git checkout HEAD~1 -- scripts",
++                    "rm -rf ."):
++            with self.subTest(cmd=cmd):
++                self.assertEqual(self.decide(cmd)[0], "deny")
++        self.niega("rm -rf scripts")
++        self.niega("rm -rf .claude")
++
++    def test_un_comodin_vale_por_lo_que_pueda_nombrar(self):
++        for cmd in ("rm -rf scripts/*", "rm -rf scripts/h*", "rm -rf .claude/*", "rm -rf */hooks", "rm -rf *",
++                    "rm -rf scripts/*/__pycache__", "rm -f .claude/*.json", "rm scripts/team*",
++                    "rm -rf .claude/[a-r]*", "rm -rf .claude/[^b]*", "rm -rf .g*", "rm -rf scripts/**"):
++            with self.subTest(cmd=cmd):
++                self.niega(cmd)
++
++    def test_las_reglas_hookify_que_hay_en_disco(self):
++        for cmd in ("rm .claude/hookify*", "rm .claude/h?okify.no-push-main.local.md", "rm .claude/*.local.md",
++                    "rm .claude/hookify.no-push-main.local.md", "rm .cl*/hookify.no-push-main.local.md",
++                    "rm -rf .c?aude/hookify*", "rm .*/hookify.no-push-main.local.md"):
++            with self.subTest(cmd=cmd):
++                self.niega(cmd)
++        self.permite("rm .claude/n*.md")
++
++    def test_las_llaves_se_expanden_antes_de_normalizar(self):
++        for cmd in ("rm -rf scripts/{hooks,ci}", "rm -rf .claude/{rules,agents,skills}", "rm -rf {scripts/hooks,docs/x}",
++                    "rm -rf scripts/{a,{b,hooks}}", "rm -rf docs/{a,../scripts/hooks}", "rm -rf {./scripts/hooks,x}",
++                    "rm -rf {scripts//hooks,x}", "rm -rf docs/{a,b}/../../.claude/rules"):
++            with self.subTest(cmd=cmd):
++                self.niega(cmd)
++        for muchas in ("{a,b}" * 8, "{hooks," + ",".join("x%d" % i for i in range(300)) + "}"):
++            kind, msg = self.decide("rm -rf scripts/" + muchas)
++            self.assertEqual(kind, "deny")
++            self.assertIn("llaves", msg)
++
++    def test_lo_que_el_guard_no_sabe_expandir_vale_por_cualquiera(self):
++        for cmd in ("rm -rf scripts/{g..i}ooks", "rm -rf .claude/*(/)", "rm -rf scripts/@(hooks|ci)",
++                    "rm -rf scripts/[[:alpha:]]ooks", "rm -rf .claude/rules(/)", "rm -rf scripts/hooks(N)",
++                    "rm -rf .claude/(rules|x)"):
++            with self.subTest(cmd=cmd):
++                self.niega(cmd)
++
++    def test_la_carpeta_personal_del_shell(self):
++        casa = {"HOME": os.path.dirname(self.root), **SIN_FREEZE}
++        nombre = os.path.basename(self.root)
++        for cmd in ("rm -rf ~/%s/scripts/hooks" % nombre, "rm -rf $HOME/%s/.claude/rules" % nombre,
++                    "rm -rf ${HOME}/%s/scripts/{hooks,ci}" % nombre):
++            with self.subTest(cmd=cmd):
++                self.niega(cmd, casa)
++        with mock.patch.object(guard_edit.os.path, "expanduser", lambda ruta: ruta.replace("~alguien", self.root)):
++            self.niega("rm -rf ~alguien/scripts/hooks")
++        self.niega("rm -rf ~+/scripts/hooks")
++        # Un HOME que vuelve a empezar por `~` no puede dejar al guard dando vueltas ni abierto.
++        self.assertIn(self.decide("rm -rf ~/x", {"HOME": "~", **SIN_FREEZE})[0], ("allow", "deny"))
++        self.assertIn(self.decide("rm -rf $HOME/x", {"HOME": "$HOME", **SIN_FREEZE})[0], ("allow", "deny"))
++
++    def test_lo_que_no_la_alcanza_sigue_pasando(self):
++        for cmd in ("rm -rf scripts/database/__pycache__", "rm -f scripts/*.pyc", "mkdir -p scripts/nuevo",
++                    "rm -rf docs/borradores", "rm docs/*.md", "mkdir -p .claude/worktrees/x",
++                    "touch docs/equipo/x.md", "rm -rf docs/equipo/*", "rm -rf scripts/data*",
++                    "rm -rf scripts/{database,contracts}/__pycache__", "rm -rf docs/{equipo,flujos}/tmp",
++                    "rm -rf */__pycache__", "rm -rf docs/*", "rm -rf scripts/hooksx", "rm -rf .claudex",
++                    'rm -rf "${TMPDIR}/x"', 'rm -rf "${S}"', "rm -rf $TMPDIR/x"):
++            with self.subTest(cmd=cmd):
++                self.permite(cmd)
++
++    def test_la_valvula_sigue_valiendo(self):
++        self.permite("rm -rf scripts/hooks", {"LIBOX_EDITAR_OS": "1", **SIN_FREEZE})
++
++    def test_tambien_al_editar(self):
++        for ruta in ("scripts/hooks", ".claude/rules/", "scripts"):
++            with self.subTest(ruta=ruta):
++                kind, msg = guard_edit.decide({"file_path": ruta}, self.root, dict(SIN_FREEZE))
++                self.assertEqual(kind, "deny")
++                self.assertIn("E4", msg)
++        self.assertEqual(guard_edit.decide({"file_path": "docs/equipo/x.md"}, self.root, {}), ("allow", ""))
++
++
++class CarpetaDeLosHooksQueCorren(Carpetas):
++    def test_la_carpeta_de_los_hooks_y_las_que_la_contienen(self):
++        hooks = Path(guard_edit.__file__).resolve().parent
++        for ruta in (hooks, hooks.parent, hooks.parent.parent, hooks.parent.parent.parent):
++            with self.subTest(ruta=str(ruta)):
++                kind, msg = self.decide("rm -rf '%s'" % ruta)
++                self.assertEqual(kind, "deny")
++                self.assertIn("E4", msg)
++                kind, msg = self.decide("mv '%s' /tmp/x" % ruta)
++                self.assertEqual(kind, "deny")
++                self.assertIn("E4", msg)
++        # La raíz del disco contiene también el árbol de la sesión: puede adelantarse otro guard.
++        self.assertEqual(self.decide("rm -rf /")[0], "deny")
++        self.assertTrue(guard_edit.covers_hooks(hooks.anchor))
++
++    def test_una_carpeta_vecina_no(self):
++        hooks = Path(guard_edit.__file__).resolve().parent
++        self.assertFalse(guard_edit.covers_hooks(str(hooks.parent.parent.parent) + "-vecina"))
++        self.assertFalse(guard_edit.covers_hooks(str(hooks / "tests")))
++        self.assertTrue(guard_edit.covers_hooks(str(hooks)))
++        self.permite("rm -rf /tmp/una-carpeta-cualquiera")
++
++    def test_la_valvula(self):
++        hooks = Path(guard_edit.__file__).resolve().parent
++        kind, _msg = guard_edit.decide({"file_path": str(hooks.parent.parent.parent)}, self.root,
++                                       {"LIBOX_EDITAR_OS": "1", **SIN_FREEZE})
++        self.assertEqual(kind, "allow")
++
++
++if __name__ == "__main__":
++    unittest.main()
