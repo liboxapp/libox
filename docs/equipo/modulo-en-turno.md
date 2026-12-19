@@ -2,7 +2,7 @@
 title: Módulo en turno
 status: vigente
 tags: [equipo, decisiones, modulos, backlog, proceso]
-updated: 2026-12-18
+updated: 2026-12-19
 description: Regla de trabajo de Diego y Adrián. Se decide y se trabaja el módulo que toca construir, no el porcentaje del canon; qué se decide antes de programar y qué se deja con valor por defecto y plazo.
 ---
 
@@ -40,9 +40,12 @@ por defecto corren desde que él acepte la regla: su decisión de negocio preval
 8. **El módulo se cierra** cuando ninguna decisión no reversible sigue abierta, las
    reversibles tienen decisión o valor por defecto registrado, el SQL del módulo pasa su
    batería en PostgreSQL 16 y 17, y cada decisión pospuesta tiene anotado si volvió como
-   bloqueo. El SQL de las [zonas](../../.claude/rules/zonas-sin-ia.md) lo escribe Diego a
-   mano. El que queda fuera de ellas pueden escribirlo los agentes, y Diego lo lee antes de
-   integrarlo ([decisión del 18/12](../superpowers/specs/c1-l3-v8/decisiones-2026-12-18.md)).
+   bloqueo. El SQL que queda fuera de las [zonas](../../.claude/rules/zonas-sin-ia.md)
+   pueden escribirlo los agentes, y Diego lo lee antes de integrarlo
+   ([decisión del 18/12](../superpowers/specs/c1-l3-v8/decisiones-2026-12-18.md)). El de las
+   zonas lo redactan también los agentes desde el 19/12, pero un módulo con SQL de zona no
+   se cierra hasta que Diego lo confirma
+   ([decisión del 19/12](../superpowers/specs/c1-l3-v8/decisiones-2026-12-19.md)).
    Los valores de la configuración o de la siembra de un mercado se cierran aparte y no
    retrasan el cierre del SQL del módulo
    ([decisión del 17/12](../superpowers/specs/c1-l3-v8/decisiones-2026-12-17.md)).
@@ -124,7 +127,9 @@ El tablero de Outline sigue al día, como pide la regla de
 
 Las zonas sin generación asistida, el congelamiento de `docs/linea-base/` y de `src/` hasta
 D1, la autoridad de Adrián sobre el negocio y la marca de lo legal hasta que lo ratifique el
-abogado.
+abogado. La excepción del 19/12 alcanza solo al SQL de zona de los módulos, con la
+confirmación de Diego módulo a módulo: no alcanza al código Go ni levanta los
+congelamientos.
 
 ## Evidencia y estado
 
