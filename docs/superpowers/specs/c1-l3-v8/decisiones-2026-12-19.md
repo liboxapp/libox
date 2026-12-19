@@ -3,7 +3,7 @@ title: Decisiones del 19 de diciembre — objetivo del 90 % por módulo y SQL de
 status: vigente
 tags: [decisiones, modulo-en-turno, sql, zonas, esquema, verificacion]
 updated: 2026-12-19
-description: Diego fija como objetivo que cada módulo llegue al 100 %, o como mínimo al 90 %, de su batería antes de empezar el desarrollo, y amplía la excepción de las zonas. Los agentes redactan el SQL de zona de los módulos y él confirma cada módulo.
+description: Diego fija como objetivo que cada módulo llegue al 100 %, o como mínimo al 90 %, de su batería antes de empezar el desarrollo, y amplía la excepción de las zonas. Los agentes redactan el SQL de zona de los módulos y él confirma cada módulo. Abre además la segunda firma como módulo propio.
 ---
 
 # Decisiones del 19 de diciembre de 2026
@@ -38,6 +38,7 @@ Sin SQL de zona, ningún módulo más llegaba al 90 %.
 | Los agentes redactan el SQL de zona y él lo confirma | «Escríbelas tú, yo confirmo», a la pregunta «¿Quién escribe el SQL de las zonas?» | Amplía la excepción del 13/10 a todo el SQL de zona de los módulos |
 | Lo escriben las sesiones de módulo, por oleadas | «Por oleadas, con sesiones», a la pregunta «Si me liberas zonas, ¿cómo las escribo?» | Se escribe en el orden de dependencias, y quien escribe no verifica |
 | Registrar la decisión en el repositorio | «Sí, ábrelo» | Este documento |
+| Abrir la segunda firma como módulo propio | «Sí, ábrelo», a la pregunta «¿Abro la segunda firma como módulo propio al cerrar la primera oleada?» | Es el módulo 18, con su sesión y su batería. Su SQL es de zona entero |
 
 Las otras opciones que tuvo delante eran conservar a mano el Libro contable y el motor de sorteo, o
 conservar todas las zonas.
@@ -118,6 +119,18 @@ encargo con las reglas de escritura que salieron de la verificación de Riesgo.
 
 El Libro contable va en la primera oleada y no en una aparte: al preparar las listas se comprobó
 que no depende de Plataforma ni de Identidad. Se escribe a la vez y se verifica detrás de ellos.
+
+## La segunda firma, módulo propio
+
+Al verificar la primera oleada se vio que la tabla de solicitudes de firma, `signature_requests`, no existe en
+el esquema V20 y no la crea ningún módulo: Identidad la esperaba de Plataforma y Plataforma, de Identidad. De
+ella dependen huecos que las sesiones declararon en seis módulos, como asentar sin segunda firma en el Libro.
+Sus pruebas están marcadas para un turno posterior y no cuentan para el 90 %: el porcentaje no lo delataba.
+
+El [17/12](decisiones-2026-12-17.md) Diego había aceptado que la segunda firma fuera un bloque propio después
+de Identidad. El 19/12 decidió abrirlo como módulo. Su sesión prepara requisitos, batería y decisiones; el SQL
+se escribe cuando la primera oleada esté integrada, con las mismas condiciones. El orden de construcción vigente
+no cambia: falta que Adrián acepte el del 17/12.
 
 ## Estado al registrar
 
