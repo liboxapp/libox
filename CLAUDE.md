@@ -60,7 +60,9 @@ y la [decisión de stack](docs/superpowers/specs/2026-10-02-stack-go-frontend-ts
   sigue activo y el CI consulta la regla de la rama base.
 - **Zonas sin generación asistida:** aplicar `.claude/rules/zonas-sin-ia.md`, con la
   [excepción del 19/12](docs/superpowers/specs/c1-l3-v8/decisiones-2026-12-19.md): los
-  agentes redactan el SQL de zona de los módulos y Diego confirma cada módulo. No alcanza
+  agentes redactan el SQL de zona de los módulos y Diego confirma cada módulo. El
+  [24/12](docs/superpowers/specs/c1-l3-v8/decisiones-2026-12-24.md) delegó esa confirmación
+  en la sesión que coordina; integrar sigue siendo suyo. No alcanza
   al código Go. La revisión humana obligatoria está suspendida hasta reactivación explícita
   de Diego: `.claude/rules/revision-humana.md`. Mantener CI y revisión automatizada.
 - **Claims legales** marcados `[LEGAL→ABOGADO]` hasta ratificación del abogado.

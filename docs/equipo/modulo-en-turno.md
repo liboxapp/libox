@@ -2,7 +2,7 @@
 title: Módulo en turno
 status: vigente
 tags: [equipo, decisiones, modulos, backlog, proceso]
-updated: 2026-12-19
+updated: 2026-12-25
 description: Regla de trabajo de Diego y Adrián. Se decide y se trabaja el módulo que toca construir, no el porcentaje del canon; qué se decide antes de programar y qué se deja con valor por defecto y plazo.
 ---
 
@@ -44,8 +44,10 @@ por defecto corren desde que él acepte la regla: su decisión de negocio preval
    pueden escribirlo los agentes, y Diego lo lee antes de integrarlo
    ([decisión del 18/12](../superpowers/specs/c1-l3-v8/decisiones-2026-12-18.md)). El de las
    zonas lo redactan también los agentes desde el 19/12, pero un módulo con SQL de zona no
-   se cierra hasta que Diego lo confirma
-   ([decisión del 19/12](../superpowers/specs/c1-l3-v8/decisiones-2026-12-19.md)).
+   se cierra hasta que se confirma
+   ([decisión del 19/12](../superpowers/specs/c1-l3-v8/decisiones-2026-12-19.md)). Esa
+   confirmación la delegó Diego el 24/12 en la sesión que coordina; integrar sigue siendo suyo
+   ([decisión del 24/12](../superpowers/specs/c1-l3-v8/decisiones-2026-12-24.md)).
    Los valores de la configuración o de la siembra de un mercado se cierran aparte y no
    retrasan el cierre del SQL del módulo
    ([decisión del 17/12](../superpowers/specs/c1-l3-v8/decisiones-2026-12-17.md)).
