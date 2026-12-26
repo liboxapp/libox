@@ -64,9 +64,35 @@ class Stop(unittest.TestCase):
             os.kill(grandchild, 0)
 
 
+class Sweep(unittest.TestCase):
+    def sweep(self, docker, *after):
+        child = subprocess.Popen(["sleep", "60"], start_new_session=True)
+        self.addCleanup(child.wait)
+        self.addCleanup(child.kill)
+        with mock.patch.object(stack, "docker", docker):
+            stack.sweep("up", 4242, ["%d\n" % child.pid, *after])
+        return child.poll()
+
+    def test_cleans_up_after_a_run_that_was_killed(self):
+        docker = FakeDocker(pid=4242)
+        self.assertEqual(self.sweep(docker), -signal.SIGTERM)
+        self.assertTrue(docker.removed)
+
+    def test_leaves_the_container_of_the_next_run(self):
+        docker = FakeDocker(pid=1)
+        self.sweep(docker)
+        self.assertFalse(docker.removed)
+
+    def test_does_nothing_after_a_run_that_cleaned_up_itself(self):
+        docker = FakeDocker(pid=4242)
+        self.assertIsNone(self.sweep(docker, "done\n"))
+        self.assertFalse(docker.removed)
+
+
 class Preflight(unittest.TestCase):
     def preflight(self, docker, **patches):
-        with mock.patch.object(stack, "docker", docker), mock.patch.object(stack, "port_in_use", patches.get("port", lambda _: False)):
+        with mock.patch.object(stack, "SWEEP_SECONDS", 0), mock.patch.object(stack, "docker", docker), \
+                mock.patch.object(stack, "port_in_use", patches.get("port", lambda _: False)):
             stack.Stack(patches.get("profile", "up")).preflight()
 
     def test_leaves_the_container_of_an_open_run(self):
