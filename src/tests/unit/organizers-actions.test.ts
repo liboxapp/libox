@@ -1,0 +1,181 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { chooseActor, registerIdentityResult, signUp, takeStep } from '@/app/organizadores/actions';
+
+const { jar, revalidatePath } = vi.hoisted(() => ({
+  jar: { get: vi.fn(), set: vi.fn() },
+  revalidatePath: vi.fn(),
+}));
+
+vi.mock('next/headers', () => ({ cookies: async () => jar }));
+vi.mock('next/cache', () => ({ revalidatePath }));
+vi.mock('next/navigation', () => ({
+  notFound: () => {
+    throw new Error('NOT_FOUND');
+  },
+  redirect: (path: string) => {
+    throw new Error(`REDIRECT ${path}`);
+  },
+}));
+
+const ROSA = 'a1000000-0000-4000-8000-000000000001';
+const CARMEN = 'a1000000-0000-4000-8000-000000000003';
+const CLIENT = 'c1000000-0000-4000-8000-000000000001';
+const PEOPLE = {
+  people: [
+    { id: ROSA, name: 'Rosa Quispe', role: 'Titular', verified: false, staff: false },
+    { id: CARMEN, name: 'Carmen Salas', role: 'Cumplimiento', verified: false, staff: true },
+  ],
+};
+
+const fetchMock = vi.fn<typeof fetch>();
+
+/** The service answers who the people are, and then `body` to the action. */
+const answer = (status: number, body: unknown) =>
+  fetchMock
+    .mockResolvedValueOnce(Response.json(PEOPLE))
+    .mockResolvedValueOnce(Response.json(body, { status }));
+
+const form = (fields: Record<string, string>) => {
+  const data = new FormData();
+  for (const [name, value] of Object.entries(fields)) data.set(name, value);
+  return data;
+};
+
+const actorOfLastCall = () =>
+  new Headers(fetchMock.mock.lastCall?.[1]?.headers).get('X-Libox-Local-Actor');
+
+beforeEach(() => {
+  vi.stubEnv('LIBOX_ENV', 'local');
+  vi.stubEnv('LIBOX_API_URL', 'http://127.0.0.1:9999');
+  vi.stubGlobal('fetch', fetchMock);
+  jar.get.mockReturnValue({ value: CARMEN });
+});
+
+afterEach(() => {
+  vi.resetAllMocks();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+describe('outside the local environment', () => {
+  it.each([
+    ['chooseActor', () => chooseActor(ROSA)],
+    ['registerIdentityResult', () => registerIdentityResult(null, form({ result: 'PASS' }))],
+    ['signUp', () => signUp(null, form({ display_name: 'Sorteos Rosa' }))],
+    ['takeStep', () => takeStep(null, form({ step: 'submit', organizer: CLIENT }))],
+  ])('%s refuses without calling the service', async (_name, act) => {
+    vi.stubEnv('LIBOX_ENV', 'production');
+
+    await expect(act()).rejects.toThrow('NOT_FOUND');
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(jar.set).not.toHaveBeenCalled();
+  });
+});
+
+describe('chooseActor', () => {
+  it('keeps the person in a cookie of the section that scripts cannot read', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json(PEOPLE));
+
+    await chooseActor(ROSA);
+
+    expect(jar.set).toHaveBeenCalledWith('libox_local_actor', ROSA, {
+      httpOnly: true,
+      sameSite: 'lax',
+      path: '/organizadores',
+    });
+  });
+
+  it('ignores somebody who is not in the list', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json(PEOPLE));
+
+    await chooseActor('nobody');
+
+    expect(jar.set).not.toHaveBeenCalled();
+  });
+});
+
+describe('who acts', () => {
+  it('comes from the cookie, never from the form', async () => {
+    answer(200, { status: 'APPROVED' });
+
+    await takeStep(null, form({ step: 'approve', organizer: CLIENT, reason: 'Completo', actor: ROSA }));
+
+    expect(actorOfLastCall()).toBe(CARMEN);
+  });
+
+  it('is the first person when the cookie names nobody known', async () => {
+    jar.get.mockReturnValue({ value: 'nobody' });
+    answer(200, { status: 'PENDING' });
+
+    await takeStep(null, form({ step: 'submit', organizer: CLIENT }));
+
+    expect(actorOfLastCall()).toBe(ROSA);
+  });
+});
+
+describe('takeStep', () => {
+  it('returns the rejection with what was typed, and reads the page again', async () => {
+    const message = 'Quien actúa no tiene permiso para esta acción.';
+    answer(403, { error: { code: 'ERR_RBAC_FORBIDDEN', message, trace_id: 't' } });
+
+    const state = await takeStep(
+      null,
+      form({ step: 'approve', organizer: CLIENT, reason: 'Completo', expires_on: '2027-12-26' }),
+    );
+
+    expect(state).toEqual({
+      step: 'approve',
+      ok: false,
+      message,
+      typed: { approve: { reason: 'Completo', expiresOn: '2027-12-26' } },
+    });
+    expect(revalidatePath).toHaveBeenCalledWith('/organizadores', 'layout');
+  });
+
+  it('keeps what was typed in the form of the other step', async () => {
+    const approve = { reason: 'Completo', expiresOn: '2027-12-26' };
+    answer(409, { error: { code: 'ERR_CLIENT_KYB_REQUIRED', message: 'Falta', trace_id: 't' } });
+
+    const state = await takeStep(
+      { step: 'approve', ok: false, message: 'No', typed: { approve } },
+      form({ step: 'activate', organizer: CLIENT, reason: 'Revisado' }),
+    );
+
+    expect(state?.typed).toEqual({ approve, activate: { reason: 'Revisado', expiresOn: '' } });
+  });
+
+  it('refuses a step it does not know', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json(PEOPLE));
+
+    await expect(takeStep(null, form({ step: 'close', organizer: CLIENT }))).rejects.toThrow('NOT_FOUND');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('sign-up', () => {
+  it('says that the identity check did not pass', async () => {
+    answer(200, { verified: false, trace_id: 't' });
+
+    const state = await registerIdentityResult(null, form({ result: 'FAIL' }));
+
+    expect(state?.message).toContain('no pasó');
+  });
+
+  it('opens the page of the new organizer', async () => {
+    answer(201, { client_id: CLIENT, display_name: 'Sorteos Rosa', status: 'PENDING_KYB', trace_id: 't' });
+
+    await expect(signUp(null, form({ display_name: 'Sorteos Rosa' }))).rejects.toThrow(
+      `REDIRECT /organizadores/${CLIENT}`,
+    );
+  });
+
+  it('keeps the name when the service rejects it', async () => {
+    const message = 'Ya tienes un organizador. Ábrelo desde la lista.';
+    answer(409, { error: { code: 'ERR_CLIENT_ALREADY_EXISTS', message, trace_id: 't' } });
+
+    expect(await signUp(null, form({ display_name: 'Sorteos Rosa' }))).toEqual({
+      message,
+      displayName: 'Sorteos Rosa',
+    });
+  });
+});

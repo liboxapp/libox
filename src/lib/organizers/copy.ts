@@ -1,0 +1,58 @@
+export type Tone = 'neutral' | 'waiting' | 'good' | 'bad';
+export type StatusCopy = { text: string; tone: Tone };
+
+const CLIENT_STATUS = new Map<string, StatusCopy>([
+  ['PENDING_KYB', { text: 'Pendiente', tone: 'waiting' }],
+  ['ACTIVE', { text: 'Activo', tone: 'good' }],
+  ['SUSPENDED', { text: 'Suspendido', tone: 'bad' }],
+  ['FROZEN', { text: 'Congelado', tone: 'bad' }],
+  ['CLOSED', { text: 'Cerrado', tone: 'neutral' }],
+]);
+
+const KYB_STATUS = new Map<string, StatusCopy>([
+  ['PENDING', { text: 'Pendiente', tone: 'waiting' }],
+  ['APPROVED', { text: 'Aprobado', tone: 'good' }],
+  ['REJECTED', { text: 'Rechazado', tone: 'bad' }],
+  ['EXPIRED', { text: 'Vencido', tone: 'bad' }],
+]);
+
+export function clientStatusCopy(status: string): StatusCopy {
+  return CLIENT_STATUS.get(status) ?? { text: status, tone: 'neutral' };
+}
+
+/** `null` is an organizer that has not submitted its file yet. */
+export function kybStatusCopy(status: string | null): StatusCopy {
+  if (status === null) return { text: 'Sin presentar', tone: 'neutral' };
+  return KYB_STATUS.get(status) ?? { text: status, tone: 'neutral' };
+}
+
+export function personLabel({ name, role }: { name: string; role: string }): string {
+  return `${name} · ${role}`;
+}
+
+export type StepId = 'signup' | 'submit' | 'approve' | 'activate';
+export type PathStep = { id: StepId; label: string; state: 'done' | 'current' | 'todo' };
+
+/** The four steps to «Activo». Only a pending organizer has a step in progress. */
+export function organizerPath(status: string, kybStatus: string | null): PathStep[] {
+  const steps: { id: StepId; label: string; done: boolean }[] = [
+    { id: 'signup', label: 'Alta', done: true },
+    { id: 'submit', label: 'Expediente presentado', done: kybStatus !== null },
+    { id: 'approve', label: 'Expediente aprobado', done: kybStatus === 'APPROVED' },
+    { id: 'activate', label: 'Activo', done: status === 'ACTIVE' },
+  ];
+  const current = status === 'PENDING_KYB' ? steps.find((step) => !step.done) : undefined;
+  return steps.map(({ id, label, done }) => ({
+    id,
+    label,
+    state: done ? 'done' : id === current?.id ? 'current' : 'todo',
+  }));
+}
+
+/** One year from today in Lima, as YYYY-MM-DD. */
+export function defaultExpiry(now: Date): string {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(now);
+  const [year, month, day] = today.split('-');
+  const monthAndDay = month === '02' && day === '29' ? '02-28' : `${month}-${day}`;
+  return `${Number(year) + 1}-${monthAndDay}`;
+}

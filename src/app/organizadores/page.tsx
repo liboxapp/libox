@@ -1,0 +1,86 @@
+import Link from 'next/link';
+import { ChevronRight } from 'lucide-react';
+import { ServiceFailure } from '@/components/organizers/page-parts';
+import { StatusBadge } from '@/components/organizers/status-badge';
+import { buttonVariants } from '@/components/ui/button';
+import { fetchOrganizers, type Organizer } from '@/lib/organizers/api';
+import { clientStatusCopy, kybStatusCopy } from '@/lib/organizers/copy';
+import { currentPerson, SECTION_PATH } from '@/lib/organizers/local';
+import { cn } from '@/lib/utils';
+
+export default async function OrganizersPage() {
+  const current = await currentPerson();
+  if (!current.ok) return <ServiceFailure message={current.message} />;
+  const { person } = current.data;
+  const organizers = await fetchOrganizers(person.id);
+  if (!organizers.ok) return <ServiceFailure message={organizers.message} />;
+
+  return (
+    <div className="grid gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-3xl font-extrabold">Organizadores</h1>
+        <Link
+          href={`${SECTION_PATH}/nuevo`}
+          className={cn(buttonVariants({ variant: 'default' }), 'w-full sm:w-auto')}
+        >
+          Dar de alta un organizador
+        </Link>
+      </div>
+      {organizers.data.length > 0 ? (
+        <ul className="divide-y divide-border rounded-lg bg-card shadow-(--shadow-card)">
+          {organizers.data.map((organizer) => (
+            <OrganizerRow key={organizer.client_id} organizer={organizer} />
+          ))}
+        </ul>
+      ) : (
+        <EmptyList staff={person.staff} />
+      )}
+    </div>
+  );
+}
+
+function OrganizerRow({ organizer }: { organizer: Organizer }) {
+  return (
+    <li className="group relative grid gap-3 p-4 transition-colors first:rounded-t-lg last:rounded-b-lg hover:bg-muted/60 has-focus-visible:bg-muted/60 sm:grid-cols-[minmax(0,1fr)_auto_1.25rem] sm:items-center sm:gap-6 sm:px-6">
+      <Link
+        href={`${SECTION_PATH}/${organizer.client_id}`}
+        className="font-heading text-lg font-bold wrap-anywhere outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-3 focus-visible:after:ring-ring/50 active:text-primary"
+      >
+        {organizer.display_name}
+      </Link>
+      <dl className="grid grid-cols-2 gap-4 sm:grid-cols-[8.5rem_8.5rem]">
+        <div className="grid justify-items-start gap-1">
+          <dt className="text-sm text-muted-foreground">Organizador</dt>
+          <dd>
+            <StatusBadge status={clientStatusCopy(organizer.status)} />
+          </dd>
+        </div>
+        <div className="grid justify-items-start gap-1">
+          <dt className="text-sm text-muted-foreground">Expediente</dt>
+          <dd>
+            <StatusBadge status={kybStatusCopy(organizer.kyb_status)} />
+          </dd>
+        </div>
+      </dl>
+      <ChevronRight
+        aria-hidden="true"
+        className="hidden size-5 text-muted-foreground transition-transform group-hover:translate-x-0.5 sm:block"
+      />
+    </li>
+  );
+}
+
+function EmptyList({ staff }: { staff: boolean }) {
+  return (
+    <div className="grid gap-1.5 rounded-lg border-2 border-dashed border-border px-6 py-12 text-center">
+      <h2 className="text-lg font-bold">
+        {staff ? 'Todavía no hay organizadores' : 'Todavía no tienes un organizador'}
+      </h2>
+      <p className="text-muted-foreground">
+        {staff
+          ? 'Aparecerán aquí cuando un titular dé de alta el suyo.'
+          : 'Dalo de alta con el botón de arriba. Primero verificarás tu identidad.'}
+      </p>
+    </div>
+  );
+}
