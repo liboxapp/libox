@@ -38,7 +38,16 @@ export default async function OrganizersLayout({ children }: LayoutProps<'/organ
           {current.ok && <ActorPicker people={current.data.people} current={current.data.person} />}
         </div>
       </header>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:py-10">{children}</main>
+      {/*
+       * The key starts the page again when another person takes over: it drops the answer given to
+       * the previous one, and a «not found» that Next.js would otherwise keep on the same address.
+       */}
+      <main
+        key={current.ok ? current.data.person.id : 'none'}
+        className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:py-10"
+      >
+        {children}
+      </main>
     </div>
   );
 }

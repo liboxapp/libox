@@ -21,8 +21,7 @@ export default async function NewOrganizerPage() {
             : 'Paso 1 de 2. Verifica tu identidad; después le pondrás nombre al organizador.'}
         </p>
       </div>
-      {/* The key drops the answer given to one person when another one takes over. */}
-      {person.verified ? <SignUpForm key={person.id} /> : <IdentityForm key={person.id} />}
+      {person.verified ? <SignUpForm /> : <IdentityForm />}
     </div>
   );
 }

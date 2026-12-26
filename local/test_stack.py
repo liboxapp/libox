@@ -33,8 +33,16 @@ class FakeDocker:
 
 
 class Stop(unittest.TestCase):
+    def test_leaves_the_container_of_the_run_that_got_the_name_first(self):
+        docker = FakeDocker(pid=1)
+        with mock.patch.object(stack, "docker", docker):
+            late = stack.Stack("e2e")
+            late.container_started = True
+            late.stop()
+        self.assertFalse(docker.removed)
+
     def test_removes_the_container_when_a_child_already_died(self):
-        docker = FakeDocker()
+        docker = FakeDocker(pid=os.getpid())
         with mock.patch.object(stack, "docker", docker):
             running = stack.Stack("e2e")
             running.container_started = True
