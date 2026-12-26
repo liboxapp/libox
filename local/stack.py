@@ -135,7 +135,8 @@ class Stack:
     @staticmethod
     def must(result, what):
         if result.returncode != 0:
-            raise StackError("falló %s:\n%s" % (what, "\n".join((result.stdout + result.stderr).strip().split("\n")[-8:])))
+            output = (result.stdout or "") + (result.stderr or "")
+            raise StackError("falló %s:\n%s" % (what, "\n".join(output.strip().split("\n")[-20:])))
 
     def database_url(self):
         return "postgres://libox_api@127.0.0.1:%d/%s?sslmode=disable" % (self.db_port, DATABASE)
@@ -157,14 +158,14 @@ class Stack:
         next_bin = str(ROOT / "node_modules" / ".bin" / "next")
         if not os.path.exists(next_bin):
             raise StackError("faltan las dependencias de Node: ejecuta npm ci.")
-        # «up» uses the dev server and «e2e» the production build: they write to different folders.
-        if self.profile == "e2e":
-            say("web: compilando")
-            subprocess.run([next_bin, "build"], cwd=ROOT, env=env, check=True, stdout=subprocess.DEVNULL)
-            command = [next_bin, "start"]
-        else:
-            command = [next_bin, "dev"]
-        self.spawn([*command, "--hostname", "localhost", "--port", str(self.web_port)], ROOT, env)
+        # The compiled web, also for «up»: `next dev` sometimes starts without its fonts and answers 500.
+        # Each profile has its folder, so that `make e2e` does not break what `make local` is serving.
+        if self.profile == "up":
+            env["LIBOX_DIST_DIR"] = ".next-local"
+        say("web: compilando")
+        build = subprocess.run([next_bin, "build"], cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        self.must(build, "la compilación de la web")
+        self.spawn([next_bin, "start", "--hostname", "localhost", "--port", str(self.web_port)], ROOT, env)
         wait_http("http://localhost:%d/organizadores" % self.web_port, "la web", self.processes)
 
     def spawn(self, command, cwd, env):
