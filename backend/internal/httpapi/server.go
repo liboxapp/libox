@@ -48,7 +48,7 @@ func New(service clients.Service, fixtures localenv.Fixtures, logger *slog.Logge
 	mux.HandleFunc("POST /api/v2/clients", s.handle(http.StatusCreated, s.createClient))
 	mux.HandleFunc("GET /api/v2/clients/{id}", s.handle(http.StatusOK, s.getClient))
 	mux.HandleFunc("POST /api/v2/clients/{id}/kyb", s.handle(http.StatusAccepted, s.submitKYB))
-	mux.HandleFunc("POST /api/v2/clients/{id}/kyb/decisions", s.handle(http.StatusOK, s.decideKYB))
+	mux.HandleFunc("POST /api/v2/clients/{id}/kyb/decisions", s.handle(http.StatusCreated, s.decideKYB))
 	mux.HandleFunc("POST /api/v2/clients/{id}/activation", s.handle(http.StatusOK, s.activateClient))
 	mux.HandleFunc("GET /api/v2/local/people", s.handle(http.StatusOK, s.listPeople))
 	mux.HandleFunc("POST /api/v2/local/identity-verifications", s.handle(http.StatusOK, s.verifyIdentity))

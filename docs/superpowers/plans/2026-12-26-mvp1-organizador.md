@@ -34,7 +34,7 @@ description: Tareas para construir el servicio Go, la pantalla y la prueba de pu
 ## Review Focus
 
 - Un titular abre por URL la ficha de otro: 404, sin nombre ni estado (Tarea 3 y 4).
-- Un identificador que no es UUID, o un cuerpo que no es JSON: 404 o 422 en español, nunca 500 (Tarea 2).
+- Un identificador que no es UUID, o un cuerpo que no es JSON: 404 o 400 en español, nunca 500 (Tarea 2).
 - Una segunda alta de la misma persona: 409 con texto claro, no 500 por el índice único (Tarea 3).
 - Un nombre vacío, de espacios o de más de 120 caracteres: se rechaza antes de la base (Tarea 2).
 - Un vencimiento de hoy: la base lo rechaza y la pantalla lo explica (Tarea 3).
@@ -92,7 +92,7 @@ activación `{reason}`; identidad `{result: "PASS"|"FAIL"}`. Respuestas: las del
 personas `{"people": [{id, name, role, verified, staff}]}`. `X-Trace-Id` se acepta si es UUID, si no se genera, y se devuelve siempre.
 `Cache-Control: no-store`.
 
-- [ ] Pruebas primero: `Load` falla sin `LIBOX_ENV=local` y con una dirección que no es local; tabla de códigos a HTTP del diseño; el mensaje de la causa no aparece en la respuesta; actor ausente o desconocido, 401; `kind` distinto de `NATURAL`, `outcome` distinto de `APPROVED`, nombre vacío o largo, cuerpo que no es JSON o con campos de más, 422; identificador que no es UUID, 404.
+- [ ] Pruebas primero: `Load` falla sin `LIBOX_ENV=local` y con una dirección que no es local; tabla de códigos a HTTP del diseño; el mensaje de la causa no aparece en la respuesta; actor ausente o desconocido, 401; `kind` distinto de `NATURAL`, `outcome` distinto de `APPROVED`, nombre vacío o largo, cuerpo que no es JSON o con campos de más, 400; identificador que no es UUID, 404.
 - [ ] Implementación y `go test ./...` en verde. Commit.
 
 ### Task 3: acceso a la base
@@ -101,7 +101,7 @@ personas `{"people": [{id, name, role, verified, staff}]}`. `X-Trace-Id` se acep
 
 **Consumes:** `clients.Service`, `localenv.Config`. **Produces:** `func NewPostgres(pool *pgxpool.Pool, fixtures localenv.Fixtures, logger *slog.Logger) *Postgres`
 
-- [ ] Pruebas primero, con `LIBOX_TEST_DATABASE_URL`: `current_user` es `libox_app`; camino entero; `ERR_RBAC_FORBIDDEN` con Riesgo aprobando; `ERR_CLIENT_KYB_REQUIRED` al activar sin aprobación; vencimiento de hoy, `ERR_KYB_EXPIRY_NOT_FUTURE`; segunda alta, `ERR_CLIENT_ALREADY_EXISTS`; ficha ajena, `ERR_RESOURCE_NOT_FOUND`; expediente ajeno, igual; dos aprobaciones a la vez, una entra; un `40P01` se reintenta; un defecto llama a `fsm_report_defect` en otra transacción.
+- [ ] Pruebas primero, con `LIBOX_TEST_DATABASE_URL`: `current_user` es `libox_app`; camino entero; `ERR_RBAC_FORBIDDEN` con Riesgo aprobando; `ERR_CLIENT_KYB_REQUIRED` al activar sin aprobación; vencimiento de hoy, `ERR_KYB_EXPIRY_NOT_FUTURE`; identidad «No pasa» y después «Pasa»; segunda alta, `ERR_CLIENT_ALREADY_EXISTS`; ficha ajena, `ERR_RESOURCE_NOT_FOUND`; expediente ajeno, igual; dos aprobaciones a la vez, una entra; un `40P01` se reintenta; un defecto llama a `fsm_report_defect` en otra transacción.
 - [ ] Sin la variable, las pruebas con base se saltan y lo dicen. `make check` siempre la pone.
 - [ ] Implementación, `make check` sin la parte web en verde. Commit.
 
@@ -112,6 +112,8 @@ personas `{"people": [{id, name, role, verified, staff}]}`. `X-Trace-Id` se acep
 **Nombres accesibles, que usa el escenario:** selector «Quién actúa», con opciones «Rosa Quispe · Titular»; enlaces «Dar de alta un organizador» y el nombre de cada organizador; botones «Registrar verificación», «Dar de alta», «Presentar expediente», «Aprobar expediente», «Activar organizador»; campos «Resultado de la verificación» (opciones «Pasa» y «No pasa»), «Nombre comercial», «Motivo», «Vence el»; los dos formularios de la ficha llevan `aria-label` «Aprobar expediente» y «Activar organizador» y se ven los dos mientras el organizador está pendiente y su expediente presentado; quien actúa, como en la opción, en `data-testid="current-actor"`; estado con `data-testid="client-status"` y `data-testid="kyb-status"`; errores con `role="alert"`.
 
 **Textos de estado:** `PENDING_KYB` «Pendiente», `ACTIVE` «Activo», `SUSPENDED` «Suspendido», `FROZEN` «Congelado», `CLOSED` «Cerrado»; expediente `PENDING` «Pendiente», `APPROVED` «Aprobado», `REJECTED` «Rechazado», `EXPIRED` «Vencido», sin expediente «Sin presentar».
+
+**Condiciones del escenario:** el aviso de un rechazo sigue visible en `<main>` aunque la ficha se refresque y el formulario desaparezca; «Vence el» trae un año por defecto.
 
 - [ ] Pruebas de `copy.ts` y `api.ts` primero; pantalla; sin `LIBOX_ENV=local`, 404.
 - [ ] `make e2e` en verde. Capturas en 375 y 1280, dos rondas. Commit.

@@ -1,0 +1,117 @@
+"""The parts of stack.py that would leave a container behind, or remove somebody else's."""
+import os
+import signal
+import socket
+import subprocess
+import sys
+import time
+import unittest
+from unittest import mock
+
+import stack
+
+
+def result(code=0, out="", err=""):
+    return subprocess.CompletedProcess([], code, out, err)
+
+
+class FakeDocker:
+    """Answers like docker for one container and remembers what it was asked."""
+
+    def __init__(self, module="mvp1", pid=None):
+        self.labels = {"libox.modulo": module, "libox.pid": str(pid or "")}
+        self.removed = False
+
+    def __call__(self, *args):
+        if args[0] == "inspect":
+            if self.removed:
+                return result(1, err="Error: No such object")
+            return result(out=next(value for name, value in self.labels.items() if name in args[2]) + "\n")
+        if args[0] == "rm":
+            self.removed = "-v" in args
+        return result()
+
+
+class Stop(unittest.TestCase):
+    def test_removes_the_container_when_a_child_already_died(self):
+        docker = FakeDocker()
+        with mock.patch.object(stack, "docker", docker):
+            running = stack.Stack("e2e")
+            running.container_started = True
+            child = subprocess.Popen([sys.executable, "-c", "pass"], start_new_session=True)
+            time.sleep(0.5)
+            running.processes.append(child)
+            running.stop()
+        self.assertTrue(docker.removed)
+
+    def test_stops_the_children_of_a_child(self):
+        script = "import subprocess, sys; print(subprocess.Popen(['sleep', '60']).pid, flush=True); sys.stdin.read()"
+        child = subprocess.Popen([sys.executable, "-c", script], start_new_session=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        grandchild = int(child.stdout.readline())
+        stack.stop_group(child)
+        child.stdin.close()
+        child.stdout.close()
+        time.sleep(0.2)
+        with self.assertRaises(ProcessLookupError):
+            os.kill(grandchild, 0)
+
+
+class Preflight(unittest.TestCase):
+    def preflight(self, docker, **patches):
+        with mock.patch.object(stack, "docker", docker), mock.patch.object(stack, "port_in_use", patches.get("port", lambda _: False)):
+            stack.Stack(patches.get("profile", "up")).preflight()
+
+    def test_leaves_the_container_of_an_open_run(self):
+        script = "import time; time.sleep(60)  # stack.py"
+        other = subprocess.Popen([sys.executable, "-c", script])
+        try:
+            docker = FakeDocker(pid=other.pid)
+            with self.assertRaisesRegex(stack.StackError, "ejecución abierta"):
+                self.preflight(docker, profile="db")
+            self.assertFalse(docker.removed)
+        finally:
+            other.kill()
+            other.wait()
+
+    def test_removes_a_leftover(self):
+        docker = FakeDocker(pid=999999)
+        self.preflight(docker)
+        self.assertTrue(docker.removed)
+
+    def test_busy_port_removes_nothing(self):
+        docker = FakeDocker()
+        with self.assertRaisesRegex(stack.StackError, "3000 está ocupado"):
+            self.preflight(docker, port=lambda port: port == 3000)
+        self.assertFalse(docker.removed)
+
+    def test_never_touches_a_container_of_somebody_else(self):
+        docker = FakeDocker(module="orga")
+        with self.assertRaisesRegex(stack.StackError, "no lo toco"):
+            self.preflight(docker)
+        self.assertFalse(docker.removed)
+
+
+class Ports(unittest.TestCase):
+    def test_sees_a_server_that_only_listens_on_ipv6(self):
+        with socket.socket(socket.AF_INET6, socket.SOCK_STREAM) as server:
+            server.bind(("::1", 0))
+            server.listen()
+            self.assertTrue(stack.port_in_use(server.getsockname()[1]))
+
+
+class Signals(unittest.TestCase):
+    def test_a_second_hangup_does_not_interrupt_the_cleanup(self):
+        seen = []
+        with mock.patch.object(stack.Stack, "preflight", side_effect=stack.StackError("x")), \
+                mock.patch.object(stack.Stack, "stop", lambda _: seen.append(signal.getsignal(signal.SIGHUP))):
+            before = {sig: signal.getsignal(sig) for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
+            try:
+                self.assertEqual(stack.main(["db", "--", "true"]), 1)
+            finally:
+                for sig, handler in before.items():
+                    signal.signal(sig, handler)
+        self.assertEqual(seen, [signal.SIG_IGN])
+
+
+if __name__ == "__main__":
+    unittest.main()

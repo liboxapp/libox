@@ -43,7 +43,7 @@ func TestServiceErrorsBecomeHTTP(t *testing.T) {
 			"ERR_CLIENT_ALREADY_EXISTS", "ERR_CLIENT_OWNER_EXISTS", "ERR_CLIENT_MEMBER_EXISTS",
 			"ERR_CLIENT_NOT_PENDING_KYB", "ERR_CLIENT_LEGAL_REQUIREMENT", "ERR_CLIENT_KYB_ALREADY_SUBMITTED",
 		},
-		http.StatusUnprocessableEntity: {
+		http.StatusBadRequest: {
 			"ERR_CLIENT_REASON_REQUIRED", "ERR_KYB_EXPIRY_NOT_FUTURE", "ERR_FSM_DATA_INVALID", "ERR_OPER_ARGUMENT",
 		},
 		http.StatusInternalServerError: {

@@ -226,7 +226,7 @@ func TestSubmitKYB(t *testing.T) {
 func TestApproveKYB(t *testing.T) {
 	api := newTestAPI()
 	response := api.do("POST", clientURL+"/kyb/decisions", staffID, `{"outcome": "APPROVED", "reason": " Expediente completo ", "expires_on": "2027-12-26"}`)
-	assertJSON(t, response, http.StatusOK, `{"verification_id": "`+kybID+`", "status": "APPROVED", "trace_id": "`+traceID+`"}`)
+	assertJSON(t, response, http.StatusCreated, `{"verification_id": "`+kybID+`", "status": "APPROVED", "trace_id": "`+traceID+`"}`)
 	assertCalls(t, api.service, call{"ApproveKYB", staff, []string{traceID, clientID, "Expediente completo", "2027-12-26"}})
 }
 
@@ -234,7 +234,7 @@ func TestApproveKYBLeavesTheRulesToTheDatabase(t *testing.T) {
 	// An owner, a very short reason and a date in the past: none of them is judged here.
 	api := newTestAPI()
 	response := api.do("POST", clientURL+"/kyb/decisions", ownerID, `{"outcome": "APPROVED", "reason": "x", "expires_on": "2020-01-01"}`)
-	if response.Code != http.StatusOK {
+	if response.Code != http.StatusCreated {
 		t.Fatalf("status %d: %s", response.Code, response.Body)
 	}
 	assertCalls(t, api.service, call{"ApproveKYB", owner, []string{traceID, clientID, "x", "2020-01-01"}})
@@ -324,7 +324,7 @@ func TestInvalidBodiesAreRejectedBeforeTheService(t *testing.T) {
 	for name, test := range cases {
 		t.Run(name, func(t *testing.T) {
 			api := newTestAPI()
-			assertError(t, api.do("POST", test.path, ownerID, test.body), http.StatusUnprocessableEntity, "ERR_REQUEST_INVALID")
+			assertError(t, api.do("POST", test.path, ownerID, test.body), http.StatusBadRequest, "ERR_REQUEST_INVALID")
 			assertCalls(t, api.service)
 		})
 	}
