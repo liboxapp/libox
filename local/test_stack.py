@@ -90,6 +90,15 @@ class Sweep(unittest.TestCase):
 
 
 class Preflight(unittest.TestCase):
+    def test_leaves_the_container_of_a_run_that_started_while_it_waited(self):
+        docker = FakeDocker(pid=4242)
+        owners = iter([None, 77])
+        with mock.patch.object(stack, "docker", docker), mock.patch.object(stack, "port_in_use", lambda _: False), \
+                mock.patch.object(stack.Stack, "living_owner", lambda _: next(owners)):
+            with self.assertRaisesRegex(stack.StackError, "ya hay una ejecución abierta"):
+                stack.Stack("up").preflight()
+        self.assertFalse(docker.removed)
+
     def preflight(self, docker, **patches):
         with mock.patch.object(stack, "SWEEP_SECONDS", 0), mock.patch.object(stack, "docker", docker), \
                 mock.patch.object(stack, "port_in_use", patches.get("port", lambda _: False)):
