@@ -67,6 +67,7 @@ var rules = map[string]rule{
 	"ERR_CLIENT_ALREADY_EXISTS":         {http.StatusConflict, "Ya tienes un organizador. Ábrelo desde la lista."},
 	"ERR_CLIENT_OWNER_EXISTS":           {http.StatusConflict, "El organizador ya tiene un titular."},
 	"ERR_CLIENT_MEMBER_EXISTS":          {http.StatusConflict, "Esa persona ya forma parte del organizador."},
+	"ERR_GUARD_NOT_SATISFIED":           {http.StatusConflict, "Falta cumplir un requisito para esta acción."},
 
 	"ERR_CLIENT_REASON_REQUIRED": {http.StatusBadRequest, "Explica el motivo con más detalle."},
 	"ERR_KYB_EXPIRY_NOT_FUTURE":  {http.StatusBadRequest, "Elige una fecha de vencimiento posterior a hoy."},
