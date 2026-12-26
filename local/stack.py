@@ -70,13 +70,19 @@ class Stack:
             raise StackError("no existe la composición %s (LIBOX_ESQUEMA)" % (MET / "comun" / SCHEMA))
         if docker("info").returncode != 0:
             raise StackError("Docker no responde: ábrelo y repite la orden.")
-        # Before touching anything: the container may belong to a run that is still open.
-        owner = self.living_owner()
-        if owner:
-            raise StackError("ya hay una ejecución abierta de «%s» (proceso %d): ciérrala y repite la orden." % (self.profile, owner))
-        # The run before may have been killed a moment ago: its sweeper needs a few seconds.
+        # Before touching anything: the container may belong to a run that is still open. If that run
+        # was killed a moment ago, its sweeper needs a few seconds, and another run may get in first.
         deadline = time.time() + SWEEP_SECONDS
-        while self.container_pid() is not None and time.time() < deadline:
+        waiting = False
+        while True:
+            owner = self.living_owner()
+            if owner:
+                raise StackError("ya hay una ejecución abierta de «%s» (proceso %d): ciérrala y repite la orden." % (self.profile, owner))
+            if self.container_pid() is None or time.time() >= deadline:
+                break
+            if not waiting:
+                say("esperando a que se cierre la ejecución anterior")
+                waiting = True
             time.sleep(0.5)
         for port in (self.api_port, self.web_port):
             self.require_free(port)
