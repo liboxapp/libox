@@ -229,6 +229,19 @@ func TestOnlyComplianceApprovesAndOnlyRiskActivates(t *testing.T) {
 	f.wantStatus(clientID, "PENDING_KYB", "APPROVED")
 }
 
+func TestStaffDoNotSubmitTheFileOfAnOrganizer(t *testing.T) {
+	f := connect(t)
+	client, err := f.Create(t.Context(), f.newOwner(), f.uuid(), "Sin expediente")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.SubmitKYB(t.Context(), compliance, f.uuid(), client.ID)
+	f.wantCode(err, codeForbidden)
+	if got, err := f.Get(t.Context(), compliance, client.ID); err != nil || got.KYBStatus != nil {
+		t.Errorf("a rejected submission leaves %+v, %v", got, err)
+	}
+}
+
 func TestActivationNeedsAnApprovedFile(t *testing.T) {
 	f := connect(t)
 	_, clientID := f.newOrganizer()

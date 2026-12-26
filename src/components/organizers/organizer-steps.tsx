@@ -157,7 +157,7 @@ function StepForm({
 function ReasonField({ defaultValue }: { defaultValue?: string }) {
   const id = useId();
   return (
-    <Field id={id} label="Motivo" hint="Queda registrado con la decisión.">
+    <Field id={id} label="Motivo" hint="Al menos 10 caracteres. Queda registrado con la decisión.">
       <textarea
         id={id}
         name="reason"

@@ -14,8 +14,8 @@ dice «Activo». Diseño: [MVP1, organizador](../superpowers/specs/2026-12-26-mv
 ## Qué hace falta
 
 - Docker en marcha, Go 1.26 o posterior, Node y Python 3.
-- La carpeta `Cowork station` con el esquema, que **no está en el repositorio**. Se busca al lado
-  de la carpeta del repositorio; si está en otro sitio, dilo con `LIBOX_MET` y `LIBOX_REV12`.
+- La carpeta `Cowork station` con el esquema, que **no está en el repositorio**. La ruta
+  es la del Mac de Diego (`local/stack.py`); en otro, dila con `LIBOX_MET` y `LIBOX_REV12`.
 - La primera vez, las dependencias y el navegador de las pruebas:
 
 ```bash
@@ -36,8 +36,9 @@ Abre `http://localhost:3000/organizadores`. Arriba a la derecha se elige quién 
 
 1. **Rosa Quispe · Titular:** pulsa «Dar de alta un organizador», registra la verificación con
    «Pasa», escribe el nombre comercial, pulsa «Dar de alta» y después «Presentar expediente».
-2. **Carmen Salas · Cumplimiento:** escribe el motivo y pulsa «Aprobar expediente».
-3. **Jorge Paredes · Riesgo:** escribe el motivo y pulsa «Activar organizador». El estado pasa a «Activo».
+2. **Carmen Salas · Cumplimiento:** escribe el motivo, de al menos 10 caracteres, y pulsa
+   «Aprobar expediente».
+3. **Jorge Paredes · Riesgo:** lo mismo con «Activar organizador». El estado pasa a «Activo».
 
 «Sorteos Huamán» ya viene con el expediente presentado, para empezar en el paso 2. Ctrl-C lo para
 todo y **borra la base**: cada arranque empieza de cero.
@@ -51,6 +52,7 @@ todo y **borra la base**: cada arranque empieza de cero.
 | `make check` | El arranque local, el servicio Go con la base, y la web: build, tipos, lint y pruebas |
 
 `make local` y `make e2e` pueden correr a la vez. Dos `make e2e` no: el segundo se niega.
+`make check` y `make e2e` van uno detrás del otro, porque compilan la web en la misma carpeta.
 
 ## Qué es simulado
 

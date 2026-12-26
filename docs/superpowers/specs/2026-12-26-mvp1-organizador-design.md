@@ -65,7 +65,8 @@ un organizador sin titular. Si la persona no tiene su prueba de vida, no queda n
   en otra transacción.
 - **Errores.** `{"error": {"code", "message", "trace_id"}}`, como el contrato. El mensaje de la base
   va al registro del servicio, nunca al navegador.
-- **Local.** Sin `LIBOX_ENV=local` el servicio no arranca, y la pantalla da 404. Escucha en
+- **Local.** Sin `LIBOX_ENV=local` el servicio no arranca, y la pantalla da 404. Los dos rechazan
+  toda petición cuyo `Host` no sea esta máquina, y el servicio, toda base que esté en otra. Escucha en
   `127.0.0.1`. La persona llega en la cabecera `X-Libox-Local-Actor`, que pone Next.js desde
   una cookie.
 
@@ -86,7 +87,9 @@ un entorno local con datos ficticios y sin cifrar. Arriba, quién actúa, con su
 - **Alta:** primero la verificación de identidad, simulada y con resultado a elegir; después, el
   nombre comercial.
 - **Ficha:** el estado, un recorrido de cuatro pasos y la acción que toca. La acción se
-  enseña a cualquiera que vea la ficha: si no le corresponde, lo dice la base.
+  enseña a cualquiera que vea la ficha: si no le corresponde aprobar o
+  activar, lo dice la base. Presentar el expediente no pasa por una función de la base: que solo lo
+  presente el titular lo comprueba el servicio.
 
 ## Decisiones de esta sesión
 

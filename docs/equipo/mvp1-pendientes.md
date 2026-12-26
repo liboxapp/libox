@@ -13,7 +13,7 @@ para que lo use alguien de verdad.
 
 | Qué falta | Qué necesita | De quién depende |
 |---|---|---|
-| **Titular por el servicio.** El titular se crea con la semilla, no desde una pantalla | Una operación de alta de cuenta y su ruta | Diego: módulo de identidad |
+| **Titular por el servicio.** La cuenta viene de la semilla; el servicio solo la hace titular al dar de alta | Una operación de alta de cuenta y su ruta | Diego: módulo de identidad |
 | **Verificación de identidad.** El resultado se elige en la pantalla | Proveedor contratado y su integración | Diego y el proveedor |
 | **Autenticación.** Quién actúa se elige en una lista | Integrar Supabase Auth en el servicio y en la web | Diego |
 | **Cifrado.** Los campos cifrados llevan un byte de prueba | Un KMS y quién guarda las claves | Diego |
