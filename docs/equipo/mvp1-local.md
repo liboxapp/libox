@@ -1,0 +1,66 @@
+---
+title: MVP1 en local — levantarlo y probarlo
+status: borrador
+tags: [mvp1, desarrollo, pruebas]
+updated: 2026-12-26
+description: Cómo levantar el alta de un organizador en tu máquina, qué pulsar para llegar a «Activo», qué órdenes lo prueban y qué es simulado.
+---
+
+# MVP1 en local
+
+Un organizador se da de alta, Cumplimiento aprueba su expediente, Riesgo lo activa y la pantalla
+dice «Activo». Diseño: [MVP1, organizador](../superpowers/specs/2026-12-26-mvp1-organizador-design.md).
+
+## Qué hace falta
+
+- Docker en marcha, Go 1.26 o posterior, Node y Python 3.
+- La carpeta `Cowork station` con el esquema, que **no está en el repositorio**. Se busca al lado
+  de la carpeta del repositorio; si está en otro sitio, dilo con `LIBOX_MET` y `LIBOX_REV12`.
+- La primera vez, las dependencias y el navegador de las pruebas:
+
+```bash
+npm ci
+```
+
+```bash
+npx playwright install chromium
+```
+
+## Verlo
+
+```bash
+make local
+```
+
+Abre `http://localhost:3000/organizadores`. Arriba a la derecha se elige quién actúa:
+
+1. **Rosa Quispe · Titular:** pulsa «Dar de alta un organizador», registra la verificación con
+   «Pasa», escribe el nombre comercial, pulsa «Dar de alta» y después «Presentar expediente».
+2. **Carmen Salas · Cumplimiento:** escribe el motivo y pulsa «Aprobar expediente».
+3. **Jorge Paredes · Riesgo:** escribe el motivo y pulsa «Activar organizador». El estado pasa a «Activo».
+
+«Sorteos Huamán» ya viene con el expediente presentado, para empezar en el paso 2. Ctrl-C lo para
+todo y **borra la base**: cada arranque empieza de cero.
+
+## Probarlo
+
+| Orden | Qué comprueba |
+|---|---|
+| `make e2e` | El recorrido en el navegador contra la base real, y los rechazos. Usa su propia base |
+| `make e2e ARGS="-g Risk"` | Solo las pruebas cuyo título contiene «Risk» |
+| `make check` | El arranque local, el servicio Go con la base, y la web: build, tipos, lint y pruebas |
+
+`make local` y `make e2e` pueden correr a la vez. Dos `make e2e` no: el segundo se niega.
+
+## Qué es simulado
+
+- **Quién actúa:** se elige en una lista, sin contraseña. El servicio solo arranca con
+  `LIBOX_ENV=local` y solo escucha en tu máquina.
+- **La verificación de identidad:** el resultado se elige en la pantalla.
+- **El cifrado:** las columnas cifradas guardan un byte de prueba. No pongas datos de personas reales.
+
+## Si no arranca
+
+- **«el puerto … está ocupado»:** otro programa usa el 3000, el 8080 o el 55417.
+- **«ya hay una ejecución abierta»:** hay otro `make local` en marcha; ciérralo con Ctrl-C.
+- **«no existe LIBOX_MET» o «LIBOX_REV12»:** pon en esa variable la ruta de la carpeta.
