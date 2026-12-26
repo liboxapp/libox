@@ -74,7 +74,7 @@ un organizador sin titular. Si la persona no tiene su prueba de vida, no queda n
 | `ERR_RBAC_*`, `ERR_KYB_APPROVER_SUBROLE` | 403 |
 | No existe, o fuera de ámbito | 404 |
 | Transición que no vale, falta el KYB, falta la verificación, organizador repetido | 409 |
-| Motivo corto, vencimiento que no es futuro, dato con mala forma | 422 |
+| Motivo corto, vencimiento que no es futuro, dato con mala forma | 400, como el contrato |
 | Defectos y todo lo no previsto | 500 |
 
 ## Pantalla
@@ -107,8 +107,10 @@ un entorno local con datos ficticios y sin cifrar. Arriba, quién actúa, con su
 1. No hay ruta para activar ni para listar organizadores.
 2. `decideKyb` no trae el vencimiento, y la base lo exige al aprobar.
 3. `getClient` y `decideKyb` piden `version`, y `clients` no tiene esa columna.
-4. `submitKyb` exige sesión de verificación y evidencias, que aquí no existen.
-5. Los códigos de Organizadores no están en la lista de errores.
+4. `decideKyb` responde un recibo (`decision_id`, `subject_version`, segunda firma) que la base no da.
+   El servicio responde 201 con el expediente y su estado.
+5. `submitKyb` exige sesión de verificación y evidencias, que aquí no existen.
+6. Los códigos de Organizadores no están en la lista de errores.
 
 ## Límites que se aceptan
 

@@ -68,10 +68,28 @@ class Stack:
             raise StackError("no existe la composición %s (LIBOX_ESQUEMA)" % (MET / "comun" / SCHEMA))
         if docker("info").returncode != 0:
             raise StackError("Docker no responde: ábrelo y repite la orden.")
+        # Before touching anything: the container may belong to a run that is still open.
+        owner = self.living_owner()
+        if owner:
+            raise StackError("ya hay una ejecución abierta de «%s» (proceso %d): ciérrala y repite la orden." % (self.profile, owner))
+        for port in (self.api_port, self.web_port):
+            self.require_free(port)
         self.remove_container()
-        for port in (self.db_port, self.api_port, self.web_port):
-            if port is not None and port_in_use(port):
-                raise StackError("el puerto %d está ocupado: ciérralo y repite la orden." % port)
+        self.require_free(self.db_port)
+
+    @staticmethod
+    def require_free(port):
+        if port is not None and port_in_use(port):
+            raise StackError("el puerto %d está ocupado: ciérralo y repite la orden." % port)
+
+    def living_owner(self):
+        """The process that started the existing container, if it is still running."""
+        found = docker("inspect", "-f", '{{ index .Config.Labels "libox.pid" }}', self.container)
+        if found.returncode != 0 or not found.stdout.strip().isdigit():
+            return None
+        pid = int(found.stdout)
+        command = subprocess.run(["ps", "-p", str(pid), "-o", "command="], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout
+        return pid if "stack.py" in command else None
 
     # --- database -----------------------------------------------------------------------
 
@@ -79,15 +97,17 @@ class Stack:
         """Removes the container and its volume, and only if this script created it."""
         found = docker("inspect", "-f", '{{ index .Config.Labels "libox.modulo" }}', self.container)
         if found.returncode != 0:
-            return
+            if "no such" in found.stderr.lower():
+                return
+            raise StackError("Docker no responde: " + found.stderr.strip()[:200])
         if found.stdout.strip() != LABEL.split("=")[1]:
             raise StackError("existe un contenedor %s que no es de este guion: no lo toco." % self.container)
-        docker("rm", "-f", "-v", self.container)
+        self.must(docker("rm", "-f", "-v", self.container), "borrar el contenedor " + self.container)
 
     def start_database(self):
         say("base: PostgreSQL 17 en 127.0.0.1:%d" % self.db_port)
         self.container_started = True
-        run = docker("run", "-d", "--name", self.container, "--label", LABEL,
+        run = docker("run", "-d", "--name", self.container, "--label", LABEL, "--label", "libox.pid=%d" % os.getpid(),
                      "-p", "127.0.0.1:%d:5432" % self.db_port, "-e", "POSTGRES_HOST_AUTH_METHOD=trust",
                      "--shm-size", "512m", "-v", "%s:/met:ro" % MET, "-v", "%s:/v20:ro" % REV12,
                      "-v", "%s:/local:ro" % (ROOT / "local"), "postgres:17")
@@ -157,26 +177,40 @@ class Stack:
         raise StackError("un proceso se paró solo; mira su salida más arriba.")
 
     def stop(self):
-        for process in reversed(self.processes):
-            for sig in (signal.SIGTERM, signal.SIGKILL):
+        try:
+            for process in reversed(self.processes):
+                stop_group(process)
+        finally:
+            if self.container_started:
                 try:
-                    os.killpg(process.pid, sig)
-                    process.wait(timeout=10)
-                    break
-                except ProcessLookupError:
-                    break
-                except subprocess.TimeoutExpired:
-                    continue
-        if self.container_started:
-            self.remove_container()
-            left = docker("ps", "-aq", "--filter", "name=^%s$" % self.container).stdout.split()
-            say("contenedor y volumen borrados" if not left else "AVISO: queda el contenedor " + self.container)
+                    self.remove_container()
+                    say("contenedor y volumen borrados")
+                except StackError as error:
+                    print("AVISO: puede quedar el contenedor %s: %s" % (self.container, error), file=sys.stderr)
+
+
+def stop_group(process):
+    """Stops a child and its own children. macOS answers EPERM for a group whose leader already died."""
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        try:
+            os.killpg(process.pid, sig)
+        except (ProcessLookupError, PermissionError):
+            pass
+        try:
+            process.wait(timeout=10)
+            return
+        except subprocess.TimeoutExpired:
+            continue
 
 
 def port_in_use(port):
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-        probe.settimeout(0.5)
-        return probe.connect_ex(("127.0.0.1", port)) == 0
+    """Looks at every address of localhost: Next.js listens on ::1 and the rest on 127.0.0.1."""
+    for family, kind, _, _, address in socket.getaddrinfo("localhost", port, type=socket.SOCK_STREAM):
+        with socket.socket(family, kind) as probe:
+            probe.settimeout(0.5)
+            if probe.connect_ex(address) == 0:
+                return True
+    return False
 
 
 def wait_http(url, what, processes):
@@ -253,8 +287,8 @@ def main(argv):
         code = 1
     finally:
         # A second Ctrl-C must not leave the container behind.
-        signal.signal(signal.SIGINT, signal.SIG_IGN)
-        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            signal.signal(sig, signal.SIG_IGN)
         stack.stop()
     return code
 

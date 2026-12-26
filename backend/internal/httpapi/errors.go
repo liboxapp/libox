@@ -68,10 +68,10 @@ var rules = map[string]rule{
 	"ERR_CLIENT_OWNER_EXISTS":           {http.StatusConflict, "El organizador ya tiene un titular."},
 	"ERR_CLIENT_MEMBER_EXISTS":          {http.StatusConflict, "Esa persona ya forma parte del organizador."},
 
-	"ERR_CLIENT_REASON_REQUIRED": {http.StatusUnprocessableEntity, "Explica el motivo con más detalle."},
-	"ERR_KYB_EXPIRY_NOT_FUTURE":  {http.StatusUnprocessableEntity, "Elige una fecha de vencimiento posterior a hoy."},
-	"ERR_FSM_DATA_INVALID":       {http.StatusUnprocessableEntity, unreadableMessage},
-	"ERR_OPER_ARGUMENT":          {http.StatusUnprocessableEntity, unreadableMessage},
+	"ERR_CLIENT_REASON_REQUIRED": {http.StatusBadRequest, "Explica el motivo con más detalle."},
+	"ERR_KYB_EXPIRY_NOT_FUTURE":  {http.StatusBadRequest, "Elige una fecha de vencimiento posterior a hoy."},
+	"ERR_FSM_DATA_INVALID":       {http.StatusBadRequest, unreadableMessage},
+	"ERR_OPER_ARGUMENT":          {http.StatusBadRequest, unreadableMessage},
 
 	// Defects of the system: the code helps whoever reads the report, the message stays generic.
 	"ERR_GUARD_EDGE_DISABLED":     {http.StatusInternalServerError, internalMessage},
@@ -84,7 +84,7 @@ var rules = map[string]rule{
 func failureOf(err error) failure {
 	var invalid *invalidRequest
 	if errors.As(err, &invalid) {
-		return failure{http.StatusUnprocessableEntity, codeInvalidRequest, invalid.message}
+		return failure{http.StatusBadRequest, codeInvalidRequest, invalid.message}
 	}
 	var coded *clients.Error
 	if errors.As(err, &coded) {
