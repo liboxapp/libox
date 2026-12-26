@@ -82,12 +82,16 @@ class Stack:
         if port is not None and port_in_use(port):
             raise StackError("el puerto %d está ocupado: ciérralo y repite la orden." % port)
 
-    def living_owner(self):
-        """The process that started the existing container, if it is still running."""
+    def container_pid(self):
+        """The process that started the existing container."""
         found = docker("inspect", "-f", '{{ index .Config.Labels "libox.pid" }}', self.container)
-        if found.returncode != 0 or not found.stdout.strip().isdigit():
+        return int(found.stdout) if found.returncode == 0 and found.stdout.strip().isdigit() else None
+
+    def living_owner(self):
+        """The same process, if it is still running."""
+        pid = self.container_pid()
+        if pid is None:
             return None
-        pid = int(found.stdout)
         command = subprocess.run(["ps", "-p", str(pid), "-o", "command="], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout
         return pid if "stack.py" in command else None
 
@@ -182,7 +186,8 @@ class Stack:
             for process in reversed(self.processes):
                 stop_group(process)
         finally:
-            if self.container_started:
+            # Not if the name went to another run between the checks and the start.
+            if self.container_started and self.container_pid() in (None, os.getpid()):
                 try:
                     self.remove_container()
                     say("contenedor y volumen borrados")

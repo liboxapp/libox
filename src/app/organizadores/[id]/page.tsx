@@ -44,8 +44,7 @@ export default async function OrganizerPage({ params }: PageProps<'/organizadore
           </div>
         </dl>
       </div>
-      {/* The key drops the answer given to one person when another one takes over. */}
-      <OrganizerSteps key={person.id} organizer={organizer} defaultExpiry={defaultExpiry(new Date())} />
+      <OrganizerSteps organizer={organizer} defaultExpiry={defaultExpiry(new Date())} />
     </div>
   );
 }

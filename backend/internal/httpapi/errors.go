@@ -55,9 +55,9 @@ var rules = map[string]rule{
 	"ERR_OPER_NOT_FOUND":       {http.StatusNotFound, notFoundMessage},
 	"ERR_KYB_APPROVER_SUBROLE": {http.StatusForbidden, forbiddenMessage},
 
-	"ERR_CLIENT_INVALID_TRANSITION":     {http.StatusConflict, "El organizador cambió de estado y ya no admite esta acción. Recarga la página."},
-	"ERR_CLIENT_KYB_INVALID_TRANSITION": {http.StatusConflict, "El expediente cambió de estado y ya no admite esta acción. Recarga la página."},
-	"ERR_CLIENT_NOT_PENDING_KYB":        {http.StatusConflict, "El organizador ya no está pendiente. Recarga la página."},
+	"ERR_CLIENT_INVALID_TRANSITION":     {http.StatusConflict, "El organizador cambió de estado y ya no admite esta acción."},
+	"ERR_CLIENT_KYB_INVALID_TRANSITION": {http.StatusConflict, "El expediente cambió de estado y ya no admite esta acción."},
+	"ERR_CLIENT_NOT_PENDING_KYB":        {http.StatusConflict, "El organizador ya no está pendiente."},
 	"ERR_CLIENT_KYB_REQUIRED":           {http.StatusConflict, "Falta un expediente aprobado y vigente para activar al organizador."},
 	"ERR_CLIENT_KYB_COVERAGE":           {http.StatusConflict, "Un organizador activo no puede quedarse sin expediente aprobado."},
 	"ERR_CLIENT_KYB_ALREADY_SUBMITTED":  {http.StatusConflict, "Ya presentaste el expediente de este organizador."},
