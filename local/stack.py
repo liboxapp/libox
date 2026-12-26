@@ -30,6 +30,7 @@ REV12 = pathlib.Path(os.environ.get(
 SCHEMA = os.environ.get("LIBOX_ESQUEMA", "esquema_mvp1.sql")
 LABEL = "libox.modulo=mvp1"
 DATABASE = "mod_esquema"
+SWEEP_SECONDS = 10
 
 # name of the container, database port, API port, web port
 PROFILES = {
@@ -57,6 +58,7 @@ class Stack:
         self.container, self.db_port, self.api_port, self.web_port = PROFILES[profile]
         self.processes = []
         self.container_started = False
+        self.sweeper = None
 
     # --- checks -------------------------------------------------------------------------
 
@@ -72,6 +74,10 @@ class Stack:
         owner = self.living_owner()
         if owner:
             raise StackError("ya hay una ejecución abierta de «%s» (proceso %d): ciérrala y repite la orden." % (self.profile, owner))
+        # The run before may have been killed a moment ago: its sweeper needs a few seconds.
+        deadline = time.time() + SWEEP_SECONDS
+        while self.container_pid() is not None and time.time() < deadline:
+            time.sleep(0.5)
         for port in (self.api_port, self.web_port):
             self.require_free(port)
         self.remove_container()
@@ -110,6 +116,7 @@ class Stack:
 
     def start_database(self):
         say("base: PostgreSQL 17 en 127.0.0.1:%d" % self.db_port)
+        self.start_sweeper()
         self.container_started = True
         run = docker("run", "-d", "--name", self.container, "--label", LABEL, "--label", "libox.pid=%d" % os.getpid(),
                      "-p", "127.0.0.1:%d:5432" % self.db_port, "-e", "POSTGRES_HOST_AUTH_METHOD=trust",
@@ -174,7 +181,22 @@ class Stack:
 
     def spawn(self, command, cwd, env):
         # A session of its own, so that stopping it also stops its children.
-        self.processes.append(subprocess.Popen(command, cwd=cwd, env=env, start_new_session=True))
+        process = subprocess.Popen(command, cwd=cwd, env=env, start_new_session=True)
+        self.processes.append(process)
+        self.tell_sweeper(process.pid)
+
+    def start_sweeper(self):
+        """The preview of the desktop app kills this process without a signal it can catch."""
+        self.sweeper = subprocess.Popen([sys.executable, __file__, "_sweep", self.profile, str(os.getpid())],
+                                        stdin=subprocess.PIPE, text=True, start_new_session=True)
+
+    def tell_sweeper(self, line):
+        if self.sweeper:
+            try:
+                self.sweeper.stdin.write("%s\n" % line)
+                self.sweeper.stdin.flush()
+            except OSError:
+                print("AVISO: el vigilante ya no está; cierra con Ctrl-C para no dejar nada.", file=sys.stderr)
 
     def wait(self):
         while all(process.poll() is None for process in self.processes):
@@ -193,6 +215,26 @@ class Stack:
                     say("contenedor y volumen borrados")
                 except StackError as error:
                     print("AVISO: puede quedar el contenedor %s: %s" % (self.container, error), file=sys.stderr)
+            self.tell_sweeper("done")
+
+
+def sweep(profile, owner, lines):
+    """Reads the children of a run until the run ends. Without a «done», the run was killed: clean up after it."""
+    children = []
+    for line in lines:
+        if line.strip() == "done":
+            return
+        children.append(int(line))
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        for child in children:
+            try:
+                os.killpg(child, sig)
+            except (ProcessLookupError, PermissionError):
+                pass
+        time.sleep(1)
+    stack = Stack(profile)
+    if stack.container_pid() == owner:
+        stack.remove_container()
 
 
 def stop_group(process):
@@ -259,6 +301,9 @@ def interrupted(_signal, _frame):
 
 
 def main(argv):
+    if argv[:1] == ["_sweep"]:
+        sweep(argv[1], int(argv[2]), sys.stdin)
+        return 0
     if not argv or argv[0] not in PROFILES:
         sys.exit(__doc__)
     profile, rest = argv[0], argv[2:] if argv[1:2] == ["--"] else argv[1:]
