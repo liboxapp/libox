@@ -68,3 +68,8 @@ next-env.d.ts
 # Python (tests de hooks)
 __pycache__/
 *.pyc
+
+# --- MVP1 ---
+backend/bin/
+test-results/
+playwright-report/
