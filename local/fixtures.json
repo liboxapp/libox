@@ -1,0 +1,33 @@
+{
+  "people": [
+    {
+      "id": "a1000000-0000-4000-8000-000000000001",
+      "name": "Rosa Quispe",
+      "role": "Titular",
+      "subrole": null
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000002",
+      "name": "Luis Mamani",
+      "role": "Titular",
+      "subrole": null
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000003",
+      "name": "Carmen Salas",
+      "role": "Cumplimiento",
+      "subrole": "ADMIN_COMPLIANCE"
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000004",
+      "name": "Jorge Paredes",
+      "role": "Riesgo",
+      "subrole": "ADMIN_RISK"
+    }
+  ],
+  "identity_provider": "IDP_LOCAL",
+  "legal_documents": [
+    "a3000000-0000-4000-8000-000000000001",
+    "a3000000-0000-4000-8000-000000000002"
+  ]
+}

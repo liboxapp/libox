@@ -1,0 +1,265 @@
+#!/usr/bin/env python3
+"""Local stack of MVP1: PostgreSQL 17 in Docker, seed, Go API and Next.js.
+
+  stack.py up              everything in the foreground at http://localhost:3000; Ctrl-C removes it
+  stack.py e2e [args...]   its own stack on other ports, then Playwright; removes it at the end
+  stack.py db -- cmd...    only the database, then cmd with LIBOX_TEST_DATABASE_URL; removes it at the end
+
+The schema is not in this repository. It is read from two folders of this Mac:
+LIBOX_MET (the module workbench) and LIBOX_REV12 (the L3 artifacts). LIBOX_ESQUEMA names
+the composition inside LIBOX_MET/comun.
+"""
+import hashlib
+import os
+import pathlib
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+STATION = pathlib.Path("/Users/diegocotrina/Claude/Cowork/Liboxapp/Cowork station")
+MET = pathlib.Path(os.environ.get("LIBOX_MET", STATION / "modulo-en-turno"))
+REV12 = pathlib.Path(os.environ.get(
+    "LIBOX_REV12", STATION / "LIBOX_LINEA_BASE_INTEGRADA_rev12" / "L3_Artefactos_ejecutables"))
+SCHEMA = os.environ.get("LIBOX_ESQUEMA", "esquema_mvp1.sql")
+LABEL = "libox.modulo=mvp1"
+DATABASE = "mod_esquema"
+
+# name of the container, database port, API port, web port
+PROFILES = {
+    "up": ("libox-mvp1-pg17", 55417, 8080, 3000),
+    "e2e": ("libox-mvp1-e2e-pg17", 55418, 8081, 3100),
+    "db": ("libox-mvp1-test-pg17", 55419, None, None),
+}
+
+
+class StackError(Exception):
+    pass
+
+
+def docker(*args):
+    return subprocess.run(["docker", *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+
+def say(text):
+    print("· " + text, flush=True)
+
+
+class Stack:
+    def __init__(self, profile):
+        self.profile = profile
+        self.container, self.db_port, self.api_port, self.web_port = PROFILES[profile]
+        self.processes = []
+        self.container_started = False
+
+    # --- checks -------------------------------------------------------------------------
+
+    def preflight(self):
+        for name, path in (("LIBOX_MET", MET), ("LIBOX_REV12", REV12)):
+            if not path.is_dir():
+                raise StackError("no existe %s: %s. El esquema no está en el repositorio." % (name, path))
+        if not (MET / "comun" / SCHEMA).is_file():
+            raise StackError("no existe la composición %s (LIBOX_ESQUEMA)" % (MET / "comun" / SCHEMA))
+        if docker("info").returncode != 0:
+            raise StackError("Docker no responde: ábrelo y repite la orden.")
+        self.remove_container()
+        for port in (self.db_port, self.api_port, self.web_port):
+            if port is not None and port_in_use(port):
+                raise StackError("el puerto %d está ocupado: ciérralo y repite la orden." % port)
+
+    # --- database -----------------------------------------------------------------------
+
+    def remove_container(self):
+        """Removes the container and its volume, and only if this script created it."""
+        found = docker("inspect", "-f", '{{ index .Config.Labels "libox.modulo" }}', self.container)
+        if found.returncode != 0:
+            return
+        if found.stdout.strip() != LABEL.split("=")[1]:
+            raise StackError("existe un contenedor %s que no es de este guion: no lo toco." % self.container)
+        docker("rm", "-f", "-v", self.container)
+
+    def start_database(self):
+        say("base: PostgreSQL 17 en 127.0.0.1:%d" % self.db_port)
+        self.container_started = True
+        run = docker("run", "-d", "--name", self.container, "--label", LABEL,
+                     "-p", "127.0.0.1:%d:5432" % self.db_port, "-e", "POSTGRES_HOST_AUTH_METHOD=trust",
+                     "--shm-size", "512m", "-v", "%s:/met:ro" % MET, "-v", "%s:/v20:ro" % REV12,
+                     "-v", "%s:/local:ro" % (ROOT / "local"), "postgres:17")
+        if run.returncode != 0:
+            raise StackError("no arrancó postgres:17: " + run.stderr.strip()[:300])
+        for _ in range(120):
+            logs = docker("logs", self.container)
+            if "PostgreSQL init process complete" in logs.stdout + logs.stderr and \
+                    self.psql("-d", "postgres", "-c", "select 1").returncode == 0:
+                break
+            time.sleep(0.5)
+        else:
+            raise StackError("PostgreSQL no quedó listo en 60 s.")
+        self.must(docker("exec", "-u", "postgres", self.container, "createdb", DATABASE), "createdb")
+        started = time.time()
+        self.must(self.psql("-d", DATABASE, "-f", "/met/comun/" + SCHEMA), "la carga del esquema")
+        say("esquema %s cargado en %.0f s · huella %s" % (SCHEMA, time.time() - started, schema_fingerprint()))
+        fixtures = (ROOT / "local" / "fixtures.json").read_text(encoding="utf-8")
+        self.must(self.psql("-d", DATABASE, "-v", "fixtures=" + fixtures, "-f", "/local/seed.sql"), "la semilla")
+        say("semilla: un organizador pendiente y cuatro personas ficticias")
+
+    def psql(self, *args):
+        return docker("exec", "-u", "postgres", self.container, "psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", *args)
+
+    @staticmethod
+    def must(result, what):
+        if result.returncode != 0:
+            raise StackError("falló %s:\n%s" % (what, "\n".join((result.stdout + result.stderr).strip().split("\n")[-8:])))
+
+    def database_url(self):
+        return "postgres://libox_api@127.0.0.1:%d/%s?sslmode=disable" % (self.db_port, DATABASE)
+
+    # --- processes ----------------------------------------------------------------------
+
+    def start_api(self):
+        binary = ROOT / "backend" / "bin" / "api"
+        say("api: compilando")
+        subprocess.run(["go", "build", "-o", str(binary), "./cmd/api"], cwd=ROOT / "backend", check=True)
+        env = dict(os.environ, LIBOX_ENV="local", LIBOX_DATABASE_URL=self.database_url(),
+                   LIBOX_API_ADDR="127.0.0.1:%d" % self.api_port, LIBOX_LOCAL_FIXTURES=str(ROOT / "local" / "fixtures.json"))
+        self.spawn([str(binary)], ROOT, env)
+        wait_http("http://127.0.0.1:%d/healthz" % self.api_port, "la API", self.processes)
+
+    def start_web(self):
+        env = dict(os.environ, LIBOX_ENV="local", LIBOX_API_URL="http://127.0.0.1:%d" % self.api_port,
+                   NEXT_TELEMETRY_DISABLED="1")
+        next_bin = str(ROOT / "node_modules" / ".bin" / "next")
+        if not os.path.exists(next_bin):
+            raise StackError("faltan las dependencias de Node: ejecuta npm ci.")
+        # «up» uses the dev server and «e2e» the production build: they write to different folders.
+        if self.profile == "e2e":
+            say("web: compilando")
+            subprocess.run([next_bin, "build"], cwd=ROOT, env=env, check=True, stdout=subprocess.DEVNULL)
+            command = [next_bin, "start"]
+        else:
+            command = [next_bin, "dev"]
+        self.spawn([*command, "--hostname", "localhost", "--port", str(self.web_port)], ROOT, env)
+        wait_http("http://localhost:%d/organizadores" % self.web_port, "la web", self.processes)
+
+    def spawn(self, command, cwd, env):
+        # A session of its own, so that stopping it also stops its children.
+        self.processes.append(subprocess.Popen(command, cwd=cwd, env=env, start_new_session=True))
+
+    def wait(self):
+        while all(process.poll() is None for process in self.processes):
+            time.sleep(0.5)
+        raise StackError("un proceso se paró solo; mira su salida más arriba.")
+
+    def stop(self):
+        for process in reversed(self.processes):
+            for sig in (signal.SIGTERM, signal.SIGKILL):
+                try:
+                    os.killpg(process.pid, sig)
+                    process.wait(timeout=10)
+                    break
+                except ProcessLookupError:
+                    break
+                except subprocess.TimeoutExpired:
+                    continue
+        if self.container_started:
+            self.remove_container()
+            left = docker("ps", "-aq", "--filter", "name=^%s$" % self.container).stdout.split()
+            say("contenedor y volumen borrados" if not left else "AVISO: queda el contenedor " + self.container)
+
+
+def port_in_use(port):
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.settimeout(0.5)
+        return probe.connect_ex(("127.0.0.1", port)) == 0
+
+
+def wait_http(url, what, processes):
+    for _ in range(240):
+        if any(process.poll() is not None for process in processes):
+            raise StackError("%s se paró al arrancar; mira su salida más arriba." % what)
+        try:
+            with urllib.request.urlopen(url, timeout=30):
+                return
+        except urllib.error.HTTPError as error:
+            raise StackError("%s respondió %d en %s" % (what, error.code, url))
+        except (urllib.error.URLError, OSError):
+            time.sleep(0.5)
+    raise StackError("%s no respondió en %s" % (what, url))
+
+
+def schema_fingerprint():
+    """sha256 over every SQL file the composition includes, in order, by name and content."""
+    digest, count = hashlib.sha256(), 0
+    roots = {"/met/": MET, "/v20/": REV12}
+
+    def visit(path):
+        nonlocal count
+        content = path.read_bytes()
+        digest.update(path.name.encode() + b"\0" + content)
+        count += 1
+        for line in content.decode("utf-8").splitlines():
+            included = re.match(r"\\ir?\s+'?([^'\s]+)'?\s*$", line)
+            if included:
+                name = included.group(1)
+                root = next((roots[prefix] / name[len(prefix):] for prefix in roots if name.startswith(prefix)), path.parent / name)
+                visit(root)
+
+    visit(MET / "comun" / SCHEMA)
+    return "%s (%d archivos)" % (digest.hexdigest()[:16], count)
+
+
+def interrupted(_signal, _frame):
+    raise KeyboardInterrupt
+
+
+def main(argv):
+    if not argv or argv[0] not in PROFILES:
+        sys.exit(__doc__)
+    profile, rest = argv[0], argv[2:] if argv[1:2] == ["--"] else argv[1:]
+    signal.signal(signal.SIGTERM, interrupted)
+    signal.signal(signal.SIGHUP, interrupted)
+    stack = Stack(profile)
+    code = 0
+    try:
+        stack.preflight()
+        stack.start_database()
+        if profile == "db":
+            if not rest:
+                raise StackError("falta la orden: stack.py db -- cmd...")
+            env = dict(os.environ, LIBOX_TEST_DATABASE_URL=stack.database_url())
+            code = subprocess.run(rest, cwd=ROOT / "backend", env=env).returncode
+        else:
+            stack.start_api()
+            stack.start_web()
+            if profile == "e2e":
+                env = dict(os.environ, LIBOX_E2E_URL="http://localhost:%d" % stack.web_port,
+                           LIBOX_E2E_CONTAINER=stack.container)
+                code = subprocess.run([str(ROOT / "node_modules" / ".bin" / "playwright"), "test", *rest], cwd=ROOT, env=env).returncode
+            else:
+                print("\n  Libox en local: http://localhost:%d/organizadores\n  Ctrl-C lo para y borra la base.\n"
+                      % stack.web_port, flush=True)
+                stack.wait()
+    except KeyboardInterrupt:
+        print()
+        code = 0 if profile == "up" else 130
+    except (StackError, subprocess.CalledProcessError) as error:
+        print("ERROR: %s" % error, file=sys.stderr)
+        code = 1
+    finally:
+        # A second Ctrl-C must not leave the container behind.
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        stack.stop()
+    return code
+
+
+if __name__ == "__main__":
+    if shutil.which("docker") is None:
+        sys.exit("ERROR: no encuentro docker")
+    sys.exit(main(sys.argv[1:]))
