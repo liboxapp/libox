@@ -1,0 +1,28 @@
+import { cache } from 'react';
+import { cookies } from 'next/headers';
+import { notFound } from 'next/navigation';
+import { fetchPeople, type Person, type Result } from './api';
+
+export const SECTION_PATH = '/organizadores';
+export const ACTOR_COOKIE = 'libox_local_actor';
+
+/** Read on every request: the build runs without the variable. */
+export function isLocal(): boolean {
+  return process.env.LIBOX_ENV === 'local';
+}
+
+/** The layout and the page of one request share a single read. */
+const loadPeople = cache(fetchPeople);
+
+/**
+ * Who acts: the person in the cookie or, without one that is known, the first of the list.
+ * There is no person outside the local environment, so whatever asks for one ends in a 404.
+ */
+export async function currentPerson(): Promise<Result<{ person: Person; people: Person[] }>> {
+  if (!isLocal()) notFound();
+  const id = (await cookies()).get(ACTOR_COOKIE)?.value;
+  const people = await loadPeople();
+  if (!people.ok) return people;
+  const person = people.data.find((candidate) => candidate.id === id) ?? people.data[0];
+  return { ok: true, data: { person, people: people.data } };
+}
