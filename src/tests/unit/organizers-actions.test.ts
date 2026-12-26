@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { chooseActor, registerIdentityResult, signUp, takeStep } from '@/app/organizadores/actions';
 
-const { jar, revalidatePath } = vi.hoisted(() => ({
+const { jar, request, revalidatePath } = vi.hoisted(() => ({
   jar: { get: vi.fn(), set: vi.fn() },
+  request: { host: '' },
   revalidatePath: vi.fn(),
 }));
 
-vi.mock('next/headers', () => ({ cookies: async () => jar }));
+vi.mock('next/headers', () => ({ cookies: async () => jar, headers: async () => new Headers(request) }));
 vi.mock('next/cache', () => ({ revalidatePath }));
 vi.mock('next/navigation', () => ({
   notFound: () => {
@@ -49,6 +50,7 @@ beforeEach(() => {
   vi.stubEnv('LIBOX_API_URL', 'http://127.0.0.1:9999');
   vi.stubGlobal('fetch', fetchMock);
   jar.get.mockReturnValue({ value: CARMEN });
+  request.host = 'localhost:3000';
 });
 
 afterEach(() => {
@@ -64,11 +66,24 @@ describe('outside the local environment', () => {
     ['signUp', () => signUp(null, form({ display_name: 'Sorteos Rosa' }))],
     ['takeStep', () => takeStep(null, form({ step: 'submit', organizer: CLIENT }))],
   ])('%s refuses without calling the service', async (_name, act) => {
-    vi.stubEnv('LIBOX_ENV', 'production');
+    const refuses = async () => {
+      await expect(act()).rejects.toThrow('NOT_FOUND');
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(jar.set).not.toHaveBeenCalled();
+    };
 
-    await expect(act()).rejects.toThrow('NOT_FOUND');
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(jar.set).not.toHaveBeenCalled();
+    vi.stubEnv('LIBOX_ENV', 'production');
+    await refuses();
+
+    vi.stubEnv('LIBOX_ENV', 'local');
+    vi.stubEnv('VERCEL', '1');
+    await refuses();
+
+    vi.stubEnv('VERCEL', '');
+    for (const host of ['evil.example:3000', 'localhost.evil.example', '']) {
+      request.host = host;
+      await refuses();
+    }
   });
 });
 

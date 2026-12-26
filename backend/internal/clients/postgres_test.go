@@ -24,6 +24,7 @@ const databaseVariable = "LIBOX_TEST_DATABASE_URL"
 const (
 	reason       = "revisado en la prueba"
 	seededClient = "a5000000-0000-4000-8000-000000000001"
+	seededKYB    = "a6000000-0000-4000-8000-000000000001"
 )
 
 var (
@@ -148,14 +149,26 @@ func (f fixture) wantStatus(clientID, status string, kybStatus string) {
 	}
 }
 
-func TestEveryTransactionRunsAsTheApplication(t *testing.T) {
+func TestEveryTransactionRunsAsTheApplicationAndOnlyThem(t *testing.T) {
 	f := connect(t)
-	var user, login, isolation string
-	err := f.inTx(t.Context(), func(tx pgx.Tx) error {
+	config := f.pool.Config()
+	config.MaxConns = 1 // what follows the transaction runs on the same connection
+	single, err := pgxpool.NewWithConfig(t.Context(), config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer single.Close()
+	f.Postgres = NewPostgres(single, f.fixtures, f.logger)
+
+	var user, login, isolation, after string
+	err = f.inTx(t.Context(), func(tx pgx.Tx) error {
 		return tx.QueryRow(t.Context(), "SELECT current_user, session_user, current_setting('transaction_isolation')").Scan(&user, &login, &isolation)
 	})
 	if err != nil || user != "libox_app" || login != "libox_api" || isolation != "read committed" {
 		t.Fatalf("user = %q, login = %q, isolation = %q, err = %v", user, login, isolation, err)
+	}
+	if err := single.QueryRow(t.Context(), "SELECT current_user").Scan(&after); err != nil || after != "libox_api" {
+		t.Errorf("after the transaction the connection acts as %q, %v", after, err)
 	}
 }
 
@@ -351,37 +364,54 @@ func TestADeadlockRepeatsTheWholeTransaction(t *testing.T) {
 	f := connect(t)
 	deadlock := &pgconn.PgError{Code: sqlStateDeadlock}
 	for _, test := range []struct{ failures, wantAttempts int }{{0, 1}, {2, 3}, {9, 3}} {
+		transactions := map[string]bool{}
 		attempts := 0
-		err := f.inTx(t.Context(), func(pgx.Tx) error {
+		err := f.inTx(t.Context(), func(tx pgx.Tx) error {
+			var id string
+			if err := tx.QueryRow(t.Context(), "SELECT pg_current_xact_id()::text").Scan(&id); err != nil {
+				return err
+			}
+			transactions[id] = true
 			attempts++
 			if attempts <= test.failures {
 				return deadlock
 			}
 			return nil
 		})
-		if attempts != test.wantAttempts || (err == nil) != (test.failures < maxAttempts) {
-			t.Errorf("%d deadlocks: %d attempts, err = %v", test.failures, attempts, err)
+		if attempts != test.wantAttempts || len(transactions) != attempts || (err == nil) != (test.failures < maxAttempts) {
+			t.Errorf("%d deadlocks: %d attempts in %d transactions, err = %v", test.failures, attempts, len(transactions), err)
 		}
 	}
 }
 
 func TestADefectIsReportedEvenIfTheRequestIsGone(t *testing.T) {
 	f := connect(t)
-	gone, cancel := context.WithCancel(t.Context())
-	cancel()
-	const audits = `SELECT count(*) FROM audit_events WHERE trace_id = $1`
+	const audits = `SELECT count(*) FROM audit_events WHERE trace_id = $1 AND entity_type = $2 AND entity_id = $3`
+	edgeDisabled := &pgconn.PgError{Code: sqlStateRaised, Message: "ERR_GUARD_EDGE_DISABLED: apagada"}
+	ordinary := &pgconn.PgError{Code: sqlStateRaised, Message: "ERR_CLIENT_KYB_REQUIRED: falta"}
 
-	trace := f.uuid()
-	defect := coded(&pgconn.PgError{Code: sqlStateRaised, Message: "ERR_GUARD_EDGE_DISABLED: apagada"})
-	f.reportDefect(gone, defect, entityClient, seededClient, triggerActivate, risk, trace)
-	if got := f.asOwner(audits, trace); got != 1 {
-		t.Errorf("a defect leaves %d audit events, want 1", got)
-	}
-
-	trace = f.uuid()
-	f.reportDefect(gone, &Error{Code: codeKYBRequired}, entityClient, seededClient, triggerActivate, risk, trace)
-	if got := f.asOwner(audits, trace); got != 0 {
-		t.Errorf("an ordinary rejection leaves %d audit events, want 0", got)
+	for _, test := range []struct {
+		entity, id, trigger string
+		actor               Actor
+		rejection           error
+		want                int
+	}{
+		{entityClient, seededClient, triggerActivate, risk, edgeDisabled, 1},
+		{entityKYB, seededKYB, triggerApproveKYB, compliance, edgeDisabled, 1},
+		{entityClient, seededClient, triggerActivate, risk, ordinary, 0},
+	} {
+		request, leave := context.WithCancel(t.Context())
+		trace := f.uuid()
+		err := f.transition(request, test.entity, test.trigger, test.actor, trace, func(pgx.Tx) (string, error) {
+			leave()
+			return test.id, test.rejection
+		})
+		if !errors.Is(err, test.rejection) {
+			t.Errorf("transition() = %v, want the original rejection", err)
+		}
+		if got := f.asOwner(audits, trace, test.entity, test.id); got != test.want {
+			t.Errorf("%s, %v: %d audit events, want %d", test.entity, test.rejection, got, test.want)
+		}
 	}
 }
 

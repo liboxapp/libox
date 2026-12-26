@@ -11,6 +11,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"regexp"
 	"runtime/debug"
 	"strings"
@@ -74,6 +75,11 @@ func (s *server) withTrace(next http.Handler) http.Handler {
 		}
 		r = r.WithContext(context.WithValue(r.Context(), traceKey{}, trace))
 		r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
+		// A page of another site can point its own name at this machine. Its Host gives it away.
+		if !localenv.IsLoopbackHost((&url.URL{Host: r.Host}).Hostname()) {
+			http.Error(w, "this service only answers to localhost", http.StatusMisdirectedRequest)
+			return
+		}
 		w.Header().Set(traceHeader, trace)
 		w.Header().Set("Cache-Control", "no-store")
 		defer func() {

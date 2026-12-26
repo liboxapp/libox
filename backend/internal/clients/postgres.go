@@ -211,52 +211,61 @@ func (p *Postgres) SubmitKYB(ctx context.Context, actor Actor, traceID, clientID
 	return submitted, err
 }
 
-// ApproveKYB implements Service. It approves the latest file of the organizer.
-func (p *Postgres) ApproveKYB(ctx context.Context, actor Actor, traceID, clientID, reason, expiresOn string) (KYB, error) {
-	approved := KYB{}
-	err := p.inTx(ctx, func(tx pgx.Tx) error {
-		if _, err := visibleClient(ctx, tx, actor, clientID); err != nil {
-			return err
-		}
-		err := tx.QueryRow(ctx, `SELECT id::text FROM client_kyb WHERE client_id = $1
-		  ORDER BY created_at DESC, id LIMIT 1`, clientID).Scan(&approved.ID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return &Error{Code: codeKYBRequired}
-		}
-		if err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, `SELECT client_kyb_apply_transition($1, $2, $3, $4, $5, $6::text::date, $7)`,
-			approved.ID, triggerApproveKYB, actor.ID, subroleOf(actor), reason, expiresOn, traceID); err != nil {
-			return err
-		}
-		return tx.QueryRow(ctx, `SELECT status::text FROM client_kyb WHERE id = $1`, approved.ID).Scan(&approved.Status)
+// transition runs work, which moves one entity and returns its id. If the state machine itself is
+// at fault, it leaves a trace of it: that needs another transaction, because work's is undone.
+func (p *Postgres) transition(ctx context.Context, entity, trigger string, actor Actor, traceID string,
+	work func(pgx.Tx) (id string, err error)) error {
+	var id string
+	err := p.inTx(ctx, func(tx pgx.Tx) (err error) {
+		id, err = work(tx)
+		return err
 	})
 	if err != nil {
-		p.reportDefect(ctx, err, entityKYB, approved.ID, triggerApproveKYB, actor, traceID)
-		return KYB{}, err
+		p.reportDefect(ctx, err, entity, id, trigger, actor, traceID)
 	}
-	return approved, nil
+	return err
+}
+
+// ApproveKYB implements Service. It approves the latest file of the organizer.
+func (p *Postgres) ApproveKYB(ctx context.Context, actor Actor, traceID, clientID, reason, expiresOn string) (KYB, error) {
+	var approved KYB
+	err := p.transition(ctx, entityKYB, triggerApproveKYB, actor, traceID, func(tx pgx.Tx) (string, error) {
+		if _, err := visibleClient(ctx, tx, actor, clientID); err != nil {
+			return "", err
+		}
+		var id string
+		err := tx.QueryRow(ctx, `SELECT id::text FROM client_kyb WHERE client_id = $1
+		  ORDER BY created_at DESC, id LIMIT 1`, clientID).Scan(&id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", &Error{Code: codeKYBRequired}
+		}
+		if err != nil {
+			return "", err
+		}
+		if _, err := tx.Exec(ctx, `SELECT client_kyb_apply_transition($1, $2, $3, $4, $5, $6::text::date, $7)`,
+			id, triggerApproveKYB, actor.ID, subroleOf(actor), reason, expiresOn, traceID); err != nil {
+			return id, err
+		}
+		return id, tx.QueryRow(ctx, `SELECT id::text, status::text FROM client_kyb WHERE id = $1`, id).
+			Scan(&approved.ID, &approved.Status)
+	})
+	return approved, err
 }
 
 // Activate implements Service.
 func (p *Postgres) Activate(ctx context.Context, actor Actor, traceID, clientID, reason string) (string, error) {
 	var status string
-	err := p.inTx(ctx, func(tx pgx.Tx) error {
+	err := p.transition(ctx, entityClient, triggerActivate, actor, traceID, func(tx pgx.Tx) (string, error) {
 		if _, err := visibleClient(ctx, tx, actor, clientID); err != nil {
-			return err
+			return clientID, err
 		}
 		if _, err := tx.Exec(ctx, `SELECT client_apply_transition($1, $2, $3, $4, $5, $6)`,
 			clientID, triggerActivate, actor.ID, subroleOf(actor), reason, traceID); err != nil {
-			return err
+			return clientID, err
 		}
-		return tx.QueryRow(ctx, `SELECT status::text FROM clients WHERE id = $1`, clientID).Scan(&status)
+		return clientID, tx.QueryRow(ctx, `SELECT status::text FROM clients WHERE id = $1`, clientID).Scan(&status)
 	})
-	if err != nil {
-		p.reportDefect(ctx, err, entityClient, clientID, triggerActivate, actor, traceID)
-		return "", err
-	}
-	return status, nil
+	return status, err
 }
 
 func subroleOf(actor Actor) *string {
@@ -266,8 +275,8 @@ func subroleOf(actor Actor) *string {
 	return &actor.Subrole
 }
 
-// reportDefect leaves a trace of a rejection that is the system's fault. The transaction that
-// failed is gone, so it needs its own; the request may be gone too, and it is written anyway.
+// reportDefect does nothing with an ordinary rejection. The request may be gone by now, and the
+// defect is written anyway.
 func (p *Postgres) reportDefect(ctx context.Context, rejection error, entity, id, trigger string, actor Actor, traceID string) {
 	var defect *Error
 	if !errors.As(rejection, &defect) || !systemDefects[defect.Code] {

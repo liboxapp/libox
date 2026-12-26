@@ -110,6 +110,7 @@ func newTestAPI() *testAPI {
 // do sends a request with a fixed trace id. An empty actor sends no actor header.
 func (api *testAPI) do(method, path, actor, body string) *httptest.ResponseRecorder {
 	request := httptest.NewRequest(method, path, strings.NewReader(body))
+	request.Host = "127.0.0.1:8080"
 	request.Header.Set("X-Trace-Id", traceID)
 	if actor != "" {
 		request.Header.Set("X-Libox-Local-Actor", actor)
@@ -117,6 +118,21 @@ func (api *testAPI) do(method, path, actor, body string) *httptest.ResponseRecor
 	response := httptest.NewRecorder()
 	api.handler.ServeHTTP(response, request)
 	return response
+}
+
+func TestOnlyLocalhostIsAnswered(t *testing.T) {
+	for host, want := range map[string]int{
+		"localhost:8080": http.StatusOK, "127.0.0.1:8080": http.StatusOK, "[::1]:8080": http.StatusOK, "localhost": http.StatusOK,
+		"evil.example:8080": http.StatusMisdirectedRequest, "localhost.evil.example": http.StatusMisdirectedRequest, "": http.StatusMisdirectedRequest,
+	} {
+		request := httptest.NewRequest("GET", "/healthz", nil)
+		request.Host = host
+		response := httptest.NewRecorder()
+		newTestAPI().handler.ServeHTTP(response, request)
+		if response.Code != want {
+			t.Errorf("Host %q: status %d, want %d", host, response.Code, want)
+		}
+	}
 }
 
 func assertJSON(t *testing.T, response *httptest.ResponseRecorder, status int, want string) {
@@ -350,7 +366,7 @@ func TestUnknownRouteIsNotFoundWithTheSameShape(t *testing.T) {
 
 func TestTraceIDIsKeptWhenItIsAUUIDAndMadeOtherwise(t *testing.T) {
 	send := func(trace string) string {
-		request := httptest.NewRequest("GET", "/healthz", nil)
+		request := httptest.NewRequest("GET", "http://localhost/healthz", nil)
 		request.Header.Set("X-Trace-Id", trace)
 		response := httptest.NewRecorder()
 		newTestAPI().handler.ServeHTTP(response, request)

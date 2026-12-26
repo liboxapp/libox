@@ -93,6 +93,20 @@ func TestLoadRequiresTheDatabaseURL(t *testing.T) {
 	}
 }
 
+func TestLoadRejectsADatabaseOnAnotherMachine(t *testing.T) {
+	for _, address := range []string{
+		"postgres://libox_api@db.example.com:5432/libox",
+		"postgres://libox_api@10.0.0.5/libox",
+		"postgres://libox_api@127.0.0.1/libox?host=db.example.com",
+		"host=db.example.com dbname=libox",
+		"postgres:///libox",
+	} {
+		if _, err := load(t, map[string]string{"LIBOX_DATABASE_URL": address}); err == nil {
+			t.Errorf("%s was accepted", address)
+		}
+	}
+}
+
 func TestLoadRejectsUnusableFixtures(t *testing.T) {
 	if _, err := load(t, map[string]string{"LIBOX_LOCAL_FIXTURES": ""}); err == nil {
 		t.Error("an empty LIBOX_LOCAL_FIXTURES was accepted")
