@@ -14,7 +14,7 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
   ]),
   // Repo artifacts and non-app content that must not be linted.
-  { ignores: ['.next/**', 'node_modules/**', 'docs/**', 'scripts/**', 'coverage/**'] },
+  { ignores: ['.next/**', '.next-local/**', 'node_modules/**', 'docs/**', 'scripts/**', 'coverage/**'] },
 ]);
 
 export default eslintConfig;

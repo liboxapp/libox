@@ -99,7 +99,7 @@ un entorno local con datos ficticios y sin cifrar. Arriba, quién actúa, con su
 | Aprueba `ADMIN_COMPLIANCE`; activa `ADMIN_RISK` | L3 V27, línea 3989. rev6 en Outline dice otra cosa y está sustituida |
 | La identidad es una persona elegida de la semilla | B-4 de Diego, 18/12: proveedores simulados en local |
 | Códigos `ERR_CLIENT_*` y `ERR_KYB_*` tal como los da la base | No están en la lista `Error` de V22: hueco del contrato |
-| La prueba en el navegador compila la web; `make local` usa el servidor de desarrollo | Escriben en carpetas distintas y pueden convivir |
+| `make local` y `make e2e` sirven la web compilada, cada uno en su carpeta | `next dev` arrancó sin sus letras y con error 500 en 1 de 8 intentos, medido hoy |
 | Contenedores aparte para `local`, `e2e` y `check` | Así probar no borra lo que Diego está mirando |
 
 ## Huecos del contrato V22
