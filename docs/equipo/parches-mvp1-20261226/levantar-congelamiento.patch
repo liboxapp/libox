@@ -1,0 +1,318 @@
+diff --git a/.claude/rules/src-congelado.md b/.claude/rules/src-congelado.md
+deleted file mode 100644
+index 85040c4..0000000
+--- a/.claude/rules/src-congelado.md
++++ /dev/null
+@@ -1,29 +0,0 @@
+----
+-paths:
+-  - "src/**"
+-  - "package.json"
+-  - "package-lock.json"
+-  - "next.config.ts"
+-  - "tsconfig.json"
+-  - "components.json"
+-  - "eslint.config.mjs"
+-  - "postcss.config.mjs"
+----
+-
+-# Scaffold congelado — ASS-002 abierto
+-
+-El canon (L3 V7 §0.3) fija **.NET 8** como runtime; ADR Z.6 y el scaffold real son
+-**Next.js**. La derogación de facto de Z.6 no fue ratificada por los socios
+-(ASS-002, doc 20 de Outline). Hasta que se cierre:
+-
+-- **No crear ni extender código** bajo `src/` ni tocar la configuración del scaffold.
+-  El guard `guard_edit.py` (E2) bloquea cualquier escritura en estas rutas.
+-  `src/**/CLAUDE.md` queda exento: es documentación, no código.
+-- **Excepciones admitidas:** fixes al PR #15 ya abierto y cambios que exija el CI.
+-  Válvula de escape: `LIBOX_DESCONGELAR_SRC=1` en el entorno o en `env` de
+-  `.claude/settings.local.json`, solo para esa sesión y con acuerdo explícito.
+-- **Cómo se levanta el freeze:** el PR que cierre ASS-002 (nueva versión de L3 o
+-  registro de la ratificación) borra este archivo y la constante `FROZEN_PREFIX` /
+-  `FROZEN_FILES` de `scripts/hooks/guard_edit.py` (con sus tests), y actualiza
+-  `src/CLAUDE.md`. Ese mismo PR puede añadir la capa `dev` del OS (agentes
+-  ejecutor/tester/depurador).
+diff --git a/docs/desarrollo/pruebas-pendientes-rev6.md b/docs/desarrollo/pruebas-pendientes-rev6.md
+index eb7b83f..6a06210 100644
+--- a/docs/desarrollo/pruebas-pendientes-rev6.md
++++ b/docs/desarrollo/pruebas-pendientes-rev6.md
+@@ -56,7 +56,7 @@ Esta nota no emite una nueva versión del canon ni acredita el cierre de los hal
+   sigue vigente; la segunda firma de T-14 es un control del producto.
+ - Los fixtures monetarios se validarán contra el contrato antes de implementar
+   las pruebas. Esta nota no fija tasas, fórmulas, redondeos ni conciliaciones nuevas.
+-- Se conserva el [freeze del scaffold](../../.claude/rules/src-congelado.md).
++- Se conserva el freeze del scaffold.
+ 
+ ## Matriz de pruebas unitarias pendientes
+ 
+diff --git a/docs/equipo/sistema-operativo-ia.md b/docs/equipo/sistema-operativo-ia.md
+index 14780cb..bfb2a30 100644
+--- a/docs/equipo/sistema-operativo-ia.md
++++ b/docs/equipo/sistema-operativo-ia.md
+@@ -168,7 +168,7 @@ y en [pendientes y decisiones técnicas Rev6](https://liboxapp.getoutline.com/do
+   [decisiones del 12/10](../superpowers/specs/c1-l3-v8/decisiones-2026-10-12.md).
+ 
+ Es una decisión aprobada documentada en el OS AI; no emite el canon, completa D1
+-ni levanta el [freeze del scaffold](../../.claude/rules/src-congelado.md).
++ni levanta el freeze del scaffold.
+ Todo agente que retome implementación debe conservar estas restricciones.
+ 
+ ## ACT-R6-10: flujo y pruebas pendientes
+diff --git a/docs/flujos/flujo-end-to-end.md b/docs/flujos/flujo-end-to-end.md
+index 672038d..65c6a90 100644
+--- a/docs/flujos/flujo-end-to-end.md
++++ b/docs/flujos/flujo-end-to-end.md
+@@ -113,7 +113,7 @@ Diseño visual y desarrollo siguen pendientes; ACT-P08 mantiene su cierre docume
+ 
+ La titularidad de fondos y los requisitos legales se cierran en sus acciones;
+ este diagrama no fija custodio ni sustituye el dictamen `[LEGAL→ABOGADO]`.
+-El [freeze del scaffold](../../.claude/rules/src-congelado.md) y las
++El freeze del scaffold y las
+ [zonas sin generación asistida](../../.claude/rules/zonas-sin-ia.md) siguen aplicando.
+ 
+ ## Fuentes de reconciliación
+diff --git a/scripts/hooks/guard_edit.py b/scripts/hooks/guard_edit.py
+index 67982da..cad7dfe 100644
+--- a/scripts/hooks/guard_edit.py
++++ b/scripts/hooks/guard_edit.py
+@@ -2,12 +2,10 @@
+ """Guard PreToolUse (matcher Edit|Write|MultiEdit|NotebookEdit) del OS de IA de Libox. Python 3.9+.
+ 
+   E1  bloquea editar in-place un archivo versionado (_V<n> o -V<n>) existente en docs/linea-base/
+-  E2  bloquea escribir en src/** o en la config del scaffold hasta D1
+   E3  bloquea contenido nuevo con nombres legacy (Sortibox/ALAZAR) fuera de la allowlist
+-Válvulas de escape por entorno: LIBOX_PERMITIR_INPLACE=1, LIBOX_DESCONGELAR_SRC=1,
+-LIBOX_PERMITIR_LEGACY=1, LIBOX_EDITAR_OS=1.
++Válvulas de escape por entorno: LIBOX_PERMITIR_INPLACE=1, LIBOX_PERMITIR_LEGACY=1, LIBOX_EDITAR_OS=1.
+ E4 protege el OS; E5 impide sobrescribir informes sin válvula de escape.
+-El freeze usa allowlist. Errores: permite con AVISO visible.
++Errores: permite con AVISO visible.
+ """
+ import json
+ import os
+@@ -18,14 +16,6 @@ from guard_paths import candidates, warn
+ from audit_reports import is_existing_report
+ from typing import Callable, Dict, Optional, Tuple
+ 
+-# --- D1: borrar estas tres constantes (y sus tests) al levantar el freeze ---
+-FROZEN_PREFIX = "src/"
+-FROZEN_FILES = {
+-    "package.json", "package-lock.json", "next.config.ts", "tsconfig.json",
+-    "components.json", "eslint.config.mjs", "postcss.config.mjs", "vitest.config.ts",
+-}
+-FROZEN_EXEMPT_BASENAMES = {"CLAUDE.md"}
+-# ---------------------------------------------------------------------------------
+ CANON_PREFIX = "docs/linea-base/"
+ # Rutas que pueden nombrar los nombres legacy porque enuncian la regla de naming o son histórico
+ LEGACY_ALLOWLIST_FILES = {"CLAUDE.md", "CONTRIBUTING.md"}
+@@ -42,13 +32,6 @@ MSG_E1 = (
+     "cuatro lugares, changelog, BASELINE + Registro §1, verify_corpus a cero). "
+     "Válvula de escape solo con acuerdo explícito: LIBOX_PERMITIR_INPLACE=1."
+ )
+-MSG_E2 = (
+-    "🚫 `{path}` (ruta resuelta desde la raíz del proyecto) está congelado hasta D1 "
+-    "(emisión conjunta y acta).\n"
+-    "Durante el freeze solo se escribe en la allowlist de documentación e infraestructura "
+-    "(ver CLAUDE.md y .claude/rules/src-congelado.md). LIBOX_DESCONGELAR_SRC=1 solo actúa si "
+-    "se fijó, con autorización, al lanzar Claude Code; no exime el CI."
+-)
+ MSG_E3 = (
+     "🚫 El contenido nuevo de `{path}` menciona un nombre legacy (Sortibox/ALAZAR). "
+     "El producto es Libox; esos nombres solo se admiten al enunciar la regla de naming "
+@@ -67,10 +50,6 @@ OS_RE = re.compile(r'\.claude/hookify\.[^/]+')  # reglas hookify (.claude/hookif
+ 
+ def is_os(key: str) -> bool:
+     return key.startswith(OS_PREFIXES) or key in OS_FILES or bool(OS_RE.fullmatch(key))
+-WRITE_PREFIXES = ('docs/', 'scripts/', '.github/', '.claude/', '.agents/', '.obsidian/')
+-WRITE_FILES = {'readme.md', 'agents.md', 'claude.md', 'contributing.md', 'changelog.md',
+-               '.gitignore', '.markdownlint-cli2.yaml', 'commitlint.config.cjs',
+-               'verify_corpus.py', 'release-please-config.json', '.release-please-manifest.json'}
+ 
+ 
+ def relpath(file_path: str, root: str) -> Optional[str]:
+@@ -110,11 +89,6 @@ def decide(tool_input: dict, root: str, env: Dict[str, str],
+                                     'declarada en settings.local.json no llegó a los hooks en la app de escritorio. '
+                                     'En esta sesión, entregue el cambio a Diego como parche con su prueba.')
+                 print('AVISO: LIBOX_EDITAR_OS=1 permite modificar el OS; CI sigue obligatorio.', file=sys.stderr)
+-            documentation = key.startswith('src/') and base == 'claude.md'
+-            frozen = (not documentation and (key == 'src' or key.startswith('src/')
+-                      or key in FROZEN_FILES or not (key.startswith(WRITE_PREFIXES) or key in WRITE_FILES)))
+-            if frozen and env.get('LIBOX_DESCONGELAR_SRC') != '1':
+-                return 'deny', MSG_E2.format(path=ascii(rel))
+             if key.startswith(CANON_PREFIX) and VERSIONED_RE.search(base):
+                 if exists(absolute) and env.get('LIBOX_PERMITIR_INPLACE') != '1':
+                     return 'deny', MSG_E1.format(path=ascii(rel))
+diff --git a/scripts/hooks/tests/test_guard_edit.py b/scripts/hooks/tests/test_guard_edit.py
+index 58ac1fb..b7b5a78 100644
+--- a/scripts/hooks/tests/test_guard_edit.py
++++ b/scripts/hooks/tests/test_guard_edit.py
+@@ -23,37 +23,12 @@ def exists_factory(existing):
+     return lambda p: p in existing
+ 
+ 
+-class E2SrcCongelado(unittest.TestCase):
+-    def test_bloquea_write_en_src(self):
+-        kind, msg = g.decide(write(ROOT + "/src/app/page.tsx"), ROOT, {})
+-        self.assertEqual(kind, "deny")
+-        # El motivo vigente es D1 (emisión conjunta y acta), no ASS-002: CLAUDE.md, D-10.
+-        self.assertIn("congelado hasta D1", msg)
+-        self.assertIn(".claude/rules/src-congelado.md", msg)
+-        self.assertIn("CLAUDE.md", msg)
+-        self.assertNotIn("ASS-002", msg)
+-        self.assertNotIn("TypeScript", msg)
+-        self.assertIn("LIBOX_DESCONGELAR_SRC=1", msg)
+-
+-    def test_guard_bash_usa_el_mismo_mensaje(self):
+-        import guard_bash
+-        kind, msg = guard_bash.decide("printf x > src/a.ts", {"root": ROOT, "env": {}})
+-        self.assertEqual(kind, "deny")
+-        self.assertIn(g.MSG_E2.format(path=ascii("src/a.ts")), msg)
+-        self.assertNotIn("ASS-002", msg)
+-
+-    def test_bloquea_edit_package_json(self):
+-        self.assertEqual(g.decide(edit(ROOT + "/package.json"), ROOT, {})[0], "deny")
++class CodigoAbierto(unittest.TestCase):
++    """El congelamiento (E2) se levantó: el código se escribe sin válvula."""
+ 
+-    def test_bloquea_ruta_relativa(self):
+-        self.assertEqual(g.decide(edit("src/lib/x.ts"), ROOT, {})[0], "deny")
+-
+-    def test_exime_claude_md_de_src(self):
+-        self.assertEqual(g.decide(edit(ROOT + "/src/CLAUDE.md"), ROOT, {})[0], "allow")
+-
+-    def test_valvula_de_escape(self):
+-        env = {"LIBOX_DESCONGELAR_SRC": "1"}
+-        self.assertEqual(g.decide(write(ROOT + "/src/app/page.tsx"), ROOT, env)[0], "allow")
++    def test_permite_codigo_y_configuracion(self):
++        for path in ("/src/app/page.tsx", "/package.json", "/backend/go.mod", "/e2e/a.spec.ts", "/Makefile"):
++            self.assertEqual(g.decide(write(ROOT + path), ROOT, {}), ("allow", ""), path)
+ 
+     def test_no_bloquea_fuera_del_repo(self):
+         self.assertEqual(g.decide(write("/otro/proyecto/src/a.ts"), ROOT, {})[0], "allow")
+@@ -133,7 +108,7 @@ class Robustez(unittest.TestCase):
+         self.assertEqual(g.decide({}, ROOT, {})[0], "allow")
+ 
+     def test_acepta_alias_path_y_file_text(self):
+-        ti = {"path": ROOT + "/src/a.ts", "file_text": "x"}
++        ti = {"path": ROOT + "/scripts/hooks/a.py", "file_text": "x"}
+         self.assertEqual(g.decide(ti, ROOT, {})[0], "deny")
+ 
+     def test_error_interno_permite(self):
+diff --git a/scripts/hooks/tests/test_guard_hardening.py b/scripts/hooks/tests/test_guard_hardening.py
+index 94dce2e..20828a6 100644
+--- a/scripts/hooks/tests/test_guard_hardening.py
++++ b/scripts/hooks/tests/test_guard_hardening.py
+@@ -21,27 +21,27 @@ class Paths(unittest.TestCase):
+         self.addCleanup(self.tmp.cleanup)
+         self.root = Path(self.tmp.name).resolve()
+         (self.root / '.git').mkdir()
+-        (self.root / 'src').mkdir()
+-        (self.root / 'src/file.ts').write_text('before')
+-        (self.root / 'alias').symlink_to(self.root / 'src')
++        (self.root / 'scripts/hooks').mkdir(parents=True)
++        (self.root / 'scripts/hooks/file.py').write_text('before')
++        (self.root / 'alias').symlink_to(self.root / 'scripts/hooks')
+ 
+     def check(self, path, env=None):
+         return edit.decide({'file_path': str(path), 'content': 'after'}, str(self.root), env or {})[0]
+ 
+-    def test_symlink_to_frozen_existing_and_new(self):
+-        for name in ('file.ts', 'new.ts'):
++    def test_symlink_to_protected_existing_and_new(self):
++        for name in ('file.py', 'new.py'):
+             self.assertEqual(self.check(self.root / 'alias' / name), 'deny')
+ 
+     def test_lexical_protection_of_external_symlink(self):
+         with tempfile.TemporaryDirectory() as outside:
+-            (self.root / 'src/external').symlink_to(outside)
+-            self.assertEqual(self.check(self.root / 'src/external/new.ts'), 'deny')
++            (self.root / 'scripts/hooks/external').symlink_to(outside)
++            self.assertEqual(self.check(self.root / 'scripts/hooks/external/new.py'), 'deny')
+ 
+     def test_worktree_root_instead_of_main_root(self):
+         root = self.root / '.claude/worktrees/test'
+         root.mkdir(parents=True)
+         (root / '.git').write_text('gitdir: unused')
+-        self.assertEqual(self.check(root / 'src/new.ts'), 'deny')
++        self.assertEqual(self.check(root / 'scripts/hooks/new.py'), 'deny')
+ 
+     def test_worktree_canon_and_shell_s1(self):
+         work = self.root / '.claude/worktrees/canon'
+@@ -56,7 +56,7 @@ class Paths(unittest.TestCase):
+         self.assertEqual(file.read_text(), 'before')
+ 
+     def test_casefold_and_allowlist(self):
+-        for path in ('SRC/new.ts', 'vitest.config.ts', 'backend/new.ts', '../escape.ts'):
++        for path in ('SCRIPTS/hooks/new.py', '.GitHub/new.yml', '../escape.ts'):
+             self.assertEqual(self.check(path), 'deny', path)
+ 
+     def test_os_requires_explicit_escape_with_warning(self):
+@@ -118,9 +118,9 @@ class Commands(unittest.TestCase):
+         self.assertEqual(bash.decide('git commit -m x -- docs/linea-base/X_V2.md',c)[0], 'deny')
+ 
+     def test_obvious_shell_writes(self):
+-        for command in ('printf after > src/probe.ts', 'echo x >> vitest.config.ts',
+-                        'sed -i "s/a/b/" src/probe.ts', 'cp /tmp/probe src/probe.ts',
+-                        'python3 -c "open(\'src/probe.ts\',\'w\').write(\'x\')"'):
++        for command in ('printf after > scripts/hooks/probe.py', 'echo x >> .claude/settings.json',
++                        'sed -i "s/a/b/" scripts/hooks/probe.py', 'cp /tmp/probe scripts/hooks/probe.py',
++                        'python3 -c "open(\'scripts/hooks/probe.py\',\'w\').write(\'x\')"'):
+             self.assertEqual(bash.decide(command,ctx())[0], 'deny', command)
+ 
+     def test_newline_commands_are_checked(self):
+@@ -201,14 +201,14 @@ class ParsingAndInterpreters(unittest.TestCase):
+ 
+     def test_unbalanced_quote_does_not_fail_open(self):
+         prefix = "cat <<'EOF' >/dev/null\nit's\nEOF\n"
+-        for command in ('printf x > src/a.ts', 'echo x >> docs/linea-base/X_V2.md',
++        for command in ('printf x > scripts/hooks/a.py', 'echo x >> docs/linea-base/X_V2.md',
+                         'echo x | tee scripts/hooks/guard_bash.py', 'git push origin main',
+                         'git commit -m "feat: x" -m "Co-Authored-By: Claude <noreply@anthropic.com>"'):
+             with self.subTest(command=command):
+                 self.assertEqual(self.decide(prefix + command), 'deny')
+ 
+     def test_unbalanced_quote_regex_fallback_on_the_same_line(self):
+-        for command in ("echo it's > src/a.ts", "echo it's | tee docs/linea-base/X_V2.md",
++        for command in ("echo it's > scripts/hooks/a.py", "echo it's | tee docs/linea-base/X_V2.md",
+                         "git commit -m it's"):
+             with self.subTest(command=command):
+                 self.assertEqual(self.decide(command), 'deny')
+@@ -219,15 +219,15 @@ class ParsingAndInterpreters(unittest.TestCase):
+     def test_interpreter_heredoc_body_is_inspected(self):
+         for interpreter in ('python3 -', 'python3', 'node', 'ruby', 'perl'):
+             with self.subTest(interpreter=interpreter):
+-                command = interpreter + " <<'EOF'\nopen('src/a.ts','w').write('x')\nEOF"
++                command = interpreter + " <<'EOF'\nopen('scripts/hooks/a.py','w').write('x')\nEOF"
+                 self.assertEqual(self.decide(command), 'deny')
+-        self.assertEqual(self.decide("cd x && python3 - <<-EOF\n\topen('src/a.ts','w')\n\tEOF"), 'deny')
++        self.assertEqual(self.decide("cd x && python3 - <<-EOF\n\topen('scripts/hooks/a.py','w')\n\tEOF"), 'deny')
+ 
+     def test_git_checkout_restore_to_protected_paths(self):
+-        for command in ('git checkout HEAD~1 -- src/a.ts', 'git checkout main src/a.ts',
++        for command in ('git checkout HEAD~1 -- scripts/hooks/a.py', 'git checkout main scripts/hooks/a.py',
+                         'git checkout -- docs/linea-base/X_V2.md',
+                         'git restore --source HEAD~1 docs/linea-base/X_V2.md',
+-                        'git restore -s HEAD~1 src/a.ts',
++                        'git restore -s HEAD~1 scripts/hooks/a.py',
+                         'git restore --source=HEAD~1 scripts/hooks/guard_bash.py',
+                         'git -C docs restore linea-base/X_V2.md'):
+             with self.subTest(command=command):
+@@ -236,7 +236,7 @@ class ParsingAndInterpreters(unittest.TestCase):
+     def test_git_checkout_restore_still_allowed(self):
+         for command in ('git checkout -b feat/x', 'git checkout main', 'git checkout -B x origin/main',
+                         'git checkout -- docs/equipo/x.md', 'git restore docs/equipo/x.md',
+-                        'git restore --staged src/a.ts', 'git switch main', 'git status'):
++                        'git restore --staged scripts/hooks/a.py', 'git switch main', 'git status'):
+             with self.subTest(command=command):
+                 self.assertEqual(self.decide(command), 'allow')
+ 
+@@ -244,7 +244,7 @@ class ParsingAndInterpreters(unittest.TestCase):
+         def patch(name, target):
+             (self.root / name).write_text(
+                 'diff --git a/{0} b/{0}\n--- a/{0}\n+++ b/{0}\n@@ -1 +1 @@\n-a\n+b\n'.format(target))
+-        patch('src.patch', 'src/a.ts')
++        patch('src.patch', 'scripts/hooks/a.py')
+         patch('canon.patch', 'docs/linea-base/X_V2.md')
+         patch('os.patch', '.github/workflows/x.yml')
+         patch('docs.patch', 'docs/equipo/x.md')
