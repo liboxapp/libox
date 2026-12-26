@@ -59,6 +59,8 @@ todo y **borra la base**: cada arranque empieza de cero.
 - **La verificación de identidad:** el resultado se elige en la pantalla.
 - **El cifrado:** las columnas cifradas guardan un byte de prueba. No pongas datos de personas reales.
 
+Lo que falta para usarlo de verdad está en [qué quedó fuera](mvp1-pendientes.md).
+
 ## Si no arranca
 
 - **«el puerto … está ocupado»:** otro programa usa el 3000, el 8080 o el 55417.
