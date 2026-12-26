@@ -23,7 +23,7 @@ const (
 	maxConnections   = 10
 	statementTimeout = "15000" // ms
 	startTimeout     = 10 * time.Second
-	stopTimeout      = 10 * time.Second
+	stopTimeout      = 20 * time.Second // longer than statementTimeout
 )
 
 func main() {

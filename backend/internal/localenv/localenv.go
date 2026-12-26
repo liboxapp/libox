@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/url"
 	"os"
 )
 
@@ -42,6 +43,13 @@ func Load(getenv func(string) string) (Config, error) {
 	if config.DatabaseURL == "" {
 		return Config{}, errors.New("LIBOX_DATABASE_URL is missing")
 	}
+	database, err := url.Parse(config.DatabaseURL)
+	if err != nil {
+		return Config{}, errors.New("LIBOX_DATABASE_URL is not a URL") // the cause would quote it
+	}
+	if !IsLoopbackHost(database.Hostname()) || database.Query().Has("host") {
+		return Config{}, errors.New("LIBOX_DATABASE_URL must point to this machine")
+	}
 	if err := checkLoopback(config.Addr); err != nil {
 		return Config{}, fmt.Errorf("LIBOX_API_ADDR: %w", err)
 	}
@@ -58,10 +66,15 @@ func checkLoopback(addr string) error {
 	if err != nil {
 		return err
 	}
-	if host != "localhost" && !net.ParseIP(host).IsLoopback() {
+	if !IsLoopbackHost(host) {
 		return fmt.Errorf("%q is not a loopback address", addr)
 	}
 	return nil
+}
+
+// IsLoopbackHost reports whether host, without its port, is this machine.
+func IsLoopbackHost(host string) bool {
+	return host == "localhost" || net.ParseIP(host).IsLoopback()
 }
 
 func readFixtures(path string) (Fixtures, error) {

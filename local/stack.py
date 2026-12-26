@@ -203,7 +203,7 @@ def stop_group(process):
         except (ProcessLookupError, PermissionError):
             pass
         try:
-            process.wait(timeout=10)
+            process.wait(timeout=25)  # the API gives a request 20 s to end
             return
         except subprocess.TimeoutExpired:
             continue
