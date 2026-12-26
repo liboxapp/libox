@@ -8,7 +8,8 @@ description: Tareas para construir el servicio Go, la pantalla y la prueba de pu
 
 # Plan de MVP1: un organizador, del alta a «Activo»
 
-> **Para agentes:** se ejecuta con `superpowers:subagent-driven-development`, una tarea cada vez.
+> **Para agentes:** se ejecuta con `superpowers:subagent-driven-development`, una tarea cada vez. Ejecutado el 26/12/2026;
+> lo que quedó fuera está en [pendientes](../../equipo/mvp1-pendientes.md).
 
 **Goal:** una prueba en el navegador recorre alta, expediente, aprobación y activación contra la base real y lee «Activo».
 
@@ -46,14 +47,14 @@ description: Tareas para construir el servicio Go, la pantalla y la prueba de pu
 **Produces:** `stack.py up | e2e [args] | db -- cmd`. Entorno para la API: `LIBOX_ENV`, `LIBOX_DATABASE_URL`, `LIBOX_API_ADDR`,
 `LIBOX_LOCAL_FIXTURES`; para la web: `LIBOX_ENV`, `LIBOX_API_URL`; para las pruebas de Go: `LIBOX_TEST_DATABASE_URL`.
 
-- [ ] La base carga y la semilla deja «Sorteos Huamán» en `PENDING_KYB` con su expediente `PENDING`.
-- [ ] El escenario usa los nombres accesibles de la Tarea 4. Cinco pruebas, en serie:
+- [x] La base carga y la semilla deja «Sorteos Huamán» en `PENDING_KYB` con su expediente `PENDING`.
+- [x] El escenario usa los nombres accesibles de la Tarea 4. Seis pruebas, en serie (la sexta, cambiar de persona, salió de la revisión):
   1. Rosa verifica su identidad, da de alta «Sorteos Rosa», presenta el expediente; Carmen aprueba; Jorge activa; la ficha dice «Activo». Como dueño: dos filas en `state_transitions`, dos en `event_outbox`, dos en `audit_events`, con el actor de cada una.
   2. Jorge intenta aprobar «Sorteos Huamán»: aviso de permiso, el expediente sigue «Pendiente».
   3. Jorge intenta activar «Sorteos Huamán»: aviso de que falta el expediente aprobado, sigue «Pendiente».
   4. Luis verifica con resultado «No pasa»: no puede dar de alta y lo dice la pantalla.
   5. Dos aprobaciones a la vez de «Sorteos Huamán»: una transición y un aviso.
-- [ ] Se ejecuta y falla porque no hay servicio. Commit.
+- [ ] Se ejecuta y falla porque no hay servicio. No se hizo: Playwright se autorizó cuando el servicio ya se estaba escribiendo.
 
 ### Task 2: servicio HTTP, sin base
 
@@ -92,8 +93,8 @@ activación `{reason}`; identidad `{result: "PASS"|"FAIL"}`. Respuestas: las del
 personas `{"people": [{id, name, role, verified, staff}]}`. `X-Trace-Id` se acepta si es UUID, si no se genera, y se devuelve siempre.
 `Cache-Control: no-store`.
 
-- [ ] Pruebas primero: `Load` falla sin `LIBOX_ENV=local` y con una dirección que no es local; tabla de códigos a HTTP del diseño; el mensaje de la causa no aparece en la respuesta; actor ausente o desconocido, 401; `kind` distinto de `NATURAL`, `outcome` distinto de `APPROVED`, nombre vacío o largo, cuerpo que no es JSON o con campos de más, 400; identificador que no es UUID, 404.
-- [ ] Implementación y `go test ./...` en verde. Commit.
+- [x] Pruebas primero: `Load` falla sin `LIBOX_ENV=local` y con una dirección que no es local; tabla de códigos a HTTP del diseño; el mensaje de la causa no aparece en la respuesta; actor ausente o desconocido, 401; `kind` distinto de `NATURAL`, `outcome` distinto de `APPROVED`, nombre vacío o largo, cuerpo que no es JSON o con campos de más, 400; identificador que no es UUID, 404.
+- [x] Implementación y `go test ./...` en verde. Commit.
 
 ### Task 3: acceso a la base
 
@@ -101,9 +102,9 @@ personas `{"people": [{id, name, role, verified, staff}]}`. `X-Trace-Id` se acep
 
 **Consumes:** `clients.Service`, `localenv.Config`. **Produces:** `func NewPostgres(pool *pgxpool.Pool, fixtures localenv.Fixtures, logger *slog.Logger) *Postgres`
 
-- [ ] Pruebas primero, con `LIBOX_TEST_DATABASE_URL`: `current_user` es `libox_app`; camino entero; `ERR_RBAC_FORBIDDEN` con Riesgo aprobando; `ERR_CLIENT_KYB_REQUIRED` al activar sin aprobación; vencimiento de hoy, `ERR_KYB_EXPIRY_NOT_FUTURE`; identidad «No pasa» y después «Pasa»; segunda alta, `ERR_CLIENT_ALREADY_EXISTS`; ficha ajena, `ERR_RESOURCE_NOT_FOUND`; expediente ajeno, igual; dos aprobaciones a la vez, una entra; un `40P01` se reintenta; un defecto llama a `fsm_report_defect` en otra transacción.
-- [ ] Sin la variable, las pruebas con base se saltan y lo dicen. `make check` siempre la pone.
-- [ ] Implementación, `make check` sin la parte web en verde. Commit.
+- [x] Pruebas primero, con `LIBOX_TEST_DATABASE_URL`: `current_user` es `libox_app`; camino entero; `ERR_RBAC_FORBIDDEN` con Riesgo aprobando; `ERR_CLIENT_KYB_REQUIRED` al activar sin aprobación; vencimiento de hoy, `ERR_KYB_EXPIRY_NOT_FUTURE`; identidad «No pasa» y después «Pasa»; segunda alta, `ERR_CLIENT_ALREADY_EXISTS`; ficha ajena, `ERR_RESOURCE_NOT_FOUND`; expediente ajeno, igual; dos aprobaciones a la vez, una entra; un `40P01` se reintenta; un defecto llama a `fsm_report_defect` en otra transacción.
+- [x] Sin la variable, las pruebas con base se saltan y lo dicen. `make check` siempre la pone.
+- [x] Implementación, `make check` sin la parte web en verde. Commit.
 
 ### Task 4: pantallas
 
@@ -115,12 +116,12 @@ personas `{"people": [{id, name, role, verified, staff}]}`. `X-Trace-Id` se acep
 
 **Condiciones del escenario:** el aviso de un rechazo sigue visible en `<main>` aunque la ficha se refresque y el formulario desaparezca; «Vence el» trae un año por defecto.
 
-- [ ] Pruebas de `copy.ts` y `api.ts` primero; pantalla; sin `LIBOX_ENV=local`, 404.
-- [ ] `make e2e` en verde. Capturas en 375 y 1280, dos rondas. Commit.
+- [x] Pruebas de `copy.ts` y `api.ts` primero; pantalla; sin `LIBOX_ENV=local`, 404.
+- [x] `make e2e` en verde. Capturas en 375 y 1280, dos rondas. Commit.
 
 ### Task 5: entrega
 
 **Files:** `.claude/launch.json`, `docs/equipo/mvp1-local.md`, `docs/equipo/parches-mvp1-20261226/`
 
-- [ ] `make local`, `make e2e` y `make check` desde un clon limpio, con las salidas guardadas.
-- [ ] Checks del CI en local, revisión final, `security-review`, parche del congelamiento probado en una copia. Commit.
+- [x] `make local`, `make e2e` y `make check` desde un clon limpio, con las salidas guardadas.
+- [x] Checks del CI en local, revisión final, `security-review`, parche del congelamiento probado en una copia. Commit.

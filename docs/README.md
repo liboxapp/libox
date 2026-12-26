@@ -2,7 +2,7 @@
 title: Libox — Índice del wiki
 status: vigente
 tags: [libox, wiki, indice, linea-base]
-updated: 2026-12-14
+updated: 2026-12-26
 description: Índice del canon del repo, trabajo C1/R0 y reconciliación de documentación recibida en Cowork.
 ---
 
@@ -41,7 +41,7 @@ la segunda lectura. Constan en rev12, el último paquete, que mide 76,5 %: no su
 | [`../verify_corpus.py`](../verify_corpus.py) | Verificador de coherencia, 10 controles. `python3 verify_corpus.py --dir docs/linea-base` | En cada emisión y cada PR que toque el corpus (CD-10: cero fallos) |
 | [`operacion/`](operacion/) | Vacío. Destino del futuro Manual de Operación (T-3, 13 SP) | Al redactarlo en R3 |
 | [`archive/`](archive/) | **Histórico nulo o superseded** — no se consulta ni se cita (Registro §2) | Solo para trazabilidad |
-| [`equipo/`](equipo/) | Cómo trabaja el equipo: [sistema operativo de IA](equipo/sistema-operativo-ia.md) (capas, guards, skills, agentes, orquestación) · [estilo de documentación](equipo/estilo-documentacion.md) · [onboarding](equipo/onboarding.md) · [módulo en turno](equipo/modulo-en-turno.md) (qué se decide y cuándo) | Al incorporarte, al empezar cada sesión de trabajo documental y cada vez que extiendas la configuración de Claude |
+| [`equipo/`](equipo/) | Cómo trabaja el equipo: [sistema operativo de IA](equipo/sistema-operativo-ia.md) (capas, guards, skills, agentes, orquestación) · [estilo de documentación](equipo/estilo-documentacion.md) · [onboarding](equipo/onboarding.md) · [módulo en turno](equipo/modulo-en-turno.md) (qué se decide y cuándo) · [MVP1 en local](equipo/mvp1-local.md) (levantarlo y probarlo) | Al incorporarte, al empezar cada sesión de trabajo documental y cada vez que extiendas la configuración de Claude |
 | [Flujo end-to-end rev6](flujos/flujo-end-to-end.md) | ACT-P08: mapa actual y seis recorridos con actores, asientos, gates, excepciones y pruebas pendientes | Antes de diseñar o implementar el flujo del MVP |
 | [Worker y privacidad R6-15](desarrollo/controles-servicio-rev6.md) | Parámetros iniciales y controles aprobados de ejecución, alertas, bloqueos y revocación | Antes de configurar o desarrollar el worker y los accesos de entrega |
 | [Delivery y evidencia R6-14](flujos/delivery-premios-rev6.md) | Recorrido y modalidades aprobados; transición para servicios/registrables y doble firma registrable | Antes de diseñar o implementar entrega y acreditación |

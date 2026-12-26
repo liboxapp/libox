@@ -24,6 +24,7 @@ const (
 	reportTimeout = 5 * time.Second
 
 	codeNotFound         = "ERR_RESOURCE_NOT_FOUND"
+	codeForbidden        = "ERR_RBAC_FORBIDDEN"
 	codeAlreadyExists    = "ERR_CLIENT_ALREADY_EXISTS"
 	codeKYBRequired      = "ERR_CLIENT_KYB_REQUIRED"
 	codeKYBSubmitted     = "ERR_CLIENT_KYB_ALREADY_SUBMITTED"
@@ -190,14 +191,20 @@ func (p *Postgres) Create(ctx context.Context, actor Actor, traceID, displayName
 func (p *Postgres) SubmitKYB(ctx context.Context, actor Actor, traceID, clientID string) (KYB, error) {
 	var submitted KYB
 	err := p.inTx(ctx, func(tx pgx.Tx) error {
+		if _, err := visibleClient(ctx, tx, actor, clientID); err != nil {
+			return err
+		}
 		var open bool
 		err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM client_kyb k
 		    WHERE k.client_id = m.client_id AND k.status IN ('PENDING', 'APPROVED'))
 		  FROM client_members m
 		  WHERE m.client_id = $1 AND m.user_id = $2 AND m.subrole = 'CLIENT_OWNER' AND m.status = 'ACTIVE'`,
 			clientID, actor.ID).Scan(&open)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return &Error{Code: codeForbidden}
+		}
 		if err != nil {
-			return orNotFound(err)
+			return err
 		}
 		if open {
 			return &Error{Code: codeKYBSubmitted}
