@@ -1,12 +1,12 @@
 ---
-title: Parche que levanta el congelamiento de src/ — MVP1
+title: Parches que levantan el congelamiento de src/ — MVP1
 status: borrador
 tags: [harness, guards, parches, mvp1]
 updated: 2026-12-26
-description: Parche con prueba que quita la regla y el guard que congelan src/, qué deja sin tocar y por qué el CI rechazará el PR que lo aplique.
+description: Los dos parches que levantan el congelamiento de src/ (el del CI y el de la regla y el guard), en qué orden van y qué se comprobó.
 ---
 
-# Parche que levanta el congelamiento de `src/`
+# Parches que levantan el congelamiento de `src/`
 
 Lo preparó la sesión de MVP1 el 26/12/2026. **No está aplicado.** Toca rutas que E4 protege, así
 que lo aplica Diego. `LIBOX_DESCONGELAR_SRC=1` levanta el guard en una sesión; esto lo quita para todos.
@@ -21,16 +21,28 @@ que lo aplica Diego. `LIBOX_DESCONGELAR_SRC=1` levanta el guard en una sesión; 
 | `scripts/hooks/tests/test_guard_hardening.py` | Las pruebas que usaban `src/` como ruta protegida usan ahora `scripts/hooks/` |
 | `docs/equipo/sistema-operativo-ia.md`, `docs/flujos/flujo-end-to-end.md` y `docs/desarrollo/pruebas-pendientes-rev6.md` | Se quita el enlace a la regla borrada. Si no, falla el check `links` |
 
-## Antes de aplicarlo: el CI lo va a rechazar
+## Antes de aplicarlo: el parche del CI
 
 `protected-paths` rechaza todo PR que toque `src/` mientras la regla exista en la rama base, y
-**rechaza también el PR que borra la regla**, aunque no toque nada más
-(`scripts/ci/check_protected_paths.py`, líneas 27 a 31). Hay dos salidas, y las dos son de Diego:
+**rechaza también el PR que borra la regla**, aunque no toque nada más. Nadie puede integrar por encima:
+el ruleset de `main` no admite excepciones, tampoco para un administrador (comprobado el 26/12/2026).
 
-1. Integrarlo él por encima del check. No se ha comprobado si el ruleset se lo permite.
-2. Cambiar antes `check_protected_paths.py` y su prueba en otro PR.
+`quitar-congelamiento-del-ci.patch` quita esa parte del control. El canon emitido sigue protegido igual.
+Relaja un control y adelanta D1, así que decidirlo es de Diego. El orden:
 
-Este parche no toca el CI.
+1. Un PR con `quitar-congelamiento-del-ci.patch`. El control de hoy lo deja pasar.
+2. Rebasar sobre `main` el [PR 65](https://github.com/liboxapp/libox/pull/65) (MVP1).
+3. Otro PR con `levantar-congelamiento.patch`, que quita la regla y el guard local.
+
+Para el paso 1, desde la raíz del repositorio y en una rama propia sacada de `main`:
+
+```bash
+git apply docs/equipo/parches-mvp1-20261226/quitar-congelamiento-del-ci.patch
+```
+
+Se probó en una copia, con las ramas reales: el control de hoy admite el paso 1 y rechaza 27 archivos del PR 65;
+con el parche, no rechaza ninguno, ni tampoco el paso 3. La prueba nueva falla sin el parche. Pasan las 16 del CI
+y, con los tres pasos dados, las 90 de los guards.
 
 ## Cómo se aplica
 
