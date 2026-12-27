@@ -63,10 +63,10 @@ describe('raffleStatusCopy', () => {
 });
 
 describe('rafflePath', () => {
-  const states = (known: Partial<Raffle>) => rafflePath({ ...DRAFT, ...known }).map(({ state }) => state);
+  const states = (known: Partial<Raffle>) => rafflePath({ ...DRAFT, affidavit_accepted: true, ...known }).map(({ state }) => state);
 
   it('keeps both steps of the valuation in one', () => {
-    expect(states({})).toEqual(['done', 'current', 'todo', 'todo', 'todo', 'todo', 'todo']);
+    expect(states({ affidavit_accepted: false })).toEqual(['done', 'current', 'todo', 'todo', 'todo', 'todo', 'todo']);
     expect(states({ status: 'PENDING_VALUATION' })).toEqual(['done', 'done', 'done', 'done', 'current', 'todo', 'todo']);
     expect(states({ status: 'PENDING_VALUATION', valuation: APPROVED }))
       .toEqual(['done', 'done', 'done', 'done', 'current', 'todo', 'todo']);
@@ -75,6 +75,13 @@ describe('rafflePath', () => {
   it('is all behind once it was published, whatever came later', () => {
     expect(states(PUBLISHED)).toEqual(Array(7).fill('done'));
     expect(states({ ...PUBLISHED, status: 'CANCELLED' })).toEqual(Array(7).fill('done'));
+  });
+
+  it('does not say that the affidavit is done while it is not', () => {
+    const waiting = { status: 'PENDING_APPROVAL', affidavit_accepted: false };
+    expect(states(waiting)).toEqual(['done', 'done', 'current', 'done', 'done', 'done', 'current']);
+    expect(states({ ...waiting, status: 'PENDING_VALUATION', valuation: { ...OPEN, band: 'V2' } }))
+      .toEqual(['done', 'done', 'todo', 'done', 'current', 'todo', 'todo']);
   });
 
   it('does not make up the steps of a raffle that left the path before that', () => {

@@ -251,6 +251,11 @@ export function rafflePath(raffle: Raffle): PathStep<RafflePathId>[] {
     ],
     step === 'valuation_gate' ? 'valuation' : step,
   );
+  if (step !== null && raffle.status !== 'DRAFT' && !raffle.affidavit_accepted) {
+    // The database takes it at any time, and does not publish without it.
+    const state = deadEnd(raffle) ? 'todo' : 'current';
+    return path.map((one) => (one.id === 'affidavit' ? { ...one, state } : one));
+  }
   if (step !== null || raffle.published_at) return path;
   // It left the path before being published, and nobody says where.
   return path.map((one) => (one.id === 'draft' ? one : { ...one, state: 'todo' }));

@@ -71,6 +71,8 @@ export function RafflePath({ raffle, person, people }: { raffle: Raffle; person:
   /** Of those who are not staff, only the owner can read the raffle. */
   const isOwner = !person.staff;
   const turn = stage ? whoseTurn(stage, people) : undefined;
+  /** Not everybody of the staff can read the valuation, and it may be over. */
+  const isValuing = stage === 'valuation' && person.staff && !raffle.valuation;
   const isMine = stage !== null && (isForOwner(stage) ? isOwner : turn?.id === person.id);
 
   const form = (step: RaffleStep) => ({
@@ -112,9 +114,9 @@ export function RafflePath({ raffle, person, people }: { raffle: Raffle; person:
     valuation: () => {
       const references = raffle.valuation?.references ?? [];
       const wasAdded = answer?.step === 'reference' && answer.ok;
-      // The key empties the form for the next price.
+      // The key empties the form for the next price. A price of somebody else changes it too.
       const priceForm = (
-        <PriceForm key={references.length} {...form('reference')}>
+        <PriceForm key={references.length} {...form('reference')} typed={(field) => typedIn('reference', field)}>
           {!wasAdded && said('reference')}
         </PriceForm>
       );
@@ -214,8 +216,9 @@ export function RafflePath({ raffle, person, people }: { raffle: Raffle; person:
   const contentOf = (step: RafflePathId, isCurrent: boolean): ReactNode => {
     if (!isCurrent) return <>{said(...ANSWERS[step])}{done[step]}</>;
     if (stop) return <Notice>{stop}</Notice>;
+    if (step === 'affidavit') return isOwner ? forms.affidavit() : <OwnersTurn />;
     if (isMine && stage) return forms[stage]();
-    return turn ? <TurnOf person={turn} /> : <OwnersTurn />;
+    return turn ? <TurnOf person={turn} isValuing={isValuing} /> : <OwnersTurn />;
   };
   const content = Object.fromEntries(
     path.map(({ id: step, state }) => [step, state === 'todo' ? null : contentOf(step, state === 'current')]),
@@ -246,7 +249,7 @@ function TermsForm({ submit, defaultValue, children, ...form }: FormProps & { su
   );
 }
 
-function PriceForm({ children, ...form }: FormProps) {
+function PriceForm({ typed, children, ...form }: FormProps & { typed: (field: string) => string | undefined }) {
   const today = limaToday(new Date());
   return (
     <StepForm
@@ -255,10 +258,10 @@ function PriceForm({ children, ...form }: FormProps) {
       hint="Busca el premio en dos comercios distintos, con un precio de los últimos 30 días."
       submit="Añadir precio"
     >
-      <TextField name="source_name" label="Comercio" />
-      <TextField name="source_url" type="url" label="Página del producto" hint="Completa, con https://." />
-      <MoneyField name="price" label="Precio" />
-      <TextField name="captured_on" type="date" label="Visto el" defaultValue={today} max={today} className="h-11 sm:w-52" />
+      <TextField name="source_name" label="Comercio" defaultValue={typed('source_name')} />
+      <TextField name="source_url" type="url" label="Página del producto" hint="Completa, con https://." defaultValue={typed('source_url')} />
+      <MoneyField name="price" label="Precio" defaultValue={typed('price')} />
+      <TextField name="captured_on" type="date" label="Visto el" defaultValue={typed('captured_on') ?? today} max={today} className="h-11 sm:w-52" />
       {children}
     </StepForm>
   );

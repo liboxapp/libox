@@ -141,7 +141,6 @@ describe('taking a step', () => {
   });
 
   it.each<[RaffleStep, string, object]>([
-    ['submit', '/raffles/r1/submit', {}],
     ['valuation_gate', '/raffles/r1/valuation-gate/decisions', { outcome: 'PASSED' }],
     ['legal', '/raffles/r1/legal-gate/decisions', { outcome: 'PASSED' }],
   ])('%s moves the raffle on, and reads the page again', async (step, path, body) => {
@@ -150,6 +149,26 @@ describe('taking a step', () => {
     expect(await takeRaffleStep(step, RAFFLE, form())).toMatchObject({ ok: true });
     expect(sent()).toMatchObject([{ path, body }]);
     expect(page()).toEqual([['/organizadores', 'layout']]);
+  });
+
+  it('sends the raffle to review only with the terms that the page showed', async () => {
+    const written = { ...RAFFLE, terms: { content: 'Texto A' } };
+    answers(...read(written), [200, { status: 'PENDING_VALUATION' }]);
+    expect(await takeRaffleStep('submit', written, form())).toMatchObject({ ok: true });
+    expect(sent()).toMatchObject([{ path: '/raffles/r1/management' }, { path: '/raffles/r1/submit', body: {} }]);
+
+    fetchMock.mockReset();
+    revalidatePath.mockReset();
+    answers(...read({ ...written, terms: { content: 'Texto B' } }));
+    expect(await takeRaffleStep('submit', written, form())).toMatchObject({ ok: false, message: expect.stringContaining('Las bases cambiaron') });
+    expect(sent()).toHaveLength(1);
+    expect(page()).toHaveLength(1);
+  });
+
+  it('does not send the raffle to review when nobody knows its terms', async () => {
+    answers(rejection(500, 'ERR_INTERNAL'));
+    expect(await takeRaffleStep('submit', RAFFLE, form())).toMatchObject({ ok: false, fate: 'unsent' });
+    expect(sent()).toHaveLength(1);
   });
 
   it('publishes with the terms and the minimum that the page showed, untouched', async () => {
@@ -176,9 +195,9 @@ describe('a step that did not go well', () => {
   it.each(Object.keys(lose))('counts as done when %s and the database has it', async (how) => {
     answers();
     lose[how]();
-    nowReads({ ...RAFFLE, status: 'PENDING_VALUATION' });
+    nowReads({ ...RAFFLE, status: 'PENDING_APPROVAL' });
 
-    expect(await takeRaffleStep('submit', RAFFLE, form())).toMatchObject({ ok: true, message: expect.stringContaining('ya consta como hecho') });
+    expect(await takeRaffleStep('legal', RAFFLE, form())).toMatchObject({ ok: true, message: expect.stringContaining('ya consta como hecho') });
     expect(revalidatePath).toHaveBeenCalledOnce();
   });
 
@@ -187,7 +206,7 @@ describe('a step that did not go well', () => {
     lose['there is no answer']();
     nowReads(RAFFLE);
 
-    expect(await takeRaffleStep('terms', RAFFLE, form({ content: 'Bases' }))).toMatchObject({ ok: false, message: expect.stringContaining('Vuelve a enviarlo') });
+    expect(await takeRaffleStep('terms', RAFFLE, form({ content: 'Bases' }))).toMatchObject({ ok: false, message: expect.stringContaining('Vuelve a enviarlo tal como estaba') });
     expect(revalidatePath).toHaveBeenCalledOnce();
   });
 
@@ -201,15 +220,15 @@ describe('a step that did not go well', () => {
   });
 
   it('counts as done when it is refused because it was already made', async () => {
-    answers(rejection(409, 'ERR_RAFFLE_INVALID_TRANSITION'), ...read({ ...RAFFLE, status: 'PENDING_LEGAL', valuation: { ...VALUATION, outcome: 'APPROVED' } }));
+    answers(rejection(409, 'ERR_RAFFLE_INVALID_TRANSITION'), ...read({ ...RAFFLE, status: 'PENDING_APPROVAL', valuation: { ...VALUATION, outcome: 'APPROVED' } }));
 
-    expect(await takeRaffleStep('submit', RAFFLE, form())).toMatchObject({ ok: true, message: expect.stringContaining('ya consta como hecho') });
+    expect(await takeRaffleStep('legal', RAFFLE, form())).toMatchObject({ ok: true, message: expect.stringContaining('ya consta como hecho') });
   });
 
   it.each([rejection(409, 'ERR_CONFLICT'), rejection(503, 'ERR_MARKET_SUSPENDED')])('says why when it is refused with %i', async (...answer) => {
     answers(answer, ...read(RAFFLE));
 
-    expect(await takeRaffleStep('submit', RAFFLE, form())).toEqual({ ok: false, code: expect.any(String), message: 'No se puede.' });
+    expect(await takeRaffleStep('legal', RAFFLE, form())).toEqual({ ok: false, code: expect.any(String), message: 'No se puede.' });
     expect(revalidatePath).toHaveBeenCalledOnce();
   });
 

@@ -65,7 +65,7 @@ export default async function OrganizerPage({ params, searchParams }: PageProps<
           earliestExpiry={earliestExpiry(now)}
         />
         {organizer.status !== 'PENDING_KYB' && (
-          <OrganizerRaffles actor={person.id} organizer={organizer.client_id} cursor={cursor?.toString()} />
+          <OrganizerRaffles actor={person.id} organizer={organizer.client_id} cursor={cursor?.toString() || undefined} />
         )}
       </div>
     </div>

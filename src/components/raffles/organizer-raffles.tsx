@@ -16,7 +16,11 @@ export async function OrganizerRaffles({ actor, organizer, cursor }: { actor: st
   return (
     <section id="sorteos" aria-label="Sorteos" className="grid scroll-mt-6 gap-3">
       <h2 className="text-lg font-bold">Sorteos</h2>
-      {!found.ok && <Notice>{found.message}</Notice>}
+      {!found.ok && (
+        <Notice>
+          {cursor && found.status === 400 ? 'Esta página de la lista no existe. Vuelve al principio.' : found.message}
+        </Notice>
+      )}
       {found.ok && raffles.length === 0 && (
         <p className="text-muted-foreground">{cursor ? 'No hay más sorteos.' : 'Todavía no hay sorteos.'}</p>
       )}

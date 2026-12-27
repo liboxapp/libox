@@ -115,13 +115,13 @@ export function OwnersTurn() {
 }
 
 /** The step is for somebody else. In local anybody can act as anybody. */
-export function TurnOf({ person }: { person?: Person }) {
+export function TurnOf({ person, isValuing }: { person?: Person; isValuing?: boolean }) {
   const [pending, startTransition] = useTransition();
   if (!person) return null;
   return (
     <div className={cn(turnClass, 'grid gap-3 sm:flex sm:items-center sm:justify-between sm:gap-6')}>
       <p className="text-sm text-muted-foreground">
-        Le toca a <span className="font-medium text-foreground">{personLabel(person)}</span>.
+        {isValuing ? 'La valoración la lleva' : 'Le toca a'} <span className="font-medium text-foreground">{personLabel(person)}</span>.
       </p>
       <Button
         variant="outline"
