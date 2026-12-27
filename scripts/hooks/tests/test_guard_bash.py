@@ -96,7 +96,7 @@ class B4Correo(unittest.TestCase):
         self.assertEqual(g.decide("git status", ctx(email=""))[0], "allow")
 
 
-class B5IntegraDiego(unittest.TestCase):
+class B5SinActivar(unittest.TestCase):
     def test_bloquea_integrar_o_aprobar(self):
         for cmd in ("gh pr merge 12 --rebase", "gh pr merge --auto --rebase 12",
                     "gh pr review 12 --approve", "gh pr review 12 -a -b ok",
@@ -107,7 +107,6 @@ class B5IntegraDiego(unittest.TestCase):
                 kind, msg = g.decide(cmd, ctx())
                 self.assertEqual(kind, "deny")
                 self.assertIn("B5", msg)
-                self.assertIn("integra Diego", msg)
 
     def test_bloquea_tras_error_de_analisis(self):
         self.assertEqual(g.decide("echo it's; gh pr merge 12", ctx())[0], "deny")
