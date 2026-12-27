@@ -2,16 +2,17 @@
 title: MVP1 en local — levantarlo y probarlo
 status: borrador
 tags: [mvp1, desarrollo, pruebas]
-updated: 2026-12-26
-description: Cómo levantar MVP1 en tu máquina, qué pulsar para activar un organizador y crear su sorteo, qué órdenes lo prueban y qué es simulado.
+updated: 2026-12-27
+description: Cómo levantar MVP1 en tu máquina, qué pulsar desde el alta de un organizador hasta el primer boleto pagado, qué órdenes lo prueban y qué es simulado.
 ---
 
 # MVP1 en local
 
-Un organizador se da de alta, lo activan y crea su primer sorteo desde la pantalla. El resto del
-camino, hasta el primer boleto pagado, funciona por el servicio y todavía no tiene pantalla. Diseños:
-[organizador](../superpowers/specs/2026-12-26-mvp1-organizador-design.md) y
-[sorteo](../superpowers/specs/2026-12-26-mvp1-sorteo-design.md).
+Un organizador se da de alta, lo activan, prepara su primer sorteo, se publica y alguien compra un
+boleto, todo desde la pantalla. Diseños:
+[organizador](../superpowers/specs/2026-12-26-mvp1-organizador-design.md),
+[sorteo](../superpowers/specs/2026-12-26-mvp1-sorteo-design.md) y
+[pantallas del sorteo](../superpowers/specs/2026-12-27-mvp1-pantallas-sorteo-design.md).
 
 ## Qué hace falta
 
@@ -44,8 +45,16 @@ cambias en una, las demás no hacen nada y te piden recargar cuando intentas alg
    «Aprobar expediente».
 3. **Jorge Paredes · Riesgo:** lo mismo con «Activar organizador». El estado pasa a «Activo».
 4. **Rosa, otra vez:** en la ficha aparece «Crear sorteo». Rellena el premio, el título, lo que quiere
-   recibir y el precio del boleto. Al crearlo ve la recaudación que hace falta, la comisión, lo que recibiría,
-   los boletos y el código público. Anótalo: esa página no se puede volver a abrir.
+   recibir y el precio del boleto. Al crearlo se abre su página, con las cuentas y los pasos que faltan.
+   Escribe las bases, acepta la declaración jurada y envía el sorteo a revisión.
+5. **Lo que sigue lo hacen otros.** En cada paso la página dice a quién le toca y tiene un botón para
+   actuar como esa persona: Patricia añade el precio de dos comercios, aprueba el valor y lo pasa a
+   Legal; Hugo da por pasada la revisión, y Nadia publica.
+6. **Elena Rojas · Compradora:** en «Comprar boletos», registra la verificación, acepta el reglamento,
+   reserva y paga. El cobro es simulado.
+
+Para no quedarte a medias, usa un premio de hasta S/ 1,000 y precios parecidos al valor declarado.
+**No cierres la pestaña:** el sorteo solo se recuerda en ella. Recargar no lo pierde.
 
 «Sorteos Huamán» ya viene con el expediente presentado, para empezar en el paso 2. Ctrl-C lo para
 todo y **borra la base**: cada arranque empieza de cero.
@@ -55,6 +64,7 @@ todo y **borra la base**: cada arranque empieza de cero.
 | Orden | Qué comprueba |
 |---|---|
 | `make e2e` | El recorrido en el navegador contra la base real, y los rechazos. Usa su propia base |
+| `make e2e ARGS=raffle-screen.spec.ts` | Las pantallas del sorteo, también con respuestas perdidas y con el mercado suspendido |
 | `make e2e ARGS=raffle.spec.ts` | El sorteo por el servicio, del borrador al boleto pagado, y sus tres rechazos |
 | `make e2e ARGS="-g Risk"` | Solo las pruebas cuyo título contiene «Risk» |
 | `make check` | El arranque local, el servicio Go con la base, y la web: build, tipos, lint y pruebas |
