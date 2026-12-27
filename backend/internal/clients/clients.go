@@ -2,16 +2,17 @@
 // Who may do each one is decided by the database, not here.
 package clients
 
-import "context"
+import (
+	"context"
 
-// Actor is the person who acts. Subrole is empty for an owner.
-type Actor struct {
-	ID      string
-	Subrole string
-}
+	"github.com/liboxapp/libox/backend/internal/store"
+)
 
-// IsStaff reports whether the actor works at Libox.
-func (a Actor) IsStaff() bool { return a.Subrole != "" }
+// Actor and Error are the ones every aggregate shares.
+type (
+	Actor = store.Actor
+	Error = store.Error
+)
 
 // Client is an organizer. KYBStatus is nil while no KYB file has been submitted.
 type Client struct {
@@ -28,21 +29,6 @@ type KYB struct {
 	ID     string
 	Status string
 }
-
-// Error is a rejection with a stable code (ERR_...). Cause is for the log, never for the user.
-type Error struct {
-	Code  string
-	Cause error
-}
-
-func (e *Error) Error() string {
-	if e.Cause == nil {
-		return e.Code
-	}
-	return e.Code + ": " + e.Cause.Error()
-}
-
-func (e *Error) Unwrap() error { return e.Cause }
 
 // Service is what the HTTP layer needs. Rejections come back as *Error.
 type Service interface {
