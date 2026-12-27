@@ -8,14 +8,17 @@ description: Las nueve lecturas que necesitan las pantallas, qué datos trae cad
 
 # MVP1: consultas que la base tiene que dar
 
-La aplicación puede crear, publicar y vender un sorteo, pero no volver a leerlo. Por eso el sorteo solo
-se recuerda en la pestaña, y no hay lista, número de boleto ni «mis boletos». Este es el encargo para
+La aplicación podía crear, publicar y vender un sorteo, pero no volver a leerlo. Este es el encargo para
 quien lleve la base, y no trae SQL.
 
 **Decisión de Diego del 27/12/2026:** se leen con funciones, y se empieza por la 1, la 2 y la 4. Las
 tablas reservadas siguen cerradas. Las otras seis quedan para después.
 
-Medido el 27/12/2026 sobre `esquema_mvp1_t2.sql`, en PostgreSQL 17. «V22» es el contrato OpenAPI, y
+**Estado:** el servicio y las pantallas ya usan esas tres ([diseño](../superpowers/specs/2026-12-27-mvp1-lecturas-sorteo-design.md)).
+La base las tiene escritas y en verificación. La compra sigue solo en la pestaña, y no hay número de
+boleto ni «mis boletos».
+
+Medido el 27/12/2026 sobre `esquema_mvp1_t2.sql`, antes de las funciones, en PostgreSQL 17. «V22» es el contrato OpenAPI, y
 «L3» y «PRD», la V27 y la V28 de rev12. Están fuera del repositorio.
 
 ## Por qué con funciones
@@ -83,25 +86,24 @@ Quién las ve sale de L3 §7.1, salvo en tres: la 2 y la 3 son propuesta mía, y
 
 ## Las tres primeras
 
-Siguen la forma de las `op_*`: `SECURITY DEFINER`, ruta fija y solo ejecutables por `libox_app`. Reciben
-quién actúa y con qué subrol. Los nombres y la forma final los pone la base.
+Son `read_raffle_management`, `read_client_raffles` y `read_prize_valuation`. Siguen la forma de las `op_*`:
+`SECURITY DEFINER`, ruta fija y solo ejecutables por `libox_app`. Reciben quién actúa y con qué subrol.
 
 | | 1. Sorteo | 2. Sorteos del organizador | 4. Valoración |
 |---|---|---|---|
 | Recibe además | Sorteo | Organizador, estados (opcional), cursor y límite | Valoración |
 | Devuelve | Una fila o ninguna | De cero a `límite` filas | Una fila o ninguna |
-| Orden | – | `created_at` e `id`, descendente; es también el cursor | Precios, por fecha e `id` |
+| Orden | – | `created_at` e `id`, descendente. El cursor es el último sorteo recibido | Precios, por fecha e `id` |
 | Miembro | Titular, gestor, operador o lector, activo | Los mismos | Los mismos, menos el operador |
 
 - **Subrol del personal que no está en vigor:** `ERR_RBAC_FORBIDDEN`, como en las `op_*`. **Miembro de otro
   organizador, o identificador que no existe:** ninguna fila.
-- La 1 no trae el valor aprobado ni el resultado: los da la 4, que ven menos personas.
+- La 1 no trae el valor aprobado ni el resultado: los da la 4, que ven menos personas. Como del mínimo se
+  despeja ese valor, antes de publicar tampoco lo reciben el operador, Finanzas ni Cumplimiento.
+- La 4 no dice qué precios siguen vigentes: van todos con su fecha, y cuáles cuentan lo decide la base.
 - En la 2, los vendidos son `tickets_issued` menos `tickets_voided`.
 - En la 4, los precios van en la misma respuesta. La aplicación ya puede leer `prize_market_references`, pero
   en dos lecturas el resultado y los precios podrían no cuadrar.
-
-Cuando estén, esta parte cambia el servicio (tres rutas `GET`) y las pantallas, que dejan de depender de la
-pestaña para el sorteo. La compra sigue igual hasta la 5.
 
 ## Reglas para todas
 
@@ -150,7 +152,7 @@ pestaña para el sorteo. La compra sigue igual hasta la 5.
 
 ## En qué orden
 
-1. **La 1, la 2 y la 4:** el sorteo se retoma sin depender de la pestaña.
+1. **La 1, la 2 y la 4 (en uso):** el sorteo se retoma sin depender de la pestaña.
 2. **La 5, la 7 y el detalle de la 8:** lo mismo para la compra. Quien compra no es del organizador, así que
    lee el sorteo por el detalle público.
 3. **La 3, la 6, el catálogo de la 8 y la 9:** pantallas nuevas y el fin de los datos de ejemplo.

@@ -11,8 +11,9 @@ description: Cómo levantar MVP1 en tu máquina, qué pulsar desde el alta de un
 Un organizador se da de alta, lo activan, prepara su primer sorteo, se publica y alguien compra un
 boleto, todo desde la pantalla. Diseños:
 [organizador](../superpowers/specs/2026-12-26-mvp1-organizador-design.md),
-[sorteo](../superpowers/specs/2026-12-26-mvp1-sorteo-design.md) y
-[pantallas del sorteo](../superpowers/specs/2026-12-27-mvp1-pantallas-sorteo-design.md).
+[sorteo](../superpowers/specs/2026-12-26-mvp1-sorteo-design.md),
+[pantallas del sorteo](../superpowers/specs/2026-12-27-mvp1-pantallas-sorteo-design.md) y
+[lecturas](../superpowers/specs/2026-12-27-mvp1-lecturas-sorteo-design.md).
 
 ## Qué hace falta
 
@@ -54,7 +55,8 @@ cambias en una, las demás no hacen nada y te piden recargar cuando intentas alg
    reserva y paga. El cobro es simulado.
 
 Para no quedarte a medias, usa un premio de hasta S/ 1,000 y precios parecidos al valor declarado.
-**No cierres la pestaña:** el sorteo solo se recuerda en ella. Recargar no lo pierde.
+El sorteo se retoma desde la ficha de su organizador. **La compra solo se recuerda en su pestaña:** si la
+cierras, no podrás seguirla. Para comprar, abre antes el sorteo en esa pestaña como titular o personal.
 
 «Sorteos Huamán» ya viene con el expediente presentado, para empezar en el paso 2. Ctrl-C lo para
 todo y **borra la base**: cada arranque empieza de cero.
@@ -74,7 +76,7 @@ todo y **borra la base**: cada arranque empieza de cero.
 
 ## El camino del sorteo
 
-Las trece rutas y lo que devuelve cada una están en el diseño; `e2e/raffle.spec.ts` las recorre en
+Las trece rutas de los pasos están en el diseño del sorteo, y las tres que lo leen, en el de lecturas; `e2e/raffle.spec.ts` las recorre en
 orden y sirve de ejemplo. Además de los de arriba, actúan Julia Ccori y Tomás Vega (titulares), Patricia
 Rivas (Valoración), Hugo Salinas (Legal), Nadia Flores (Moderación) y Elena Rojas (compradora).
 
