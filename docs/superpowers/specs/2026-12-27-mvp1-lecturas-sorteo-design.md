@@ -18,7 +18,7 @@ base: se cierra la pestaña y se sigue donde estaba.
 | Ruta | Función de la base | Devuelve |
 |---|---|---|
 | `GET /raffles/{id}/management` | `read_raffle_management` | El sorteo, sus cuentas, el premio, las bases y el mínimo |
-| `GET /clients/{id}/raffles?cursor=&limit=` | `read_client_raffles` | `raffles` y `next_cursor`, nulo en la última página |
+| `GET /clients/{id}/raffles?cursor=&limit=` | `read_client_raffles` | `raffles` y `next_cursor`, nulo si la página no se llena |
 | `GET /valuations/{id}` | `read_prize_valuation` | La valoración y sus precios |
 
 - **Lo ajeno y lo que no existe dan 404.** En la lista, cero filas: la base no distingue los dos casos.
@@ -39,6 +39,9 @@ base: se cierra la pestaña y se sigue donde estaba.
   consta como hecho si es el mismo que se envió: las mismas bases, el mismo valor aprobado, el mismo precio.
 - **Los precios del organizador se distinguen,** y no cuentan para ofrecer la aprobación. Si los de Libox
   son de comercios distintos y recientes lo decide la base.
+- **Enviar a revisión comprueba antes que las bases siguen siendo las de la página,** porque después ya no se
+  pueden cambiar. La operación no las recibe: entre la comprobación y el envío queda un instante sin cubrir.
+- **La declaración jurada que falta se puede aceptar en cualquier momento.** La página no la da por hecha.
 - **Publicar envía las bases y el mínimo que se vieron en la página,** no los que haya en ese momento. Así
   nadie publica un texto que no ha leído.
 - **A quién le toca.** La base no dice quién es el titular. Si quien mira no es personal y puede leer el
@@ -49,6 +52,13 @@ base: se cierra la pestaña y se sigue donde estaba.
   pestaña guarda solo lo que quien compra puede ver: título, premio, precio, fin de la venta, código y bases,
   y de qué organizador es, para no ofrecérselo a sus miembros. Si el sorteo deja de vender, la compra se
   sigue viendo.
+
+## Límites
+
+- **Una petición que llega tarde.** Si la web se queda sin respuesta y la base todavía no tiene el paso, pide
+  reenviarlo igual. Si se mandan otras bases y las primeras llegan después, quedan las primeras. La página
+  enseña siempre las que tiene la base, y Legal y Moderación las leen antes de seguir.
+- **Una lista de veinte sorteos justos** ofrece una página más, que sale vacía.
 
 ## Descartado
 

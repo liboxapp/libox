@@ -12,6 +12,7 @@ import {
   approvePayment,
   approveValue,
   createOrder,
+  fetchManagement,
   fetchRaffle,
   maybeDone,
   openPayment,
@@ -121,7 +122,15 @@ const STEPS: Record<RaffleStep, Take> = {
     const document = { ...evidenceOf(TITLE_AFFIDAVIT), client_id, scope_raffle_id: raffle_id };
     return send(acceptDocument(caller, document), 'Aceptaste la declaración jurada.');
   },
-  submit: (caller, { raffle_id }) => send(submitRaffle(caller, raffle_id), 'Enviaste el sorteo a revisión.'),
+  /** Sending it closes the terms, and the database is not told which ones the page showed. */
+  async submit(caller, { raffle_id, terms }) {
+    const now = await fetchManagement(caller.actor, raffle_id);
+    if (!now.ok) return unsent('No pudimos comprobar las bases, y el sorteo no se envió. Vuelve a intentarlo.', now.code);
+    if (now.data.terms?.content !== terms?.content) {
+      return { ok: false, message: 'Las bases cambiaron en otra ventana, y el sorteo no se envió. Léelas y vuelve a enviarlo.' };
+    }
+    return send(submitRaffle(caller, raffle_id), 'Enviaste el sorteo a revisión.');
+  },
   reference: addPrice,
   decision: decide,
   valuation_gate: (caller, { raffle_id }) =>
@@ -145,7 +154,8 @@ async function afterFailure(step: RaffleStep, actor: string, raffle: Raffle, fai
   readAgain();
   if (isDone(step, now.data, Object.fromEntries(formData) as Sent)) return { ok: true, message: ALREADY_DONE };
   if (!isLost) return { ok: false, code, message };
-  return { ok: false, code, message: 'Algo falló, y el paso no consta como hecho. Vuelve a enviarlo.' };
+  // It may still be on its way: something else sent now could be written over.
+  return { ok: false, code, message: 'Algo falló, y el paso todavía no consta como hecho. Vuelve a enviarlo tal como estaba.' };
 }
 
 export async function takeRaffleStep(step: RaffleStep, raffle: Raffle, formData: FormData): Promise<StepResult> {
