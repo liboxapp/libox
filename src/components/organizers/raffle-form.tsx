@@ -250,7 +250,7 @@ function Amount({ label, strong = false, children }: { label: string; strong?: b
       )}
     >
       <dt className={cn(!strong && 'text-muted-foreground')}>{label}</dt>
-      <dd className="text-right tabular-nums">{children}</dd>
+      <dd className="text-right whitespace-nowrap tabular-nums">{children}</dd>
     </div>
   );
 }
