@@ -174,7 +174,7 @@ type Managed struct {
 	EndsAt        time.Time
 	PublishedAt   *time.Time
 	Prize         ManagedPrize
-	// ValuationID is nil while there is none. Not everybody who reads the raffle can read it.
+	// ValuationID is nil while there is none, or if the actor may not read it.
 	ValuationID       *string
 	AffidavitAccepted bool
 	Terms             *ManagedTerms
@@ -187,6 +187,7 @@ type ManagedPrize struct {
 	Title         string
 	Description   *string
 	Category      string
+	Currency      string
 	DeclaredValue Money
 }
 
@@ -213,15 +214,9 @@ type Summary struct {
 	CreatedAt    time.Time
 }
 
-// Position is where a page ends. CreatedAt keeps its microseconds, or a raffle would be skipped.
-type Position struct {
-	CreatedAt time.Time
-	ID        string
-}
-
-// Page asks for the raffles after a position, or for the last ones without it.
+// Page asks for the raffles after one of them, the last that was read, or for the first page.
 type Page struct {
-	After *Position
+	After *string
 	Limit int
 }
 

@@ -1,11 +1,9 @@
 package httpapi
 
 import (
-	"encoding/base64"
 	"net/http"
 	"net/url"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/liboxapp/libox/backend/internal/raffles"
@@ -14,8 +12,6 @@ import (
 const (
 	defaultPage = 20
 	maxPage     = 100
-
-	cursorSeparator = "|"
 )
 
 func (s *server) raffleReads(mux *http.ServeMux) {
@@ -36,24 +32,6 @@ func optionalAmount(currency string, amount *raffles.Money) *moneyBody {
 	return &body
 }
 
-// cursorOf writes where a page ends. It is opaque for whoever carries it back.
-func cursorOf(at raffles.Position) string {
-	return base64.RawURLEncoding.EncodeToString([]byte(at.CreatedAt.UTC().Format(time.RFC3339Nano) + cursorSeparator + at.ID))
-}
-
-func positionOf(cursor string) (*raffles.Position, bool) {
-	text, err := base64.RawURLEncoding.DecodeString(cursor)
-	if err != nil {
-		return nil, false
-	}
-	instant, id, _ := strings.Cut(string(text), cursorSeparator)
-	createdAt, err := time.Parse(time.RFC3339Nano, instant)
-	if err != nil || !uuidPattern.MatchString(id) {
-		return nil, false
-	}
-	return &raffles.Position{CreatedAt: createdAt, ID: id}, true
-}
-
 func pageOf(query url.Values) (raffles.Page, error) {
 	page := raffles.Page{Limit: defaultPage}
 	if query.Has("limit") {
@@ -64,11 +42,11 @@ func pageOf(query url.Values) (raffles.Page, error) {
 		page.Limit = limit
 	}
 	if query.Has("cursor") {
-		after, ok := positionOf(query.Get("cursor"))
-		if !ok {
+		after := query.Get("cursor")
+		if !uuidPattern.MatchString(after) {
 			return raffles.Page{}, invalid("Esa página de la lista no existe. Vuelve al principio.")
 		}
-		page.After = after
+		page.After = &after
 	}
 	return page, nil
 }
@@ -127,7 +105,7 @@ func (s *server) getManagement(r *http.Request) (any, error) {
 		RaffleID: m.ID, Code: m.Code, Slug: m.Slug, Title: m.Title, Status: m.Status, ClientID: m.ClientID, RaffleTraceID: m.TraceID,
 		TicketPrice: amountIn(m.Currency, m.TicketPrice), TotalTickets: m.TotalTickets, GrossRequired: amountIn(m.Currency, m.GrossRequired),
 		Fee: amountIn(m.Currency, m.Fee), ClientNet: amountIn(m.Currency, m.ClientNet), EndsAt: m.EndsAt, PublishedAt: m.PublishedAt,
-		Prize:       prizeBody{m.Prize.ID, m.Prize.Title, m.Prize.Description, m.Prize.Category, amountIn(m.Currency, m.Prize.DeclaredValue)},
+		Prize:       prizeBody{m.Prize.ID, m.Prize.Title, m.Prize.Description, m.Prize.Category, amountIn(m.Prize.Currency, m.Prize.DeclaredValue)},
 		ValuationID: m.ValuationID, AffidavitAccepted: m.AffidavitAccepted, TraceID: traceOf(r),
 	}
 	if m.Terms != nil {
@@ -211,9 +189,7 @@ func (s *server) listClientRaffles(r *http.Request) (any, error) {
 	// A page that is not full is the last one. After a full one there may be nothing left.
 	var next *string
 	if len(found) == page.Limit {
-		last := found[len(found)-1]
-		cursor := cursorOf(raffles.Position{CreatedAt: last.CreatedAt, ID: last.ID})
-		next = &cursor
+		next = &found[len(found)-1].ID
 	}
 	return struct {
 		Raffles []summaryBody `json:"raffles"`

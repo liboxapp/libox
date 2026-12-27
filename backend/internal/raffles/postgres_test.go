@@ -530,7 +530,7 @@ func TestManagementIsTheRaffleAsTheDatabaseHasIt(t *testing.T) {
 	got := read(s.owner)
 	want := Managed{ID: s.created.RaffleID, Code: s.created.Code, Slug: s.draft.Slug, Title: "Sorteo de prueba", Status: "DRAFT", ClientID: s.clientID,
 		TraceID: s.trace, Currency: "PEN", TicketPrice: 1000, TotalTickets: 100, GrossRequired: 100000, Fee: 20000, ClientNet: 80000, EndsAt: got.EndsAt,
-		Prize: ManagedPrize{ID: s.created.PrizeID, Title: "Bicicleta", Category: "P_A", DeclaredValue: 50000}}
+		Prize: ManagedPrize{ID: s.created.PrizeID, Title: "Bicicleta", Category: "P_A", Currency: "PEN", DeclaredValue: 50000}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("a draft reads\n%+v, want\n%+v", got, want)
 	}
@@ -561,8 +561,8 @@ func TestARaffleIsPublishedWithWhatWasRead(t *testing.T) {
 		t.Fatalf("before publishing it reads %+v", got)
 	}
 	// The approved value follows from the minimum, and Compliance cannot read a valuation.
-	if hidden := must[Managed](f)(f.Management(t.Context(), compliance, s.created.RaffleID)); hidden.Minimum != nil {
-		t.Errorf("Compliance reads the minimum %+v before it is published", hidden.Minimum)
+	if hidden := must[Managed](f)(f.Management(t.Context(), compliance, s.created.RaffleID)); hidden.Minimum != nil || hidden.ValuationID != nil {
+		t.Errorf("Compliance reads the minimum %+v and the valuation %v before it is published", hidden.Minimum, hidden.ValuationID)
 	}
 
 	must[Moved](f)(f.Publish(t.Context(), moderator, got.TraceID, got.ID, &Terms{got.Terms.Content, *got.Minimum}, ""))
@@ -623,7 +623,7 @@ func TestTheRafflesOfAnOrganizerComeByPages(t *testing.T) {
 	}
 
 	var read []string
-	var after *Position
+	var after *string
 	for _, size := range []int{2, 1, 0} {
 		found := list(s.owner, Page{After: after, Limit: 2})
 		if len(found) != size {
@@ -631,7 +631,7 @@ func TestTheRafflesOfAnOrganizerComeByPages(t *testing.T) {
 		}
 		for _, raffle := range found {
 			read = append(read, raffle.ID)
-			after = &Position{raffle.CreatedAt, raffle.ID}
+			after = &raffle.ID
 		}
 	}
 	if !reflect.DeepEqual(read, made) {
@@ -642,6 +642,15 @@ func TestTheRafflesOfAnOrganizerComeByPages(t *testing.T) {
 	want := Summary{ID: s.created.RaffleID, Code: s.created.Code, Title: s.draft.Title, Status: "DRAFT", EndsAt: first.EndsAt, TotalTickets: 100, CreatedAt: first.CreatedAt}
 	if first != want {
 		t.Errorf("a raffle in the list reads %+v, want %+v", first, want)
+	}
+}
+
+func TestAPageGoesOnOnlyFromARaffleOfTheOrganizer(t *testing.T) {
+	f := connect(t)
+	s, other := f.newDraft(), f.newDraft()
+	for _, cursor := range []string{other.created.RaffleID, f.uuid()} {
+		_, err := f.ClientRaffles(t.Context(), s.owner, s.clientID, Page{After: &cursor, Limit: 20})
+		f.wantCode(err, "ERR_OPER_ARGUMENT")
 	}
 }
 

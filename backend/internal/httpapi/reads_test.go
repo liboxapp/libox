@@ -6,7 +6,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/liboxapp/libox/backend/internal/raffles"
 )
@@ -23,7 +22,7 @@ func pointer[T any](value T) *T { return &value }
 func draftRead() raffles.Managed {
 	return raffles.Managed{ID: raffleID, Code: "LBX-202612-AB12C", Slug: "sorteo", Title: "Sorteo", Status: "DRAFT", ClientID: clientID, TraceID: raffleTrace,
 		Currency: "PEN", TicketPrice: 1000, TotalTickets: 100, GrossRequired: 100000, Fee: 20000, ClientNet: 80000, EndsAt: instant,
-		Prize: raffles.ManagedPrize{ID: prizeID, Title: "Bicicleta", Category: "P_A", DeclaredValue: 50000}}
+		Prize: raffles.ManagedPrize{ID: prizeID, Title: "Bicicleta", Category: "P_A", Currency: "PEN", DeclaredValue: 50000}}
 }
 
 func TestManagementAnswersAllThatTheDatabaseGives(t *testing.T) {
@@ -89,11 +88,9 @@ func TestTheRafflesOfAnOrganizerAreListed(t *testing.T) {
 		"next_cursor": null, "trace_id": "`+traceID+`"}`)
 }
 
-// The cursor of a full page asks for what comes after its last raffle, to the microsecond.
 func TestAFullPageGivesTheCursorOfTheNext(t *testing.T) {
 	api := newTestAPI()
-	last := time.Date(2026, 12, 27, 13, 5, 9, 123456000, time.UTC)
-	api.raffles.found = []raffles.Summary{{ID: prizeID, CreatedAt: instant}, {ID: raffleID, CreatedAt: last}}
+	api.raffles.found = []raffles.Summary{{ID: prizeID, CreatedAt: instant}, {ID: raffleID, CreatedAt: instant}}
 	response := api.do("GET", listURL+"?limit=2", ownerID, "")
 	var body struct {
 		Next string `json:"next_cursor"`
@@ -103,7 +100,7 @@ func TestAFullPageGivesTheCursorOfTheNext(t *testing.T) {
 	}
 
 	api.do("GET", listURL+"?limit=2&cursor="+body.Next, ownerID, "")
-	want := raffleCall{"ClientRaffles", []any{owner, clientID, raffles.Page{After: &raffles.Position{CreatedAt: last, ID: raffleID}, Limit: 2}}}
+	want := raffleCall{"ClientRaffles", []any{owner, clientID, raffles.Page{After: pointer(raffleID), Limit: 2}}}
 	if got := api.raffles.calls[1]; !reflect.DeepEqual(got, want) {
 		t.Errorf("call %+v, want %+v", got, want)
 	}
