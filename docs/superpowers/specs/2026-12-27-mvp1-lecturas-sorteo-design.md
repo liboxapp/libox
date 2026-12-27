@@ -1,0 +1,58 @@
+---
+title: MVP1 — leer el sorteo de la base
+status: borrador
+tags: [mvp1, sorteos, backend, frontend, diseño]
+updated: 2026-12-27
+description: Las tres rutas que leen un sorteo, los de un organizador y una valoración, y cómo cambian las pantallas para no depender de la pestaña.
+---
+
+# MVP1: leer el sorteo de la base
+
+Las pantallas del sorteo guardaban en la pestaña lo que la aplicación no podía leer
+([diseño anterior](2026-12-27-mvp1-pantallas-sorteo-design.md)). Diego decidió el 2026-12-27 abrir tres
+[lecturas con funciones](../../equipo/mvp1-consultas-lectura.md). Con ellas, el sorteo sale siempre de la
+base: se cierra la pestaña y se sigue donde estaba.
+
+## Rutas
+
+| Ruta | Función de la base | Devuelve |
+|---|---|---|
+| `GET /raffles/{id}/management` | `read_raffle_management` | El sorteo, sus cuentas, el premio, las bases y el mínimo |
+| `GET /clients/{id}/raffles?cursor=&limit=` | `read_client_raffles` | `raffles` y `next_cursor`, nulo en la última página |
+| `GET /valuations/{id}` | `read_prize_valuation` | La valoración y sus precios |
+
+- **Lo ajeno y lo que no existe dan 404.** En la lista, cero filas: la base no distingue los dos casos.
+- **Un subrol que no lee eso da 403.**
+- **El servicio no calcula ni filtra.** Pasa quién actúa, y la base decide qué ve.
+- **El cursor es opaco:** fecha con microsegundos e identificador, en base64. Uno mal formado da 400.
+- `raffle_trace_id` es la traza del sorteo, con la que se envían sus pasos. `trace_id` sigue siendo la de
+  la petición, como en las demás rutas.
+- El filtro por estado de la función no se expone: ninguna pantalla lo usa todavía.
+
+## Pantallas
+
+- **Página del sorteo.** El servidor lee el sorteo y, si tiene, la valoración. Si quien mira no puede leer la
+  valoración (Cumplimiento), la página sale sin ella.
+- **Ficha del organizador.** Lista sus sorteos, de veinte en veinte.
+- **Tras cada paso se vuelve a leer la página,** también si el paso se rechaza. Sustituye a guardar lo
+  enviado en la pestaña: si se pierde la respuesta, la página enseña lo que tiene la base.
+- **Publicar envía las bases y el mínimo que se vieron en la página,** no los que haya en ese momento. Así
+  nadie publica un texto que no ha leído.
+- **A quién le toca.** La base no dice quién es el titular. Si quien mira no es personal y puede leer el
+  sorteo, es el titular, el único miembro que hay hoy. Al personal la página le dice «le toca al titular», sin
+  el botón para actuar como él.
+- **Quien compra no puede leer el sorteo,** porque no es del organizador: en su página recibe un 404. La
+  compra sigue en la pestaña. Al abrir el sorteo, o su página de compra, el titular o el personal, la
+  pestaña guarda solo lo que quien compra puede ver: título, premio, precio, fin de la venta, código y bases.
+
+## Descartado
+
+- **Que el servicio lea el sorteo en nombre de otra persona para enseñárselo a quien compra.** Saltaría el
+  permiso de la base. Lo resuelve el detalle público (consulta 8).
+- **Dar por hecho un «cambió de estado».** Ya no hace falta: se lee.
+
+## Cómo se comprueba
+
+Go prueba cada ruta con el servicio simulado y cada lectura contra la base real: el titular, otro titular,
+el personal, un subrol sin permiso, la paginación y que el mínimo leído es el que acepta publicar.
+Playwright recorre el sorteo abriendo una pestaña nueva a mitad de camino y perdiendo respuestas.

@@ -309,6 +309,9 @@ func TestApprovingAPrizeAlwaysTellsItsOutcome(t *testing.T) {
 		if got.Outcome != test.outcome || got.RaffleID != s.created.RaffleID {
 			t.Errorf("at %d: %+v, want %s", test.market, got, test.outcome)
 		}
+		if read := must[ValuationDetail](f)(f.ReadValuation(t.Context(), valuator, s.valuation.ID)); read.Outcome != test.outcome || read.DeviationBP == nil {
+			t.Errorf("%s reads %+v, want it with its deviation", test.outcome, read)
+		}
 		if test.outcome != "APPROVED" {
 			if got.Minimum != nil || got.ApprovedTotal != nil {
 				t.Errorf("%s brings a minimum: %+v", test.outcome, got)
@@ -514,4 +517,166 @@ func TestADefectOfTheGateIsReported(t *testing.T) {
 			t.Errorf("the defect is reported %d times, want 1", got)
 		}
 	}
+}
+
+func TestManagementIsTheRaffleAsTheDatabaseHasIt(t *testing.T) {
+	f := connect(t)
+	s := f.newDraft()
+	read := func(actor Actor) Managed {
+		t.Helper()
+		return must[Managed](f)(f.Management(t.Context(), actor, s.created.RaffleID))
+	}
+
+	got := read(s.owner)
+	want := Managed{ID: s.created.RaffleID, Code: s.created.Code, Slug: s.draft.Slug, Title: "Sorteo de prueba", Status: "DRAFT", ClientID: s.clientID,
+		TraceID: s.trace, Currency: "PEN", TicketPrice: 1000, TotalTickets: 100, GrossRequired: 100000, Fee: 20000, ClientNet: 80000, EndsAt: got.EndsAt,
+		Prize: ManagedPrize{ID: s.created.PrizeID, Title: "Bicicleta", Category: "P_A", DeclaredValue: 50000}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("a draft reads\n%+v, want\n%+v", got, want)
+	}
+	if !got.EndsAt.Equal(s.draft.EndsAt.Truncate(time.Microsecond)) {
+		t.Errorf("it ends at %s, want %s", got.EndsAt, s.draft.EndsAt)
+	}
+
+	id := must[string](f)(f.DraftTerms(t.Context(), s.owner, s.created.RaffleID, terms, template))
+	must[string](f)(f.Accept(t.Context(), s.owner, s.trace, f.affidavit(s)))
+	got = read(moderator)
+	if got.Terms == nil || got.Terms.ID != id || got.Terms.Version != 1 || got.Terms.TemplateVersionID != template || got.Terms.Content != terms ||
+		got.Terms.ContentHash != dbtest.SHA256(terms) || got.Terms.FrozenAt != nil {
+		t.Errorf("terms = %+v", got.Terms)
+	}
+	if !got.AffidavitAccepted {
+		t.Error("the affidavit does not read as accepted")
+	}
+}
+
+// What is read is what publishing asks for, so nothing has to be kept in between.
+func TestARaffleIsPublishedWithWhatWasRead(t *testing.T) {
+	f := connect(t)
+	s := f.newApproval()
+	must[string](f)(f.Accept(t.Context(), s.owner, s.trace, f.affidavit(s)))
+
+	got := must[Managed](f)(f.Management(t.Context(), moderator, s.created.RaffleID))
+	if got.Minimum == nil || *got.Minimum != *s.decision.Minimum || got.ValuationID == nil || *got.ValuationID != s.valuation.ID || got.PublishedAt != nil {
+		t.Fatalf("before publishing it reads %+v", got)
+	}
+	// The approved value follows from the minimum, and Compliance cannot read a valuation.
+	if hidden := must[Managed](f)(f.Management(t.Context(), compliance, s.created.RaffleID)); hidden.Minimum != nil {
+		t.Errorf("Compliance reads the minimum %+v before it is published", hidden.Minimum)
+	}
+
+	must[Moved](f)(f.Publish(t.Context(), moderator, got.TraceID, got.ID, &Terms{got.Terms.Content, *got.Minimum}, ""))
+	got = must[Managed](f)(f.Management(t.Context(), compliance, s.created.RaffleID))
+	if got.Status != "ACTIVE" || got.PublishedAt == nil || got.Terms.FrozenAt == nil || got.Minimum == nil || *got.Minimum != *s.decision.Minimum {
+		t.Errorf("published, it reads %+v", got)
+	}
+}
+
+func TestAValuationIsReadWithItsPrices(t *testing.T) {
+	f := connect(t)
+	s := f.newValuation(50000, 52000)
+	got := must[ValuationDetail](f)(f.ReadValuation(t.Context(), s.owner, s.valuation.ID))
+	if got.ID != s.valuation.ID || got.PrizeID != s.created.PrizeID || got.RaffleID != s.created.RaffleID || got.Band != "V1" || got.Currency != "PEN" ||
+		got.DeclaredValue != 50000 || got.Outcome != "PENDING" || got.ApprovedValue != nil || got.DeviationBP != nil || got.DecidedAt != nil {
+		t.Errorf("an open valuation reads %+v", got)
+	}
+	prices := map[string]Money{}
+	for _, reference := range got.References {
+		prices[reference.SourceName] = reference.Price
+		if reference.ID == "" || !strings.HasPrefix(reference.SourceURL, "https://") || reference.Currency != "PEN" || len(reference.CapturedOn) != 10 ||
+			reference.AuthorParty != "LIBOX" {
+			t.Errorf("reference = %+v", reference)
+		}
+	}
+	if want := map[string]Money{"comercioa": 50000, "comerciob": 52000}; !reflect.DeepEqual(prices, want) {
+		t.Errorf("prices = %v, want %v", prices, want)
+	}
+
+	must[Decision](f)(f.ApproveValuation(t.Context(), valuator, s.valuation.ID, 50000, reason))
+	got = must[ValuationDetail](f)(f.ReadValuation(t.Context(), valuator, s.valuation.ID))
+	if got.Outcome != "APPROVED" || got.ApprovedValue == nil || *got.ApprovedValue != 50000 || got.MedianReference == nil || *got.MedianReference != 51000 ||
+		got.DeviationBP == nil || got.DecidedAt == nil {
+		t.Errorf("an approved valuation reads %+v", got)
+	}
+}
+
+func TestAValuationWithoutPricesReadsNone(t *testing.T) {
+	f := connect(t)
+	s := f.newValuation()
+	if got := must[ValuationDetail](f)(f.ReadValuation(t.Context(), valuator, s.valuation.ID)); len(got.References) != 0 {
+		t.Errorf("references = %+v", got.References)
+	}
+}
+
+func TestTheRafflesOfAnOrganizerComeByPages(t *testing.T) {
+	f := connect(t)
+	s := f.newDraft()
+	made := []string{s.created.RaffleID}
+	for range 2 {
+		draft := s.draft
+		draft.Slug = "sorteo-" + f.uuid()
+		made = append([]string{must[Created](f)(f.Create(t.Context(), s.owner, f.uuid(), draft)).RaffleID}, made...)
+	}
+	list := func(actor Actor, page Page) []Summary {
+		t.Helper()
+		return must[[]Summary](f)(f.ClientRaffles(t.Context(), actor, s.clientID, page))
+	}
+
+	var read []string
+	var after *Position
+	for _, size := range []int{2, 1, 0} {
+		found := list(s.owner, Page{After: after, Limit: 2})
+		if len(found) != size {
+			t.Fatalf("a page has %d raffles, want %d", len(found), size)
+		}
+		for _, raffle := range found {
+			read = append(read, raffle.ID)
+			after = &Position{raffle.CreatedAt, raffle.ID}
+		}
+	}
+	if !reflect.DeepEqual(read, made) {
+		t.Errorf("read %v, want the last one first: %v", read, made)
+	}
+
+	first := list(moderator, Page{Limit: 20})[2]
+	want := Summary{ID: s.created.RaffleID, Code: s.created.Code, Title: s.draft.Title, Status: "DRAFT", EndsAt: first.EndsAt, TotalTickets: 100, CreatedAt: first.CreatedAt}
+	if first != want {
+		t.Errorf("a raffle in the list reads %+v, want %+v", first, want)
+	}
+}
+
+func TestTheListCountsTheTicketsSold(t *testing.T) {
+	f := connect(t)
+	buyer, order := f.newOrder()
+	payment := must[Payment](f)(f.RegisterPayment(t.Context(), buyer, order.ID))
+	must[Settlement](f)(f.ApprovePayment(t.Context(), f.uuid(), Notice{payment.Reference, order.Cash, order.Currency}))
+	var clientID string
+	dbtest.AsOwner(t, `SELECT r.client_id::text FROM raffles r JOIN orders o ON o.raffle_id = r.id WHERE o.id = $1`, []any{order.ID}, &clientID)
+	found := must[[]Summary](f)(f.ClientRaffles(t.Context(), moderator, clientID, Page{Limit: 20}))
+	if len(found) != 1 || found[0].TicketsSold != 1 || found[0].PublishedAt == nil {
+		t.Errorf("the list reads %+v, want one published raffle with one ticket sold", found)
+	}
+}
+
+func TestWhatIsNotYoursReadsAsIfItDidNotExist(t *testing.T) {
+	f := connect(t)
+	s := f.newValuation()
+	stranger, _ := f.newOrganizer()
+	for _, id := range []string{s.created.RaffleID, f.uuid()} {
+		_, err := f.Management(t.Context(), stranger, id)
+		f.wantCode(err, store.CodeNotFound)
+	}
+	for _, id := range []string{s.valuation.ID, f.uuid()} {
+		_, err := f.ReadValuation(t.Context(), stranger, id)
+		f.wantCode(err, store.CodeNotFound)
+	}
+	if found := must[[]Summary](f)(f.ClientRaffles(t.Context(), stranger, s.clientID, Page{Limit: 20})); len(found) != 0 {
+		t.Errorf("a stranger reads %+v", found)
+	}
+
+	_, err := f.ReadValuation(t.Context(), compliance, s.valuation.ID)
+	f.wantCode(err, store.CodeForbidden)
+	impostor := Actor{ID: s.owner.ID, Subrole: "ADMIN_MODERATION"}
+	_, err = f.Management(t.Context(), impostor, s.created.RaffleID)
+	f.wantCode(err, store.CodeForbidden)
 }

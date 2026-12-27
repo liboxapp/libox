@@ -56,6 +56,7 @@ func New(service clients.Service, raffleService raffles.Service, fixtures locale
 	mux.HandleFunc("GET /api/v2/local/people", s.handle(http.StatusOK, s.listPeople))
 	mux.HandleFunc("POST /api/v2/local/identity-verifications", s.handle(http.StatusOK, s.verifyIdentity))
 	s.raffleRoutes(mux)
+	s.raffleReads(mux)
 	mux.HandleFunc("/", s.handle(http.StatusOK, s.notFound))
 	return s.withTrace(mux)
 }
