@@ -114,15 +114,38 @@ describe('taking a step', () => {
   const page = () => revalidatePath.mock.calls;
 
   it('sends the terms with the lines as they were written, whatever the browser does to them', async () => {
-    answers([201, { terms_id: 'x' }]);
+    answers(...read(RAFFLE), [201, { terms_id: 'x' }]);
 
     const result = await takeRaffleStep('terms', RAFFLE, form({ content: 'Bases.\r\nEntrega en Lima.  \r\n' }));
 
-    expect(sent()).toEqual([{
+    expect(sent().slice(1)).toEqual([{
       path: '/raffles/r1/terms', body: { content: 'Bases.\nEntrega en Lima.  \n', template_version_id: TERMS_TEMPLATE }, actor: JULIA,
       trace: 'trace-of-the-raffle', key: null,
     }]);
     expect(result).toEqual({ ok: true, message: 'Guardaste las bases.' });
+  });
+
+  it('does not write over the terms that somebody else saved, unless they are the same', async () => {
+    const shown = { ...RAFFLE, terms: { content: 'Texto A' } };
+    const now = read({ ...shown, terms: { content: 'Texto B' } });
+    answers(...now);
+    expect(await takeRaffleStep('terms', shown, form({ content: 'Texto C' })))
+      .toMatchObject({ ok: false, code: 'TERMS_CHANGED', message: expect.stringContaining('no se guardaron') });
+    expect(sent()).toHaveLength(1);
+    expect(page()).toHaveLength(1);
+
+    fetchMock.mockReset();
+    answers(...now);
+    expect(await takeRaffleStep('terms', shown, form({ content: 'Texto B' }))).toMatchObject({ ok: true, message: expect.stringContaining('ya consta como hecho') });
+    expect(sent()).toHaveLength(1);
+  });
+
+  it.each<RaffleStep>(['terms', 'submit'])('does not say that a raffle was not sent when it was, with other terms: %s', async (step) => {
+    const shown = { ...RAFFLE, terms: { content: 'Texto A' } };
+    answers(...read({ ...shown, status: 'PENDING_VALUATION', terms: { content: 'Texto B' } }));
+    expect(await takeRaffleStep(step, shown, form({ content: 'Texto C' })))
+      .toMatchObject({ ok: false, message: expect.stringContaining('ya se envió a revisión desde otra ventana, con otras bases') });
+    expect(sent()).toHaveLength(1);
   });
 
   it('signs the affidavit for this raffle, and only when it is accepted', async () => {
@@ -167,8 +190,13 @@ describe('taking a step', () => {
 
   it('does not send the raffle to review when nobody knows its terms', async () => {
     answers(rejection(500, 'ERR_INTERNAL'));
-    expect(await takeRaffleStep('submit', RAFFLE, form())).toMatchObject({ ok: false, fate: 'unsent' });
+    expect(await takeRaffleStep('submit', RAFFLE, form())).toMatchObject({ ok: false, fate: 'unsent', message: expect.stringContaining('No pudimos comprobar') });
     expect(sent()).toHaveLength(1);
+  });
+
+  it('says why when the terms cannot be read for a reason', async () => {
+    answers(rejection(403, 'ERR_RBAC_FORBIDDEN'));
+    expect(await takeRaffleStep('submit', RAFFLE, form())).toEqual({ ok: false, fate: 'unsent', code: 'ERR_RBAC_FORBIDDEN', message: 'No se puede.' });
   });
 
   it('publishes with the terms and the minimum that the page showed, untouched', async () => {
@@ -192,17 +220,20 @@ describe('a step that did not go well', () => {
     for (const [status, body] of read(raffle)) fetchMock.mockResolvedValueOnce(Response.json(body, { status }));
   };
 
-  it.each(Object.keys(lose))('counts as done when %s and the database has it', async (how) => {
-    answers();
+  /** Sending it to review reads the raffle first. */
+  const STEPS_LOST = Object.keys(lose).flatMap((how) => [['legal', how, []], ['submit', how, read(RAFFLE)]] as [RaffleStep, string, [number, unknown][]][]);
+
+  it.each(STEPS_LOST)('counts %s as done when %s and the database has it', async (step, how, before) => {
+    answers(...before);
     lose[how]();
     nowReads({ ...RAFFLE, status: 'PENDING_APPROVAL' });
 
-    expect(await takeRaffleStep('legal', RAFFLE, form())).toMatchObject({ ok: true, message: expect.stringContaining('ya consta como hecho') });
+    expect(await takeRaffleStep(step, RAFFLE, form())).toMatchObject({ ok: true, message: expect.stringContaining('ya consta como hecho') });
     expect(revalidatePath).toHaveBeenCalledOnce();
   });
 
   it('is asked for again when there is no answer and the database does not have it', async () => {
-    answers();
+    answers(...read(RAFFLE));
     lose['there is no answer']();
     nowReads(RAFFLE);
 
@@ -211,12 +242,19 @@ describe('a step that did not go well', () => {
   });
 
   it('leaves the page alone, with what was typed, when the service cannot be read either', async () => {
-    answers();
+    answers(...read(RAFFLE));
     lose['there is no answer']();
     lose['there is no answer']();
 
     expect(await takeRaffleStep('terms', RAFFLE, form({ content: 'Bases' }))).toMatchObject({ ok: false, message: expect.stringContaining('puede que ya esté hecho') });
     expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('counts as sent when another tab sent it with the same terms', async () => {
+    const now = read({ ...RAFFLE, status: 'PENDING_VALUATION' });
+    answers(...now, rejection(409, 'ERR_RAFFLE_INVALID_TRANSITION'), ...now);
+
+    expect(await takeRaffleStep('submit', RAFFLE, form())).toMatchObject({ ok: true, message: expect.stringContaining('ya consta como hecho') });
   });
 
   it('counts as done when it is refused because it was already made', async () => {

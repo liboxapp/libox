@@ -16,6 +16,8 @@ export type Answer = StepResult & {
   step: string;
   /** What was sent, for its form not to come back empty. */
   fields?: Record<string, string>;
+  /** How many times the terms had been saved before it. */
+  saves?: number;
 };
 
 /** What a step was answered, for whoever asks with one of its names. */

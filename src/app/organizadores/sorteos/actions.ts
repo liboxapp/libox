@@ -114,22 +114,39 @@ const decide: Take = async (caller, { valuation, prize: { declared_value: declar
   return problem ? { ok: false, message: problem } : { ok: true, message: 'Aprobaste el valor del premio.' };
 };
 
+/**
+ * Another tab may have changed the terms since the page showed them, and the operations do not compare
+ * them. Says why not to go on. It is not atomic: what is saved after this read is not seen.
+ */
+async function whyNotWithTheseTerms(caller: Caller, { raffle_id, terms }: Raffle, undone: string, sending?: string): Promise<Taken | null> {
+  const now = await fetchManagement(caller.actor, raffle_id);
+  if (!now.ok) {
+    return unsent(maybeDone(now) ? `No pudimos comprobar las bases, y ${undone}. Vuelve a intentarlo.` : now.message, now.code);
+  }
+  const content = now.data.terms?.content;
+  if (content === terms?.content) return null;
+  if (content === sending) return { ok: true, message: ALREADY_DONE };
+  if (now.data.status !== 'DRAFT') {
+    return { ok: false, message: 'El sorteo ya se envió a revisión desde otra ventana, con otras bases. Puedes leerlas en esta página.' };
+  }
+  return { ok: false, code: 'TERMS_CHANGED', message: `Las bases cambiaron en otra ventana, y ${undone}. Léelas antes de volver a intentarlo.` };
+}
+
 const STEPS: Record<RaffleStep, Take> = {
-  terms: (caller, { raffle_id }, formData) =>
-    send(sendTerms(caller, raffle_id, termsOf(text(formData, 'content')), TERMS_TEMPLATE), 'Guardaste las bases.'),
+  async terms(caller, raffle, formData) {
+    const content = termsOf(text(formData, 'content'));
+    const problem = await whyNotWithTheseTerms(caller, raffle, 'las tuyas no se guardaron', content);
+    return problem ?? send(sendTerms(caller, raffle.raffle_id, content, TERMS_TEMPLATE), 'Guardaste las bases.');
+  },
   async affidavit(caller, { client_id, raffle_id }, formData) {
     if (!formData.has('accepted')) return unsent(TICK_THE_BOX);
     const document = { ...evidenceOf(TITLE_AFFIDAVIT), client_id, scope_raffle_id: raffle_id };
     return send(acceptDocument(caller, document), 'Aceptaste la declaración jurada.');
   },
-  /** Sending it closes the terms, and the database is not told which ones the page showed. */
-  async submit(caller, { raffle_id, terms }) {
-    const now = await fetchManagement(caller.actor, raffle_id);
-    if (!now.ok) return unsent('No pudimos comprobar las bases, y el sorteo no se envió. Vuelve a intentarlo.', now.code);
-    if (now.data.terms?.content !== terms?.content) {
-      return { ok: false, message: 'Las bases cambiaron en otra ventana, y el sorteo no se envió. Léelas y vuelve a enviarlo.' };
-    }
-    return send(submitRaffle(caller, raffle_id), 'Enviaste el sorteo a revisión.');
+  /** Sending it closes the terms. */
+  async submit(caller, raffle) {
+    const problem = await whyNotWithTheseTerms(caller, raffle, 'el sorteo no se envió');
+    return problem ?? send(submitRaffle(caller, raffle.raffle_id), 'Enviaste el sorteo a revisión.');
   },
   reference: addPrice,
   decision: decide,

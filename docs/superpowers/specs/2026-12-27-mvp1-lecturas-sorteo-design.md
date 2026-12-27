@@ -39,8 +39,9 @@ base: se cierra la pestaña y se sigue donde estaba.
   consta como hecho si es el mismo que se envió: las mismas bases, el mismo valor aprobado, el mismo precio.
 - **Los precios del organizador se distinguen,** y no cuentan para ofrecer la aprobación. Si los de Libox
   son de comercios distintos y recientes lo decide la base.
-- **Enviar a revisión comprueba antes que las bases siguen siendo las de la página,** porque después ya no se
-  pueden cambiar. La operación no las recibe: entre la comprobación y el envío queda un instante sin cubrir.
+- **Guardar las bases y enviar a revisión comprueban antes que siguen siendo las de la página,** para no pisar
+  ni enviar lo que se cambió en otra pestaña. Las operaciones no las comparan: entre la comprobación y el
+  envío queda un instante sin cubrir.
 - **La declaración jurada que falta se puede aceptar en cualquier momento.** La página no la da por hecha.
 - **Publicar envía las bases y el mínimo que se vieron en la página,** no los que haya en ese momento. Así
   nadie publica un texto que no ha leído.
@@ -58,6 +59,10 @@ base: se cierra la pestaña y se sigue donde estaba.
 - **Una petición que llega tarde.** Si la web se queda sin respuesta y la base todavía no tiene el paso, pide
   reenviarlo igual. Si se mandan otras bases y las primeras llegan después, quedan las primeras. La página
   enseña siempre las que tiene la base, y Legal y Moderación las leen antes de seguir.
+- **Una declaración jurada sin versión en vigor** sale como pendiente, igual que una sin aceptar: la base no
+  dice cuál de las dos es. Aceptarla se rechaza, y publicar explica el motivo.
+- **Un premio que no se puede aprobar.** Cumplimiento no lee la valoración, y la página le puede decir que
+  falta la declaración jurada cuando el titular ya ve que hay que crear otro sorteo.
 - **Una lista de veinte sorteos justos** ofrece una página más, que sale vacía.
 
 ## Descartado
