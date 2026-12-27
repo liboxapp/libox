@@ -377,6 +377,8 @@ func TestRaffleRejections(t *testing.T) {
 		{"ERR_OPER_BAND_UNSUPPORTED", 422, "S/ 1,000"},
 		{"ERR_RAFFLE_TERMS_MISSING", 422, "bases"},
 		{"ERR_LEGAL_ACCEPTANCE_REQUIRED", 422, "declaración jurada"},
+		{"ERR_LEGAL_NO_EFFECTIVE_VERSION", 409, "no lo arregla"},
+		{"ERR_LEGAL_NOT_EFFECTIVE", 409, "ya no está en vigor"},
 		{"ERR_RAFFLE_SLUG_TAKEN", 409, "dirección"},
 		{"ERR_RAFFLE_INVALID_TRANSITION", 409, "estado"},
 		{"ERR_ORDER_INSUFFICIENT_INVENTORY", 409, "boletos"},

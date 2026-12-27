@@ -414,15 +414,37 @@ test('what changes in one tab is not lost nor hidden in another', async ({ page,
   const url = page.url();
   const other = await page.context().newPage();
 
-  await test.step('the terms that were not seen are not sent', async () => {
+  const saveElsewhere = (content: string) =>
+    poster(request)(TOMAS.id, `/raffles/${raffle}/terms`, { content, template_version_id: 'a3000000-0000-4000-8000-000000000005' });
+  const written = form(page, 'Bases').getByLabel('Bases del sorteo');
+  const saved = page.getByRole('region', { name: 'Bases del sorteo' });
+
+  await test.step('the terms that were not seen are not sent, and what was being typed stays', async () => {
     await prepare(page);
     await expect(page.getByRole('button', { name: 'Enviar a revisión' })).toBeVisible();
-    await poster(request)(TOMAS.id, `/raffles/${raffle}/terms`, { content: 'Texto nuevo', template_version_id: 'a3000000-0000-4000-8000-000000000005' });
+    await page.getByText('Cambiar las bases').click();
+    await written.fill('Texto a medias');
+    await saveElsewhere('Texto nuevo');
     await page.getByRole('button', { name: 'Enviar a revisión' }).click();
     await expect(form(page, 'Envío a revisión').getByRole('alert')).toContainText('Las bases cambiaron');
     await expect(status(page)).toHaveText('Borrador');
+    await expect(saved).toHaveText('Texto nuevo');
+    await expect(written).toBeVisible();
+    await expect(written).toHaveValue('Texto a medias');
+  });
+
+  await test.step('the terms that were not seen are not written over', async () => {
+    await saveElsewhere('Texto de otra ventana');
+    await page.getByRole('button', { name: 'Guardar cambios' }).click();
+    await expect(page.getByRole('main').getByRole('alert')).toContainText('no se guardaron');
+    await expect(saved).toHaveText('Texto de otra ventana');
+    await expect(written).toHaveValue('Texto a medias');
+    await page.getByRole('button', { name: 'Guardar cambios' }).click();
+    await expect(page.getByRole('main').getByRole('status')).toContainText('Guardaste las bases');
+    await expect(saved).toHaveCount(0);
+    await expect(written).toBeHidden();
     await page.getByText('Cambiar las bases').click();
-    await expect(form(page, 'Bases').getByLabel('Bases del sorteo')).toHaveValue('Texto nuevo');
+    await expect(written).toHaveValue('Texto a medias');
     await page.getByRole('button', { name: 'Enviar a revisión' }).click();
     await expect(status(page)).toHaveText('En valoración');
   });
@@ -443,6 +465,14 @@ test('what changes in one tab is not lost nor hidden in another', async ({ page,
     await expect(prices.getByLabel('Comercio')).toHaveValue('Comercio Dos');
     await expect(prices.getByLabel('Página del producto')).toHaveValue('mailto:ventas@dos.test');
     await expect(prices.getByLabel('Precio')).toHaveValue('500');
+
+    // With the second price the page offers the approval, and the form of the prices folds.
+    await addPrice(other, 'Comercio Tres', '500');
+    await expect(form(other, 'Aprobar el valor')).toBeVisible();
+    await prices.getByRole('button').click();
+    await expect(form(page, 'Aprobar el valor')).toBeVisible();
+    await expect(prices.getByRole('alert')).toBeVisible();
+    await expect(prices.getByLabel('Comercio')).toHaveValue('Comercio Dos');
   });
 
   await test.step('whoever cannot read the valuation is not told whose turn it is', async () => {

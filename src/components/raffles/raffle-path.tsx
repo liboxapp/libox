@@ -49,6 +49,17 @@ const isWebThere = () =>
     () => false,
   );
 
+/** What nobody knew when it was answered, the page may know now. */
+const isKnownNow = (answer: Answer, raffle: Raffle) =>
+  answer.fate === 'lost' && isDone(answer.step as RaffleStep, raffle, answer.fields ?? {});
+
+/** How many times the terms were saved from this page, for their form to fold after each. */
+function savesOf(answer: Answer | null, raffle: Raffle): number {
+  if (!answer) return 0;
+  const isSaved = answer.step === 'terms' && (answer.ok || isKnownNow(answer, raffle));
+  return (answer.saves ?? 0) + (isSaved ? 1 : 0);
+}
+
 export function RafflePath({ raffle, person, people }: { raffle: Raffle; person: Person; people: Person[] }) {
   const router = useRouter();
   const [answered, dispatch, pending] = useActionState(
@@ -58,13 +69,11 @@ export function RafflePath({ raffle, person, people }: { raffle: Raffle; person:
         if (await isWebThere()) router.refresh();
         return { ok: false, message: MAYBE_DONE, fate: 'lost' };
       });
-      return { turn: (previous?.turn ?? 0) + 1, step, fields: fieldsOf(formData), ...result };
+      return { turn: (previous?.turn ?? 0) + 1, step, fields: fieldsOf(formData), saves: savesOf(previous, raffle), ...result };
     },
     null,
   );
-  /** What nobody knew then, the page may know now. */
-  const isKnown = answered?.fate === 'lost' && isDone(answered.step as RaffleStep, raffle, answered.fields ?? {});
-  const answer = isKnown ? { ...answered, ok: true, message: ALREADY_DONE } : answered;
+  const answer = answered && isKnownNow(answered, raffle) ? { ...answered, ok: true, message: ALREADY_DONE } : answered;
 
   const stage = currentStep(raffle);
   const stop = deadEnd(raffle);
@@ -144,7 +153,9 @@ export function RafflePath({ raffle, person, people }: { raffle: Raffle; person:
                   </Checkbox>
                 )}
               </StepForm>
-              <Details summary="Añadir otro precio">{priceForm}</Details>
+              <Details summary="Añadir otro precio" open={typedIn('reference', 'price') !== undefined}>
+                {priceForm}
+              </Details>
             </>
           )}
         </>
@@ -191,10 +202,17 @@ export function RafflePath({ raffle, person, people }: { raffle: Raffle; person:
   const done: Partial<Record<RafflePathId, ReactNode>> = {
     terms: terms !== undefined &&
       (raffle.status === 'DRAFT' && isOwner ? (
-        // Once they are changed, it folds again.
-        <Details key={terms} summary="Cambiar las bases" open={typedIn('terms', 'content') !== undefined}>
-          <TermsForm {...form('terms')} submit="Guardar cambios" defaultValue={typedIn('terms', 'content') ?? terms} />
-        </Details>
+        <>
+          {answer?.code === 'TERMS_CHANGED' && (
+            <Details summary="Leer las bases guardadas" open>
+              <TermsText>{terms}</TermsText>
+            </Details>
+          )}
+          {/* It folds once they are saved here. When another tab changes them, what is being typed stays. */}
+          <Details key={savesOf(answered, raffle)} summary="Cambiar las bases" open={typedIn('terms', 'content') !== undefined}>
+            <TermsForm {...form('terms')} submit="Guardar cambios" defaultValue={typedIn('terms', 'content') ?? terms} />
+          </Details>
+        </>
       ) : (
         <Details summary="Leer las bases">
           <TermsText>{terms}</TermsText>
