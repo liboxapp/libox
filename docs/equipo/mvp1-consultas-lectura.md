@@ -10,17 +10,20 @@ description: Las nueve lecturas que necesitan las pantallas, qué datos trae cad
 
 La aplicación puede crear, publicar y vender un sorteo, pero no volver a leerlo. Por eso el sorteo solo
 se recuerda en la pestaña, y no hay lista, número de boleto ni «mis boletos». Este es el encargo para
-quien lleve la base. No trae SQL ni aprueba nada: los permisos los abre Diego.
+quien lleve la base, y no trae SQL.
+
+**Decisión de Diego del 27/12/2026:** se leen con funciones, y se empieza por la 1, la 2 y la 4. Las
+tablas reservadas siguen cerradas. Las otras seis quedan para después.
 
 Medido el 27/12/2026 sobre `esquema_mvp1_t2.sql`, en PostgreSQL 17. «V22» es el contrato OpenAPI, y
 «L3» y «PRD», la V27 y la V28 de rev12. Están fuera del repositorio.
 
-## Antes de escribirlas: cómo se abren
+## Por qué con funciones
 
 `raffles`, `prizes`, `prize_valuations`, `orders`, `payments` y `tickets` están reservadas a Diego
-(clase `reservado_humano`). Las legales no tienen clase y también están cerradas. Hay dos caminos:
+(clase `reservado_humano`). Las legales no tienen clase y también están cerradas. Había dos caminos:
 
-| | Funciones de lectura (recomendado) | Permiso de lectura sobre las tablas |
+| | Funciones de lectura (elegido) | Permiso de lectura sobre las tablas |
 |---|---|---|
 | Qué se abre | Una función por consulta; las tablas siguen cerradas | Las tablas, enteras o por columnas |
 | Quién filtra | La base, con la persona que recibe, como las `op_*` | Solo el servicio en Go |
@@ -77,6 +80,28 @@ Quién las ve sale de L3 §7.1, salvo en tres: la 2 y la 3 son propuesta mía, y
    descripción, categoría y valor aprobado), el organizador (nombre comercial y nivel), el mínimo **en
    boletos**, y los boletos vendidos, disponibles y totales. V22 pide más, como el envío por zona.
 9. **Bases publicadas.** Versión, texto, huella y fecha de publicación.
+
+## Las tres primeras
+
+Siguen la forma de las `op_*`: `SECURITY DEFINER`, ruta fija y solo ejecutables por `libox_app`. Reciben
+quién actúa y con qué subrol. Los nombres y la forma final los pone la base.
+
+| | 1. Sorteo | 2. Sorteos del organizador | 4. Valoración |
+|---|---|---|---|
+| Recibe además | Sorteo | Organizador, estados (opcional), cursor y límite | Valoración |
+| Devuelve | Una fila o ninguna | De cero a `límite` filas | Una fila o ninguna |
+| Orden | – | `created_at` e `id`, descendente; es también el cursor | Precios, por fecha e `id` |
+| Miembro | Titular, gestor, operador o lector, activo | Los mismos | Los mismos, menos el operador |
+
+- **Subrol del personal que no está en vigor:** `ERR_RBAC_FORBIDDEN`, como en las `op_*`. **Miembro de otro
+  organizador, o identificador que no existe:** ninguna fila.
+- La 1 no trae el valor aprobado ni el resultado: los da la 4, que ven menos personas.
+- En la 2, los vendidos son `tickets_issued` menos `tickets_voided`.
+- En la 4, los precios van en la misma respuesta. La aplicación ya puede leer `prize_market_references`, pero
+  en dos lecturas el resultado y los precios podrían no cuadrar.
+
+Cuando estén, esta parte cambia el servicio (tres rutas `GET`) y las pantallas, que dejan de depender de la
+pestaña para el sorteo. La compra sigue igual hasta la 5.
 
 ## Reglas para todas
 
