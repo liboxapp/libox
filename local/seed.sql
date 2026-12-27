@@ -47,7 +47,8 @@ CREATE TEMP TABLE seed_people AS
     ('a2000000-0000-4000-8000-000000000002'::uuid, 'seed super', NULL),
     ('a2000000-0000-4000-8000-000000000003'::uuid, 'seed cosigner', NULL),
     ('a2000000-0000-4000-8000-000000000004'::uuid, 'seed bootstrap', NULL),
-    ('a2000000-0000-4000-8000-000000000005'::uuid, 'Marta Huamán', NULL);
+    ('a2000000-0000-4000-8000-000000000005'::uuid, 'Marta Huamán', NULL),
+    ('a2000000-0000-4000-8000-000000000006'::uuid, 'seed bootstrap two', NULL);
 
 -- The *_enc columns hold plain test bytes: there is no KMS in local (see the design).
 INSERT INTO users (id, market_code, status, email_enc, email_hash, phone_enc, phone_hash, birth_date_enc,
@@ -63,8 +64,10 @@ INSERT INTO devices (id, fingerprint, fingerprint_basis)
 
 -- Subroles, through the real guards. The base always warns about the first ADMIN_SUPER.
 SET client_min_messages = error;
-SELECT ctx_personal_otorga('a2000000-0000-4000-8000-000000000002', 'ADMIN_SUPER', 'a2000000-0000-4000-8000-000000000003',
-         'a2000000-0000-4000-8000-000000000004', NULL, 'BOOTSTRAP acta de constitución del entorno local') \g /dev/null
+SELECT ctx_personal_otorga('a2000000-0000-4000-8000-000000000002', 'ADMIN_SUPER', 'a2000000-0000-4000-8000-000000000004',
+         'a2000000-0000-4000-8000-000000000006', NULL, 'BOOTSTRAP acta de constitución del entorno local') \g /dev/null
+SELECT ctx_personal_otorga('a2000000-0000-4000-8000-000000000003', 'ADMIN_SUPER', 'a2000000-0000-4000-8000-000000000002',
+         'a2000000-0000-4000-8000-000000000004', NULL, 'segundo titular: firma lo que pide el primero') \g /dev/null
 SELECT ctx_personal_otorga('a2000000-0000-4000-8000-000000000001', 'ADMIN_LEGAL_COMPLIANCE', 'a2000000-0000-4000-8000-000000000002',
          'a2000000-0000-4000-8000-000000000003', NULL, 'valida los documentos legales del entorno local') \g /dev/null
 SELECT ctx_orga_aprobador_kyb(id, 'a2000000-0000-4000-8000-000000000002', 'a2000000-0000-4000-8000-000000000003')

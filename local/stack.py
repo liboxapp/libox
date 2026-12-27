@@ -27,7 +27,7 @@ STATION = pathlib.Path("/Users/diegocotrina/Claude/Cowork/Liboxapp/Cowork statio
 MET = pathlib.Path(os.environ.get("LIBOX_MET", STATION / "modulo-en-turno"))
 REV12 = pathlib.Path(os.environ.get(
     "LIBOX_REV12", STATION / "LIBOX_LINEA_BASE_INTEGRADA_rev12" / "L3_Artefactos_ejecutables"))
-SCHEMA = os.environ.get("LIBOX_ESQUEMA", "esquema_mvp1.sql")
+SCHEMA = os.environ.get("LIBOX_ESQUEMA", "esquema_mvp1_t2.sql")
 LABEL = "libox.modulo=mvp1"
 DATABASE = "mod_esquema"
 SWEEP_SECONDS = 10
@@ -143,8 +143,9 @@ class Stack:
         self.must(self.psql("-d", DATABASE, "-f", "/met/comun/" + SCHEMA), "la carga del esquema")
         say("esquema %s cargado en %.0f s · huella %s" % (SCHEMA, time.time() - started, schema_fingerprint()))
         fixtures = (ROOT / "local" / "fixtures.json").read_text(encoding="utf-8")
-        self.must(self.psql("-d", DATABASE, "-v", "fixtures=" + fixtures, "-f", "/local/seed.sql"), "la semilla")
-        say("semilla: un organizador pendiente y cuatro personas ficticias")
+        for seed in ("seed.sql", "seed_market.sql"):
+            self.must(self.psql("-d", DATABASE, "-v", "fixtures=" + fixtures, "-f", "/local/" + seed), "la semilla " + seed)
+        say("semilla: mercado abierto, un organizador pendiente y las personas ficticias de fixtures.json")
 
     def psql(self, *args):
         return docker("exec", "-u", "postgres", self.container, "psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", *args)
@@ -330,6 +331,7 @@ def main(argv):
             stack.start_web()
             if profile == "e2e":
                 env = dict(os.environ, LIBOX_E2E_URL="http://localhost:%d" % stack.web_port,
+                           LIBOX_E2E_API_URL="http://127.0.0.1:%d" % stack.api_port,
                            LIBOX_E2E_CONTAINER=stack.container)
                 code = subprocess.run([str(ROOT / "node_modules" / ".bin" / "playwright"), "test", *rest], cwd=ROOT, env=env).returncode
             else:

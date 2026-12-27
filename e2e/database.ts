@@ -1,24 +1,35 @@
 import { execFileSync } from 'node:child_process';
 
+function runAsOwner(sql: string): string {
+  const container = process.env.LIBOX_E2E_CONTAINER;
+  if (!container) {
+    throw new Error('LIBOX_E2E_CONTAINER is not set. Run the scenario with `make e2e`.');
+  }
+  return execFileSync(
+    'docker',
+    [
+      'exec', '-u', 'postgres', container,
+      'psql', '-X', '-q', '-A', '-t', '-v', 'ON_ERROR_STOP=1', '-d', 'mod_esquema',
+      '-c', sql,
+    ],
+    { encoding: 'utf8' },
+  );
+}
+
 /**
  * Runs a query as the owner of the database, inside the container of `make e2e`.
  * The application cannot read transitions, events or audit: only the owner can.
  */
 export function queryAsOwner<Row>(sql: string): Row[] {
-  const container = process.env.LIBOX_E2E_CONTAINER;
-  if (!container) {
-    throw new Error('LIBOX_E2E_CONTAINER is not set. Run the scenario with `make e2e`.');
-  }
-  const output = execFileSync(
-    'docker',
-    [
-      'exec', '-u', 'postgres', container,
-      'psql', '-X', '-q', '-A', '-t', '-v', 'ON_ERROR_STOP=1', '-d', 'mod_esquema',
-      '-c', `SELECT COALESCE(json_agg(q), '[]') FROM (${sql}) q`,
-    ],
-    { encoding: 'utf8' },
-  );
-  return JSON.parse(output) as Row[];
+  return JSON.parse(runAsOwner(`SELECT COALESCE(json_agg(q), '[]') FROM (${sql}) q`)) as Row[];
+}
+
+/**
+ * Suspends or resumes the market with the function of local/seed_market.sql. It is the only thing
+ * a scenario writes as the owner: the application cannot do it.
+ */
+export function setMarket(status: 'ACTIVE' | 'SUSPENDED_L1'): void {
+  runAsOwner(`SELECT local_owner.set_market('${status}')`);
 }
 
 export type Trail = {

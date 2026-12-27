@@ -13,6 +13,18 @@
       "subrole": null
     },
     {
+      "id": "a1000000-0000-4000-8000-000000000009",
+      "name": "Julia Ccori",
+      "role": "Titular",
+      "subrole": null
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000008",
+      "name": "Elena Rojas",
+      "role": "Compradora",
+      "subrole": null
+    },
+    {
       "id": "a1000000-0000-4000-8000-000000000003",
       "name": "Carmen Salas",
       "role": "Cumplimiento",
@@ -23,6 +35,24 @@
       "name": "Jorge Paredes",
       "role": "Riesgo",
       "subrole": "ADMIN_RISK"
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000005",
+      "name": "Patricia Rivas",
+      "role": "Valoración",
+      "subrole": "SUPPORT_VALUATOR"
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000006",
+      "name": "Hugo Salinas",
+      "role": "Legal",
+      "subrole": "ADMIN_LEGAL_COMPLIANCE"
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000007",
+      "name": "Nadia Flores",
+      "role": "Moderación",
+      "subrole": "ADMIN_MODERATION"
     }
   ],
   "identity_provider": "IDP_LOCAL",
