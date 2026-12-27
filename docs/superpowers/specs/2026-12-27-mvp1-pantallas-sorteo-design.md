@@ -39,14 +39,20 @@ admite en cualquier estado y solo la exige al publicar.
   lo dice: al cerrar la pestaña se pierde. Descartado `localStorage`: sobreviviría a la base, que se
   borra en cada arranque. Nada depende de fiarse del navegador, porque la base vuelve a comprobar las
   bases, el mínimo y quién actúa.
-- **Una respuesta perdida no deja el sorteo atascado.** Pedir otra vez un cambio de estado que ya se
-  hizo da «cambió de estado». Si la vez anterior no hubo respuesta, la pantalla lo toma como hecho.
-  Los demás pasos se pueden repetir con los mismos datos.
-- **La compra lleva una clave que se guarda antes de enviar.** Mientras no haya respuesta, solo se
-  puede reenviar la misma compra, con la misma cantidad. La web no hace ningún otro control de
-  duplicados: es de la base.
+- **Lo que se envía se guarda antes de enviarlo.** Si la respuesta se pierde o se recarga la página a
+  medias, la pantalla lo dice y solo ofrece reenviar lo mismo: las mismas bases, la misma aprobación, la
+  misma compra. Con otros datos no se sabría cuál tiene la base. Mientras las bases estén en duda, el
+  sorteo no avanza, porque publicar compara el texto.
+- **Un cambio de estado repetido da «cambió de estado».** Si la vez anterior no hubo respuesta, la
+  pantalla lo toma como hecho. Los precios y la declaración jurada se pueden repetir sin guardar nada.
+- **Pagar son dos envíos:** abrir el cobro y cobrarlo. La referencia se guarda entre los dos, así que
+  repetir el pago repite el mismo aviso, y la base lo aplica una vez. Con la referencia guardada no se
+  ofrece empezar otra compra, porque la primera puede estar pagada.
+- **La compra lleva una clave** que también se guarda antes de enviar. La web no hace ningún otro
+  control de duplicados: es de la base.
 - **La web no calcula dinero.** Enseña los importes que devuelve el servicio. Solo compara el valor
-  aprobado con el declarado, para pedir confirmación si es menor, como pide el contrato del paso 5.
+  aprobado con el declarado, para pedir confirmación si es menor, como pide el contrato del paso 5. La confirmación vale para ese
+  importe: si cambia, se pide otra vez.
 - **Un cobro sin boleto se dice tal cual:** el pago entró, no hay boletos y no hay que pagar otra vez.
 - **Un callejón sin salida se dice en su sitio:** premio de más de S/ 1,000, valoración rechazada o
   pendiente de segunda firma. Hay que crear otro sorteo.
@@ -55,7 +61,9 @@ admite en cualquier estado y solo la exige al publicar.
 
 - Sin número de boleto, sin lista de sorteos ni «mis boletos»: la aplicación no puede leerlos.
 - Si se pierde la respuesta que abre el cobro, su referencia no se recupera: se empieza otra compra y la
-  anterior vence sola.
+  anterior vence sola. En ese punto todavía no se cobró nada.
+- Duplicar la pestaña copia lo que sabe, y desde ahí cada copia va por su lado. Si las dos cambian el
+  mismo sorteo, una se queda atrás y puede no poder seguirlo.
 - El reglamento y la declaración jurada son documentos de ensayo, sin texto. `[LEGAL→ABOGADO]`
 
 ## Cómo se comprueba
@@ -63,4 +71,5 @@ admite en cualquier estado y solo la exige al publicar.
 Vitest cubre las reglas del camino y cada acción con el servicio simulado: lo que envía, lo que
 aprende y las respuestas perdidas. Playwright recorre las pantallas contra la base real, del borrador al
 boleto, y comprueba en la base lo que quedó. Además prueba el cobro con el mercado suspendido, el
-premio que no se puede aprobar y la compra cuya respuesta se pierde.
+premio que no se puede aprobar, y las respuestas perdidas de las bases, el envío, la aprobación, la
+reserva y el pago, también recargando antes de que lleguen.

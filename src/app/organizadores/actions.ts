@@ -6,7 +6,6 @@ import { notFound, redirect } from 'next/navigation';
 import {
   activateOrganizer,
   approveKyb,
-  CODE_UNREACHABLE,
   createOrganizer,
   registerIdentity,
   sendRaffleDraft,
@@ -15,7 +14,8 @@ import {
 } from '@/lib/organizers/api';
 import { ACTOR_COOKIE, actingPerson, currentPerson, SECTION_PATH, text } from '@/lib/organizers/local';
 import { centsOf, DRAFT_FIELDS, limaInstant, slugFrom, type DraftFields } from '@/lib/organizers/raffle-draft';
-import type { Raffle } from '@/lib/raffles/raffle';
+import { maybeDone } from '@/lib/raffles/api';
+import { MAYBE_CREATED, type Raffle } from '@/lib/raffles/raffle';
 
 /* Every action starts by asking who acts, which refuses outside the local environment. */
 
@@ -34,10 +34,6 @@ export type StepState = {
 const PRIZE_CATEGORY = 'P_A';
 
 const CODE_SLUG_TAKEN = 'ERR_RAFFLE_SLUG_TAKEN';
-
-/** The database gives the same raffle back to the same request, and refuses another with its address. */
-const MAYBE_CREATED =
-  'El servicio no responde, y puede que el sorteo ya exista. Vuelve a enviarlo sin cambiar nada.';
 
 const IDENTITY_FAILED =
   'La verificación no pasó, y sin ella no puedes seguir. Vuelve a intentarlo.';
@@ -136,7 +132,7 @@ export async function createRaffle(_previous: RaffleState, formData: FormData): 
     },
   });
   if (!result.ok) {
-    if (result.code === CODE_UNREACHABLE) return { message: MAYBE_CREATED, typed };
+    if (maybeDone(result)) return { message: MAYBE_CREATED, typed };
     // Only then does the person need to see an address that came from the title.
     return { message: result.message, typed: result.code === CODE_SLUG_TAKEN ? { ...typed, slug } : typed };
   }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { limaTime, typedSoles } from '@/lib/organizers/raffle-draft';
+import { limaDateTime, limaTime, typedSoles } from '@/lib/organizers/raffle-draft';
 import {
+  attemptAfter,
   currentStep,
   deadEnd,
   purchasePath,
@@ -57,6 +58,29 @@ describe('deadEnd', () => {
   });
 });
 
+describe('attemptAfter', () => {
+  const now = { step: 'submit' };
+  const before = { step: 'terms' };
+
+  it('keeps what was sent only while nobody knows whether it was done', () => {
+    expect(attemptAfter('lost', now, null)).toBe(now);
+    expect(attemptAfter(undefined, now, before)).toBeNull();
+  });
+
+  it('leaves everything as it was when it never went out', () => {
+    expect(attemptAfter('unsent', now, before)).toBe(before);
+    expect(attemptAfter('unsent', now, undefined)).toBeNull();
+  });
+});
+
+describe('terms whose answer was lost', () => {
+  it('stop the raffle there: publishing needs the text that the database has', () => {
+    const signed: Raffle = { ...DRAFT, terms: 'A', affidavit: true };
+    expect(currentStep(signed)).toBe('submit');
+    expect(currentStep({ ...signed, attempt: { step: 'terms', fields: { content: 'B' } } })).toBe('terms');
+  });
+});
+
 describe('whoseTurn', () => {
   const person = (id: string, role: string) => ({ id, name: id, role, verified: true, staff: role !== 'Titular' });
   const people = [person('rosa', 'Titular'), person('julia', 'Titular'), person('patricia', 'Valoración'),
@@ -93,5 +117,6 @@ describe('typedSoles', () => {
 describe('limaTime', () => {
   it('is the hour of Lima, wherever it is read', () => {
     expect(limaTime('2026-12-27T23:32:10Z')).toBe('18:32');
+    expect(limaDateTime('2027-01-06T01:00:00Z')).toBe('5 de enero a las 20:00');
   });
 });

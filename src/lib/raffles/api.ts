@@ -1,4 +1,4 @@
-import { CODE_UNREACHABLE, request, type Failure, type Money } from '@/lib/organizers/api';
+import { request, type Failure, type Money } from '@/lib/organizers/api';
 import type { Minimum, RaffleStatus } from './raffle';
 
 /* The service, from the terms of a raffle to its first paid ticket. Server only, as organizers/api.ts. */
@@ -7,9 +7,12 @@ import type { Minimum, RaffleStatus } from './raffle';
 export type Caller = { actor: string; trace?: string };
 type Moved = { status: RaffleStatus };
 
-/** Nobody knows whether it was done. A suspended market is an answer, although it comes as a 503. */
+/**
+ * Nobody knows whether it was done: only a 4xx says that it was not. A suspended market does too,
+ * although it comes as a 503. A success that cannot be read is also a failure here.
+ */
 export function maybeDone({ code, status }: Failure): boolean {
-  return code === CODE_UNREACHABLE || (status >= 500 && code !== 'ERR_MARKET_SUSPENDED');
+  return (status < 400 || status >= 500) && code !== 'ERR_MARKET_SUSPENDED';
 }
 
 const post = <T>(caller: Caller, path: string, body?: object, key?: string) =>

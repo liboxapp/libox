@@ -143,15 +143,34 @@ async function addPrice(page: Page, shop: string, price: string) {
   await prices.getByRole('button', { name: 'Añadir precio' }).click();
 }
 
-/** The service does what it is asked, and its next answer never gets to the browser. */
-async function loseNextAnswer(page: Page) {
-  let lost = false;
+/** What the page sends next is done, and its answer never gets to the browser. `skip` lets some through first. */
+async function loseNextAnswer(page: Page, skip = 0) {
+  let left = skip;
   await page.route('**/organizadores/**', async (route) => {
-    if (lost || route.request().method() !== 'POST') return route.fallback();
-    lost = true;
+    if (left < 0 || route.request().method() !== 'POST') return route.fallback();
+    left -= 1;
+    if (left >= 0) return route.fallback();
     await route.fetch();
     await route.abort();
   });
+}
+
+/** The same, reading the page again while it still waits for the answer. */
+async function reloadBeforeTheAnswer(page: Page, send: () => Promise<void>) {
+  let isDone = () => {};
+  const done = new Promise<void>((resolve) => {
+    isDone = resolve;
+  });
+  let held = false;
+  await page.route('**/organizadores/**', async (route) => {
+    if (held || route.request().method() !== 'POST') return route.fallback();
+    held = true;
+    await route.fetch();
+    isDone();
+  });
+  await send();
+  await done;
+  await page.reload();
 }
 
 test('a raffle goes on screen from its draft to the first paid ticket', async ({ page }) => {
@@ -163,7 +182,14 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
     await expect(page.getByText('Guardaste las bases.')).toBeVisible();
     await page.getByText('Cambiar las bases').click();
     await form(page, 'Bases').getByLabel('Bases del sorteo').fill(TERMS);
+    await loseNextAnswer(page);
     await page.getByRole('button', { name: 'Guardar cambios' }).click();
+    // Nobody knows which text the database has: nothing goes on until it is sent again.
+    await expect(form(page, 'Bases').getByRole('alert')).toContainText('puede que ya esté hecho');
+    await expect(form(page, 'Declaración jurada')).toHaveCount(0);
+    await page.reload();
+    await expect(form(page, 'Bases').getByRole('alert')).toContainText('puede que ya esté hecho');
+    await page.getByRole('button', { name: 'Enviar las mismas bases' }).click();
     await expect(page.getByRole('status')).toBeFocused();
 
     await page.getByRole('button', { name: 'Aceptar declaración' }).click();
@@ -195,8 +221,16 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
     await decision.getByRole('button').click();
     await expect(decision.getByRole('alert')).toContainText('Es menos de lo declarado');
     await expect(decision.getByLabel('Motivo')).toHaveValue('Precio contrastado en dos comercios');
-    await decision.getByLabel('Valor aprobado').fill('500');
+    // The tick is for that amount, and not for a lower one.
+    await decision.getByLabel(/apruebo por S\/ 400/).check();
+    await decision.getByLabel('Valor aprobado').fill('40');
     await decision.getByRole('button').click();
+    await expect(decision.getByLabel(/apruebo por S\/ 40,/)).not.toBeChecked();
+    await decision.getByLabel('Valor aprobado').fill('500');
+    await reloadBeforeTheAnswer(page, () => decision.getByRole('button').click());
+    await expect(decision).toContainText('S/ 500');
+    await expect(page.getByText('Añadir otro precio')).toHaveCount(0);
+    await decision.getByRole('button', { name: 'Enviar la misma aprobación' }).click();
     await page.getByRole('button', { name: 'Pasar a revisión legal' }).click();
     await expect(status(page)).toHaveText('En revisión legal');
   });
@@ -229,6 +263,13 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
     await expect(form(page, 'Boletos').getByRole('alert')).toContainText('máximo por persona');
     await page.getByLabel('¿Cuántos boletos?').fill('2');
     await page.getByRole('button', { name: 'Reservar boletos' }).click();
+    // The first answer brings the reference of the payment, and the second says that it was charged.
+    await loseNextAnswer(page, 1);
+    await page.getByRole('button', { name: 'Pagar S/ 20.00' }).click();
+    await expect(form(page, 'Pago').getByRole('alert')).toContainText('puede que ya esté hecho');
+    await page.reload();
+    await expect(form(page, 'Pago').getByRole('alert')).toContainText('puede que ya esté hecho');
+    await expect(page.getByRole('button', { name: 'Empezar otra compra' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Pagar S/ 20.00' }).click();
     await expect(page.getByTestId('bought-tickets')).toHaveText('2');
   });
@@ -242,6 +283,7 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
 
   await test.step('an order whose answer is lost is asked for again, and is only one', async () => {
     await page.getByRole('button', { name: 'Comprar más boletos' }).click();
+    await expect(form(page, 'Boletos').getByText(/^Cada boleto cuesta/)).toBeFocused();
     await page.getByLabel('¿Cuántos boletos?').fill('3');
     await loseNextAnswer(page);
     await page.getByRole('button', { name: 'Reservar boletos' }).click();
@@ -260,6 +302,7 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
     try {
       await page.getByRole('button', { name: 'Pagar S/ 30.00' }).click();
       await expect(page.getByRole('main').getByRole('alert')).toContainText('No pagues otra vez');
+      await expect(page.getByRole('main').getByRole('alert')).toBeFocused();
       await expect(page.getByText('ERR_MARKET_SUSPENDED')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Comprar más boletos' })).toHaveCount(0);
     } finally {
@@ -271,8 +314,7 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
 test('a raffle whose sending got no answer goes on, and a prize over the limit stops it', async ({ page }) => {
   const raffle = await createRaffle(page, 'Sorteo de una laptop', '1500', '2000');
   await prepare(page);
-  await loseNextAnswer(page);
-  await page.getByRole('button', { name: 'Enviar a revisión' }).click();
+  await reloadBeforeTheAnswer(page, () => page.getByRole('button', { name: 'Enviar a revisión' }).click());
   await expect(form(page, 'Envío a revisión').getByRole('alert')).toContainText('puede que ya esté hecho');
   await page.getByRole('button', { name: 'Enviar a revisión' }).click();
   await expect(status(page)).toHaveText('En valoración');

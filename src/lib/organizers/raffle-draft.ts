@@ -48,7 +48,7 @@ export function limaTime(instant: string): string {
 /** An instant, as the day and the hour in Lima. */
 export function limaDateTime(instant: string): string {
   const day = new Date(instant).toLocaleDateString('es-PE', { timeZone: 'America/Lima', day: 'numeric', month: 'long' });
-  return `${day}, ${limaTime(instant)}`;
+  return `${day} a las ${limaTime(instant)}`;
 }
 
 /** Today in Lima, as YYYY-MM-DD. */

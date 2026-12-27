@@ -9,7 +9,15 @@ import type { Person } from '@/lib/organizers/api';
 import { personLabel } from '@/lib/organizers/copy';
 
 /** `turn` tells an answer from an equal one before it, for it to be read aloud again. */
-export type Answer = { turn: number; step: string; ok: boolean; message: string; code?: string };
+export type Answer = {
+  turn: number;
+  step: string;
+  ok: boolean;
+  message: string;
+  code?: string;
+  /** What was sent, for its form not to come back empty. */
+  fields?: Record<string, string>;
+};
 
 /** What a step was answered, for whoever asks with one of its names. */
 export function AnswerTo({ answer, steps }: { answer: Answer | null; steps: string[] }) {
@@ -21,14 +29,17 @@ export function AnswerTo({ answer, steps }: { answer: Answer | null; steps: stri
   );
 }
 
-/** The page starts again when another person takes over. The focus goes on in the step, not at the top. */
-let turnTaken = false;
-const takeTurn = () => {
-  turnTaken = true;
+/**
+ * What had the focus goes away when another person takes over, or when a purchase starts again. The
+ * focus goes on in the step that comes, not at the top. A form that is folded cannot take it.
+ */
+let focusIsDue = false;
+export const focusNextStep = () => {
+  focusIsDue = true;
 };
-const focusAfterTurn = (node: HTMLElement | null) => {
-  if (!node || !turnTaken) return;
-  turnTaken = false;
+export const takeDueFocus = (node: HTMLElement | null) => {
+  if (!node || !focusIsDue || node.closest('details:not([open])')) return;
+  focusIsDue = false;
   node.focus();
 };
 
@@ -67,7 +78,7 @@ export function StepForm({
     >
       <ShownActorField />
       <p
-        ref={focusAfterTurn}
+        ref={takeDueFocus}
         tabIndex={-1}
         className="rounded-sm text-sm text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
@@ -81,13 +92,14 @@ export function StepForm({
   );
 }
 
-export function Checkbox({ name, children }: { name: string; children: ReactNode }) {
+export function Checkbox({ name, value, children }: { name: string; value?: string; children: ReactNode }) {
   const id = useId();
   return (
     <label htmlFor={id} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md py-2 text-sm font-medium">
       <input
         id={id}
         name={name}
+        value={value}
         type="checkbox"
         className="mt-px size-5 shrink-0 cursor-pointer accent-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       />
@@ -111,7 +123,7 @@ export function TurnOf({ person }: { person?: Person }) {
         focusableWhenDisabled
         onClick={() =>
           startTransition(async () => {
-            takeTurn();
+            focusNextStep();
             await chooseActor(person.id);
           })
         }
@@ -127,9 +139,9 @@ const summaryClass =
   'min-h-11 cursor-pointer content-center rounded-md text-sm font-medium text-muted-foreground outline-none ' +
   'transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:text-primary';
 
-export function Details({ summary, children }: { summary: string; children: ReactNode }) {
+export function Details({ summary, open, children }: { summary: string; open?: boolean; children: ReactNode }) {
   return (
-    <details>
+    <details open={open}>
       <summary className={summaryClass}>{summary}</summary>
       <div className="pt-2">{children}</div>
     </details>
