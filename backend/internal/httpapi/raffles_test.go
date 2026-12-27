@@ -41,6 +41,9 @@ type fakeRaffles struct {
 	err        error
 	decision   raffles.Decision
 	settlement raffles.Settlement
+	managed    raffles.Managed
+	valuation  raffles.ValuationDetail
+	found      []raffles.Summary
 }
 
 func (f *fakeRaffles) record(method string, args ...any) error {
@@ -91,6 +94,18 @@ func (f *fakeRaffles) RegisterPayment(_ context.Context, actor raffles.Actor, or
 
 func (f *fakeRaffles) ApprovePayment(_ context.Context, trace string, notice raffles.Notice) (raffles.Settlement, error) {
 	return f.settlement, f.record("ApprovePayment", trace, notice)
+}
+
+func (f *fakeRaffles) Management(_ context.Context, actor raffles.Actor, raffle string) (raffles.Managed, error) {
+	return f.managed, f.record("Management", actor, raffle)
+}
+
+func (f *fakeRaffles) ReadValuation(_ context.Context, actor raffles.Actor, valuation string) (raffles.ValuationDetail, error) {
+	return f.valuation, f.record("ReadValuation", actor, valuation)
+}
+
+func (f *fakeRaffles) ClientRaffles(_ context.Context, actor raffles.Actor, client string, page raffles.Page) ([]raffles.Summary, error) {
+	return f.found, f.record("ClientRaffles", actor, client, page)
 }
 
 const draftBody = `{"client_id": "` + clientID + `", "title": " Sorteo de prueba ", "slug": "sorteo-de-prueba",

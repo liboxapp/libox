@@ -1,7 +1,7 @@
 // Package raffles holds the use cases of a raffle, from its draft to a paid ticket. Each one calls
 // its operation in the database, which owns the money, the states and who may do what. Nothing is
-// kept here: the application cannot read raffles, prizes, valuations, orders, payments or tickets,
-// so every answer carries all that the operation returned.
+// kept here. A raffle and its valuation are read with functions of the database, which decide who
+// sees what; orders, payments and tickets cannot be read, so their answers carry all there is.
 package raffles
 
 import (
@@ -156,8 +156,110 @@ type Settlement struct {
 	RejectionCode *string
 }
 
+// Managed is a raffle for the people who manage it. Everything is as the database gives it.
+type Managed struct {
+	ID            string
+	Code          string
+	Slug          string
+	Title         string
+	Status        string
+	ClientID      string
+	TraceID       string // of the raffle, for its next steps
+	Currency      string
+	TicketPrice   Money
+	TotalTickets  int
+	GrossRequired Money
+	Fee           Money
+	ClientNet     Money
+	EndsAt        time.Time
+	PublishedAt   *time.Time
+	Prize         ManagedPrize
+	// ValuationID is nil while there is none. Not everybody who reads the raffle can read it.
+	ValuationID       *string
+	AffidavitAccepted bool
+	Terms             *ManagedTerms
+	// Minimum is nil while the prize has no approved value, or if the actor may not know it yet.
+	Minimum *Minimum
+}
+
+type ManagedPrize struct {
+	ID            string
+	Title         string
+	Description   *string
+	Category      string
+	DeclaredValue Money
+}
+
+// ManagedTerms are the last ones. Content is byte by byte what publishing asks for.
+type ManagedTerms struct {
+	ID                string
+	Version           int
+	TemplateVersionID string
+	Content           string
+	ContentHash       string
+	FrozenAt          *time.Time
+}
+
+// Summary is a raffle in a list.
+type Summary struct {
+	ID           string
+	Code         string
+	Title        string
+	Status       string
+	EndsAt       time.Time
+	PublishedAt  *time.Time
+	TotalTickets int
+	TicketsSold  int
+	CreatedAt    time.Time
+}
+
+// Position is where a page ends. CreatedAt keeps its microseconds, or a raffle would be skipped.
+type Position struct {
+	CreatedAt time.Time
+	ID        string
+}
+
+// Page asks for the raffles after a position, or for the last ones without it.
+type Page struct {
+	After *Position
+	Limit int
+}
+
+// ValuationDetail is a valuation with the prices it stands on. A PENDING one that has a deviation
+// was measured, and needs another signature.
+type ValuationDetail struct {
+	ID              string
+	PrizeID         string
+	RaffleID        string
+	Band            string
+	Currency        string
+	DeclaredValue   Money
+	Outcome         string
+	ApprovedValue   *Money
+	MedianReference *Money
+	DeviationBP     *int
+	DecidedAt       *time.Time
+	References      []MarketReference
+}
+
+// MarketReference is a Reference as the database keeps it.
+type MarketReference struct {
+	ID          string `json:"id"`
+	SourceName  string `json:"source_name"`
+	SourceURL   string `json:"source_url"`
+	Price       Money  `json:"price"`
+	Currency    string `json:"currency"`
+	CapturedOn  string `json:"captured_at"`
+	AuthorParty string `json:"author_party"`
+}
+
 // Service is what the HTTP layer needs. Rejections come back as *Error.
 type Service interface {
+	// Management and ReadValuation reject with ERR_RESOURCE_NOT_FOUND also what is somebody else's.
+	Management(ctx context.Context, actor Actor, raffleID string) (Managed, error)
+	ReadValuation(ctx context.Context, actor Actor, valuationID string) (ValuationDetail, error)
+	// ClientRaffles gives the last ones first, and none of an organizer that the actor may not see.
+	ClientRaffles(ctx context.Context, actor Actor, clientID string, page Page) ([]Summary, error)
 	Create(ctx context.Context, actor Actor, traceID string, draft Draft) (Created, error)
 	// DraftTerms returns the id of the terms.
 	DraftTerms(ctx context.Context, actor Actor, raffleID, content, templateVersionID string) (string, error)
