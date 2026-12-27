@@ -32,7 +32,7 @@ guards, skills y agentes. Diseño completo en el
 2. Lee [`docs/README.md`](../README.md); identifica la zona que vas a tocar. La rule de
    esa zona se carga sola cuando abres un archivo de ella.
 3. Si existe un skill para la tarea, úsalo: `/libox-versionar-doc`, `/libox-registrar-hallazgo`,
-   `/libox-pr`. El espejo automático hacia Outline se retiró el 2026-12-13.
+   `/libox-registrar-issue`, `/libox-pr`. El espejo automático hacia Outline se retiró el 2026-12-13.
 4. Si el trabajo se separa en piezas grandes e independientes, delégalas (siguiente sección)
    y comprueba el resultado contra los criterios del brief.
 5. Integra con `libox-pr`. `main` solo recibe PRs con rebase-and-merge.

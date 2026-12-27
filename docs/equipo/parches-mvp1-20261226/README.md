@@ -63,10 +63,11 @@ de D1, que es otra decisión.
 
 `skill-registrar-issue.patch` crea `.claude/skills/libox-registrar-issue/SKILL.md`, los pasos de la
 [regla del registro de issues](../registro-de-issues.md). No depende del anterior. También toca una ruta
-que E4 protege, así que lo aplica Diego:
+que E4 protege, así que lo aplicó Diego el 26/12/2026 en la rama `feat/mvp1-organizador`:
 
 ```bash
 git apply docs/equipo/parches-mvp1-20261226/skill-registrar-issue.patch
 ```
 
-La regla funciona sin él. Se comprobó con `git apply --check`; el skill no se ha ejecutado todavía.
+La regla funciona sin él. Se comprobó que lo instalado es idéntico al parche; el skill no se ha
+ejecutado todavía.
