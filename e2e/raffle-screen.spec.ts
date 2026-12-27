@@ -240,9 +240,13 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
     await expect(page.getByText('Le toca a Patricia Rivas · Valoración')).toBeVisible();
     await actAs(page, 'Patricia Rivas');
     await addPrice(page, 'Comercio Uno', '500');
-    await expect(page.getByRole('list', { name: 'Precios encontrados' })).toHaveText('Comercio UnoS/ 500.00');
+    await expect(page.getByRole('list', { name: 'Precios encontrados' })).toContainText(/^Comercio UnoVisto el \d\d\/\d\d\/\d{4}S\/ 500\.00$/);
     await expect(form(page, 'Aprobar el valor')).toHaveCount(0);
+    await loseNextAnswer(page);
     await addPrice(page, 'Comercio Dos', '500');
+    // The answer was lost, and the price is there: nothing is asked for again.
+    await expect(page.getByRole('status')).toContainText('ya consta como hecho');
+    await expect(page.getByRole('list', { name: 'Precios encontrados' }).getByRole('listitem')).toHaveCount(2);
 
     const decision = form(page, 'Aprobar el valor');
     await expect(decision.getByLabel('Valor aprobado')).toHaveValue('500.00');
@@ -258,6 +262,7 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
     await expect(decision.getByLabel(/apruebo por S\/ 40,/)).not.toBeChecked();
     await decision.getByLabel('Valor aprobado').fill('500');
     page = await closeBeforeTheAnswer(page, () => decision.getByRole('button').click());
+    await expect(form(page, 'Pasar a revisión legal')).toContainText('El valor está aprobado en S/ 500.00');
     await page.getByRole('button', { name: 'Pasar a revisión legal' }).click();
     await expect(status(page)).toHaveText('En revisión legal');
   });
@@ -317,6 +322,33 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
     await other.goto(`/organizadores/sorteos/${raffle}/comprar`);
     await expect(other.getByRole('heading', { name: 'Este sorteo no está en esta pestaña' })).toBeVisible();
     await other.close();
+  });
+
+  await test.step('what was bought is still there when the raffle sells no more', async () => {
+    const sell = (from: string, to: string) =>
+      page.evaluate(([before, after]) => {
+        sessionStorage.setItem('libox_for_sale', sessionStorage.getItem('libox_for_sale')!.replace(before, after));
+      }, [`"status":"${from}"`, `"status":"${to}"`]);
+    await sell('ACTIVE', 'SOLD_OUT');
+    await page.reload();
+    await expect(page.getByText('Este sorteo no vende boletos ahora.')).toBeVisible();
+    await expect(page.getByTestId('bought-tickets')).toHaveText('2');
+    await expect(page.getByRole('button', { name: 'Comprar más boletos' })).toHaveCount(0);
+    await sell('SOLD_OUT', 'ACTIVE');
+    await page.reload();
+  });
+
+  await test.step('the way to buy it is offered to a buyer, and not to its owner', async () => {
+    const buying = page.url();
+    const offered = page.getByRole('heading', { name: 'Comprar en los sorteos de esta pestaña' });
+    await page.goto('/organizadores');
+    await expect(offered).toBeVisible();
+    await page.getByLabel('Quién actúa').selectOption({ label: TOMAS.option });
+    await expect(page.getByRole('link', { name: ORGANIZER })).toBeVisible();
+    await expect(offered).toHaveCount(0);
+    await page.getByLabel('Quién actúa').selectOption({ label: 'Elena Rojas · Compradora' });
+    await expect(offered).toBeVisible();
+    await page.goto(buying);
   });
 
   await test.step('an order whose answer is lost is asked for again, and is only one', async () => {
@@ -402,7 +434,7 @@ test('the raffles of an organizer come by pages, the last ones first', async ({ 
   const raffles = page.getByRole('region', { name: 'Sorteos' }).getByRole('listitem');
   await expect(raffles).toHaveCount(20);
   await expect(raffles.first()).toContainText('Sorteo de la lista 21');
-  await expect(raffles.last()).toContainText('Sorteo de la lista 2');
+  await expect(raffles.last()).toContainText(/^Sorteo de la lista 2Borrador$/);
   await page.getByRole('link', { name: 'Ver los anteriores' }).click();
   await expect(raffles.first()).toContainText(/^Sorteo de la lista 1Borrador$/);
   await expect(raffles.filter({ hasText: 'Sorteo de punta a punta' })).toContainText('2 de 100 boletos vendidos');

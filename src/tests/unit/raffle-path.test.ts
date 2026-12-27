@@ -1,15 +1,20 @@
 import { describe, expect, it } from 'vitest';
+import { raffleStatusCopy } from '@/lib/organizers/copy';
 import { limaDateTime, limaTime, typedSoles } from '@/lib/organizers/raffle-draft';
 import {
   attemptAfter,
   currentStep,
   deadEnd,
+  enoughPrices,
+  forSale,
+  hasPurchase,
   isDone,
   purchasePath,
   rafflePath,
   whoseTurn,
   type Purchase,
   type Raffle,
+  type Reference,
   type RaffleStep,
   type Valuation,
 } from '@/lib/raffles/raffle';
@@ -23,8 +28,11 @@ const DRAFT: Raffle = {
   prize: { prize_id: 'p1', title: 'Bicicleta', declared_value: pen('50000') }, valuation_id: null, valuation: null,
 };
 const TERMS = { content: 'Bases' };
-const OPEN: Valuation = { valuation_id: 'v1', band: 'V1', outcome: 'PENDING', deviation_bp: null, references: [] };
-const APPROVED: Valuation = { ...OPEN, outcome: 'APPROVED', deviation_bp: 0 };
+const OPEN: Valuation = { valuation_id: 'v1', band: 'V1', outcome: 'PENDING', deviation_bp: null, approved_value: null, references: [] };
+const APPROVED: Valuation = { ...OPEN, outcome: 'APPROVED', deviation_bp: 0, approved_value: pen('50000') };
+const PRICE: Reference = {
+  reference_id: 'x1', source_name: 'Comercio Uno', source_url: 'https://uno.test/bici', price: pen('125050'), captured_on: '2026-12-27', author_party: 'LIBOX',
+};
 const PUBLISHED = { status: 'ACTIVE', published_at: '2026-12-27T20:00:00Z' };
 
 describe('currentStep', () => {
@@ -41,6 +49,16 @@ describe('currentStep', () => {
     ['nor in a status that is not of the path', { status: 'SOLD_OUT' }, null],
   ])('%s', (_name, known, step) => {
     expect(currentStep({ ...DRAFT, ...known })).toBe(step);
+  });
+});
+
+describe('raffleStatusCopy', () => {
+  it.each([
+    'DRAFT', 'PENDING_VALUATION', 'PENDING_LEGAL', 'PENDING_APPROVAL', 'SCHEDULED', 'ACTIVE', 'PAUSED', 'SUSPENDED_MARKET', 'SOLD_OUT', 'ENDED_TIME',
+    'THRESHOLD_REACHED', 'THRESHOLD_FAILED', 'MILESTONE_REACHED', 'READY_TO_DRAW', 'POOL_FROZEN', 'DRAW_EXECUTED', 'IN_RESOLUTION', 'DELIVERY_ATTESTED',
+    'SETTLED', 'CLOSED', 'CANCELLED', 'REJECTED',
+  ])('says %s in Spanish', (status) => {
+    expect(raffleStatusCopy(status).text).not.toMatch(/_|^[A-Z]+$/);
   });
 });
 
@@ -89,7 +107,6 @@ describe('isDone', () => {
   it.each<[RaffleStep, Partial<Raffle>, Partial<Raffle>]>([
     ['affidavit', {}, { affidavit_accepted: true }],
     ['submit', { terms: TERMS, affidavit_accepted: true }, { status: 'PENDING_VALUATION' }],
-    ['decision', { status: 'PENDING_VALUATION', valuation: OPEN }, { status: 'PENDING_VALUATION', valuation: APPROVED }],
     ['valuation_gate', { status: 'PENDING_VALUATION', valuation: APPROVED }, { status: 'PENDING_LEGAL', valuation: APPROVED }],
     ['legal', { status: 'PENDING_LEGAL' }, { status: 'PENDING_APPROVAL' }],
     ['publish', { status: 'PENDING_APPROVAL' }, PUBLISHED],
@@ -104,8 +121,57 @@ describe('isDone', () => {
     expect(isDone('terms', saved, { content: 'A' })).toBe(false);
   });
 
-  it('never says that a price is there', () => {
-    expect(isDone('reference', { ...DRAFT, valuation: OPEN }, {})).toBe(false);
+  it('has the value as approved only for the amount that was sent', () => {
+    const approved = { ...DRAFT, status: 'PENDING_VALUATION', valuation: APPROVED };
+    expect(isDone('decision', approved, { approved_value: '500' })).toBe(true);
+    expect(isDone('decision', { ...approved, status: 'PENDING_LEGAL' }, { approved_value: '500.00' })).toBe(true);
+    expect(isDone('decision', approved, { approved_value: '400' })).toBe(false);
+    expect(isDone('decision', { ...approved, valuation: OPEN }, { approved_value: '500' })).toBe(false);
+    // Whoever cannot read the valuation is not told that it was that amount.
+    expect(isDone('decision', { ...approved, status: 'PENDING_LEGAL', valuation: null }, { approved_value: '500' })).toBe(false);
+  });
+
+  it('has a price as added only when the very same one is in the list', () => {
+    const priced = { ...DRAFT, valuation: { ...OPEN, references: [PRICE] } };
+    const sent = { source_name: ' Comercio Uno ', source_url: 'https://uno.test/bici', price: '1,250.50', captured_on: '2026-12-27' };
+    expect(isDone('reference', priced, sent)).toBe(true);
+    for (const other of [{ source_name: 'Comercio Dos' }, { source_url: 'https://uno.test/otra' }, { price: '1250' }, { captured_on: '2026-12-26' }]) {
+      expect(isDone('reference', priced, { ...sent, ...other })).toBe(false);
+    }
+    expect(isDone('reference', { ...priced, valuation: { ...OPEN, references: [{ ...PRICE, author_party: 'CLIENT' }] } }, sent)).toBe(false);
+    expect(isDone('reference', DRAFT, sent)).toBe(false);
+  });
+});
+
+describe('enoughPrices', () => {
+  it('counts the prices of Libox, and not those of the organizer', () => {
+    const own = { ...PRICE, author_party: 'CLIENT' };
+    expect(enoughPrices([PRICE, own, own])).toBe(false);
+    expect(enoughPrices([PRICE, { ...PRICE, source_name: 'Comercio Dos' }, own])).toBe(true);
+  });
+});
+
+describe('forSale', () => {
+  it('leaves out what a buyer may not know', () => {
+    const known = forSale({ ...DRAFT, ...PUBLISHED, terms: TERMS, minimum: { tickets: 63, amount: pen('62500') } });
+    expect(known).toEqual({
+      raffle_id: 'r1', raffle_code: 'LBX-202612-AB12C', client_id: 'c1', title: 'Sorteo de una bicicleta', status: 'ACTIVE',
+      prize_title: 'Bicicleta', ticket_price: pen('1000'), ends_at: '2027-01-05T23:00:00Z', terms: 'Bases',
+    });
+  });
+});
+
+describe('hasPurchase', () => {
+  const order = { order_id: 'o1', quantity: 1, cash_amount: pen('1000'), reserved_until: null, trace: 't' };
+
+  it.each<[string, Purchase | undefined, boolean]>([
+    ['nothing', undefined, false],
+    ['only the rules', { rules: true, attempt: null }, false],
+    ['an order nobody knows about', { attempt: { key: 'k', trace: 't', quantity: '1' } }, true],
+    ['an order', { order }, true],
+    ['a purchase that ended', { order, settled: { applied: true, rejection_code: null, ticket_ids: ['b1'] } }, true],
+  ])('with %s', (_name, purchase, is) => {
+    expect(hasPurchase(purchase)).toBe(is);
   });
 });
 

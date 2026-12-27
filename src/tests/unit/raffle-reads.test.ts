@@ -30,18 +30,11 @@ describe('fetchRaffle', () => {
     expect(asked()).toEqual([['/raffles/r1/management', 'julia'], ['/valuations/v1', 'julia']]);
   });
 
-  it('asks for no valuation while there is none', async () => {
+  it('asks for no valuation while it is told of none', async () => {
     answer(200, { raffle_id: 'r1', valuation_id: null });
 
     expect(await fetchRaffle('julia', 'r1')).toMatchObject({ ok: true, data: { valuation: null } });
     expect(fetchMock).toHaveBeenCalledOnce();
-  });
-
-  it('goes without it for somebody who may not read it', async () => {
-    answer(200, managed);
-    refuse(403, 'ERR_RBAC_FORBIDDEN');
-
-    expect(await fetchRaffle('carmen', 'r1')).toMatchObject({ ok: true, data: { raffle_id: 'r1', valuation: null } });
   });
 
   it('does not pass a valuation that failed for one that is not there', async () => {

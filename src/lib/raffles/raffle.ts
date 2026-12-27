@@ -1,5 +1,6 @@
 import type { Money, Person } from '@/lib/organizers/api';
 import type { PathStep } from '@/lib/organizers/copy';
+import { centsOf } from '@/lib/organizers/raffle-draft';
 
 /*
  * A raffle as the service reads it, and what comes next. Orders, payments and tickets cannot be read
@@ -8,7 +9,15 @@ import type { PathStep } from '@/lib/organizers/copy';
  */
 
 export type Minimum = { tickets: number; amount: Money };
-export type Reference = { reference_id: string; source_name: string; price: Money };
+export type Reference = {
+  reference_id: string;
+  source_name: string;
+  source_url: string;
+  price: Money;
+  captured_on: string;
+  /** `LIBOX` or `CLIENT`: the organizer can bring prices too. */
+  author_party: string;
+};
 
 export type Valuation = {
   valuation_id: string;
@@ -16,6 +25,7 @@ export type Valuation = {
   outcome: string;
   /** How far the value is from the prices. Without it nobody has decided yet. */
   deviation_bp: number | null;
+  approved_value: Money | null;
   references: Reference[];
 };
 
@@ -59,6 +69,7 @@ export type RaffleSummary = {
 export type RaffleForSale = {
   raffle_id: string;
   raffle_code: string;
+  client_id: string;
   title: string;
   status: string;
   prize_title: string;
@@ -100,7 +111,7 @@ export function attemptAfter<A, B>(fate: Fate | undefined, now: A, before: B): A
 /** For a step that can be sent again as it was. */
 export const MAYBE_DONE = 'Algo falló, y puede que ya esté hecho. Vuelve a enviarlo: no se hará dos veces.';
 
-export const ALREADY_DONE = 'La respuesta no llegó a tiempo, pero el paso ya consta como hecho.';
+export const ALREADY_DONE = 'El paso ya consta como hecho.';
 
 export const NOT_CHARGED = 'Algo falló, y todavía no se cobró nada. Vuelve a intentarlo.';
 
@@ -157,20 +168,40 @@ export function deadEnd(raffle: Raffle): string | null {
 /** The browser writes the lines of a form with CRLF. What goes out has them as they were typed. */
 export const termsOf = (content: string) => content.replaceAll('\r\n', '\n');
 
+const isOfLibox = ({ author_party }: Reference) => author_party === 'LIBOX';
+
+/** Two shops at least. The database says whether they are different and recent enough. */
+export const enoughPrices = (references: Reference[]) => references.filter(isOfLibox).length >= 2;
+
+/** The fields of a form, as they were sent. */
+export type Sent = Partial<Record<string, string>>;
+
+function isSamePrice(reference: Reference, sent: Sent) {
+  return (
+    isOfLibox(reference) &&
+    reference.price.amount === centsOf(sent.price ?? '') &&
+    (['source_name', 'source_url', 'captured_on'] as const).every((field) => reference[field] === sent[field]?.trim())
+  );
+}
+
 /** Whether what was sent is in the raffle that was read after it. */
-export function isDone(step: RaffleStep, raffle: Raffle, { content = '' }: { content?: string }): boolean {
+export function isDone(step: RaffleStep, raffle: Raffle, sent: Sent): boolean {
   switch (step) {
     case 'terms':
-      return raffle.terms?.content === termsOf(content);
+      return raffle.terms?.content === termsOf(sent.content ?? '');
     case 'affidavit':
       return raffle.affidavit_accepted;
     case 'reference':
-      // A price in the list may be another one.
-      return false;
+      return raffle.valuation?.references.some((reference) => isSamePrice(reference, sent)) ?? false;
+    case 'decision': {
+      // An approval for another amount is not the one that was sent.
+      const { outcome, approved_value } = raffle.valuation ?? {};
+      return outcome === 'APPROVED' && approved_value?.amount === centsOf(sent.approved_value ?? '');
+    }
     default: {
       const current = currentStep(raffle);
       if (current === null) return raffle.published_at !== null;
-      return STAGES.indexOf(current) > STAGES.indexOf(step === 'decision' ? 'valuation' : step);
+      return STAGES.indexOf(current) > STAGES.indexOf(step);
     }
   }
 }
@@ -191,8 +222,8 @@ export function whoseTurn(stage: Stage, people: Person[]): Person | undefined {
 }
 
 export function forSale(raffle: Management): RaffleForSale {
-  const { raffle_id, raffle_code, title, status, prize, ticket_price, ends_at, terms } = raffle;
-  return { raffle_id, raffle_code, title, status, prize_title: prize.title, ticket_price, ends_at, terms: terms?.content ?? null };
+  const { raffle_id, raffle_code, client_id, title, status, prize, ticket_price, ends_at, terms } = raffle;
+  return { raffle_id, raffle_code, client_id, title, status, prize_title: prize.title, ticket_price, ends_at, terms: terms?.content ?? null };
 }
 
 function pathOf<Id extends string>(labels: [Id, string][], current: Id | null): PathStep<Id>[] {
@@ -224,6 +255,9 @@ export function rafflePath(raffle: Raffle): PathStep<RafflePathId>[] {
   // It left the path before being published, and nobody says where.
   return path.map((one) => (one.id === 'draft' ? one : { ...one, state: 'todo' }));
 }
+
+/** Whether there is something to go on with, also when the raffle sells no more. */
+export const hasPurchase = (purchase?: Purchase) => Boolean(purchase?.attempt || purchase?.order || purchase?.settled);
 
 export type PurchasePathId = 'identity' | 'rules' | 'reserve' | 'pay';
 /** Paying takes two: opening the payment, and charging it once its reference is kept. */

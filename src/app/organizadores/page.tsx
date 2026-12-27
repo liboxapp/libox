@@ -36,7 +36,7 @@ export default async function OrganizersPage() {
       ) : (
         <EmptyList staff={person.staff} />
       )}
-      {!person.staff && <TabRaffles />}
+      {!person.staff && <TabRaffles own={organizers.data.map(({ client_id }) => client_id)} />}
     </div>
   );
 }

@@ -223,9 +223,11 @@ function Settled({ raffle, purchase, again }: { raffle: RaffleForSale; purchase:
           La venta termina el {limaDateTime(raffle.ends_at)}. El número de cada boleto todavía no se puede mostrar.
         </p>
       </Ticket>
-      <Button variant="outline" onClick={again} className="w-full sm:w-auto sm:justify-self-start">
-        Comprar más boletos
-      </Button>
+      {raffle.status === 'ACTIVE' && (
+        <Button variant="outline" onClick={again} className="w-full sm:w-auto sm:justify-self-start">
+          Comprar más boletos
+        </Button>
+      )}
     </div>
   );
 }
