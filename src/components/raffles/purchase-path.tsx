@@ -50,19 +50,18 @@ type Props = {
   now: string;
 };
 
-/**
- * An answer next to what the page read after it, which may be newer. `null` when the page already says
- * how the purchase is.
- */
+/** Whether the answer is about this order. The one of a reservation is told by its trace. */
+function isAbout(answer: Answer | null, { order_id, order_trace_id }: Order): boolean {
+  if (answer?.step === 'pay') return order_id === answer.order;
+  return answer?.step === 'reserve' && order_trace_id === answer.trace;
+}
+
+/** What the page read after an answer may be newer. `null` when the page says by itself how the purchase is. */
 function settled(answer: Answer | null, orders: Order[]): Answer | null {
-  if (answer?.step === 'reserve') {
-    const order = orders.find(({ order_trace_id }) => order_trace_id === answer.trace);
-    if (!order) return answer;
-    return isLive(order) ? { ...answer, ok: true, message: RESERVED, fate: undefined } : null;
-  }
-  if (answer?.step !== 'pay' || answer.ok) return answer;
-  const order = orders.find(({ order_id }) => order_id === answer.order);
-  return order && !isLive(order) ? { ...answer, fate: undefined, ...outcomeOf(order) } : answer;
+  const order = orders.find((one) => isAbout(answer, one));
+  if (!answer || !order) return answer;
+  if (answer.step === 'reserve') return isLive(order) ? { ...answer, ok: true, message: RESERVED, fate: undefined } : null;
+  return isLive(order) ? answer : { ...answer, fate: undefined, ...outcomeOf(order) };
 }
 
 export function PurchasePath({ raffle, person, orders, documents, now }: Props) {
@@ -110,8 +109,8 @@ export function PurchasePath({ raffle, person, orders, documents, now }: Props) 
   );
   const answer = settled(answered, orders);
 
-  /** What was just being paid goes first: its answer is not to be read as the one of another purchase. */
-  const isAnswered = ({ order_id }: Order) => answer?.step === 'pay' && order_id === answer.order;
+  /** What was just answered goes first: it is not to be read as the answer of another purchase. */
+  const isAnswered = (order: Order) => isAbout(answered, order);
   const lives = orders.filter(isLive);
   const live = lives.find((order) => isAnswered(order) && isPayable(order)) ?? lives.find(isPayable) ?? lives.at(0);
   const paid = orders.filter(({ purchase_state }) => purchase_state === 'PAID');
@@ -145,31 +144,38 @@ export function PurchasePath({ raffle, person, orders, documents, now }: Props) 
 
   /** The payment that was just answered, unless something else on the page says it. */
   const paying = answer?.step === 'pay' && ![...lives, ...stuck].some(isAnswered) ? answer : null;
-  const left = lives.find((order) => isAnswered(order) && order !== live);
-  const ended = !live && last && !isAnswered(last) ? howItEnded(last) : null;
-  const told = (paying || left || stuck.length > 0 || ended) && (
+  const others = lives.filter((order) => order !== live);
+  const left = others.filter((order) => !isPayable(order));
+  const madeBefore = answered?.step === 'reserve' ? orders.find((order) => isAnswered(order) && !isLive(order)) : undefined;
+  const past = madeBefore ?? (live ? undefined : last);
+  const ended = past && past.order_id !== paying?.order ? howItEnded(past) : null;
+  /** The page was read after sending it, and it is not there. */
+  const isUnfound = attempt !== null && !pending;
+  const unfound = isUnfound && <Notice>Tu reserva de {ticketsText(attempt.quantity)} no consta, y por ella no se cobró nada.</Notice>;
+  const told = (paying || left.length > 0 || stuck.length > 0 || ended || (live && isUnfound)) && (
     <>
       {paying && <AnswerTo answer={paying} steps={['pay']} focus />}
-      {left && unpayable(left)}
+      {left.map(unpayable)}
       {stuck.map((order) => (
         <Stuck key={order.order_id} order={order} focus={isAnswered(order)} code={isAnswered(order) ? answer?.code : undefined} />
       ))}
-      {ended && <p className="text-muted-foreground">{ended}</p>}
+      {ended && (madeBefore ? <Notice focus>{ended}</Notice> : <p className="text-muted-foreground">{ended}</p>)}
+      {live && unfound}
     </>
   );
 
   // Buying again is not offered to whoever paid and got nothing.
   const canBuy = isOnSale && stuck.length === 0;
-  const isBuying = canBuy && (!bought || after === bought.order_id || (attempt !== null && !isAnswered(bought)));
+  const isBuying = canBuy && (!bought || after === paid[0].order_id || (attempt !== null && !isAnswered(bought)));
   if (!live && !isBuying) {
     const buyMore = () => {
       focusNextStep();
-      setAfter(bought?.order_id ?? null);
+      setAfter(paid.at(0)?.order_id ?? null);
     };
     return (
       <div className="grid gap-8">
         {told}
-        {attempt && !paying?.ok ? <Notice>Tu reserva no consta, y no se cobró nada.</Notice> : said('reserve')}
+        {(!paying?.ok && unfound) || said('reserve')}
         {bought && <Bought raffle={raffle} order={bought} buyMore={canBuy ? buyMore : undefined} />}
       </div>
     );
@@ -254,7 +260,7 @@ export function PurchasePath({ raffle, person, orders, documents, now }: Props) 
               : reserved_until && `Reservados hasta las ${limaTime(reserved_until)}.`}
             {bought && ' Es otra compra, aparte de la que ya pagaste.'}
             {!bought && stuck.length > 0 && ' Es otra compra, aparte de la que se cobró sin boletos.'}
-            {lives.length > 1 && ' Tienes además otra reserva sin pagar en este sorteo.'}
+            {others.some(isPayable) && ' Tienes además otra reserva sin pagar en este sorteo.'}
           </span>
         </p>
         {isAnswered(order) && said('pay')}
@@ -278,7 +284,7 @@ export function PurchasePath({ raffle, person, orders, documents, now }: Props) 
               identity?.ok && <Notice ok>{identity.message}</Notice>
             ),
           documents: step === 'documents' ? documentsStep() : said('documents'),
-          reserve: step === 'reserve' ? reserveStep() : said('reserve'),
+          reserve: step === 'reserve' ? reserveStep() : !isUnfound && said('reserve'),
           pay: live && payStep(live),
         }}
       />
