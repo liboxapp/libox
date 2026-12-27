@@ -26,7 +26,7 @@ para que lo use alguien de verdad.
 | **Contrato V22.** Seis huecos en el [organizador](../superpowers/specs/2026-12-26-mvp1-organizador-design.md#huecos-del-contrato-v22) y cuatro en el [sorteo](../superpowers/specs/2026-12-26-mvp1-sorteo-design.md#huecos-del-contrato-v22) | Una versión nueva del contrato | Diego y Adrián |
 | **Superficie de Adrián.** AD-12 cubre parte de estas pantallas y él tiene un cliente tipado sobre el contrato | Decidir cuál se queda; aquí no se tocó lo suyo | Diego y Adrián |
 | **Esquema.** La base se arma con carpetas que no están en el repositorio, así que esto solo arranca donde estén | Integrar el esquema como migraciones | Diego: D1 |
-| **Integrar la rama.** El CI rechaza todo cambio en `src/` y en la configuración | Levantar el congelamiento: [parche y advertencia](parches-mvp1-20261226/README.md) | Diego |
+| **Regla y guard locales.** El CI ya no congela `src/`, pero la regla y el guard sí | El último paso de [los parches](parches-mvp1-20261226/README.md) | Diego |
 | **Despliegue** | Lo anterior, y subir Next.js (abajo) | Diego |
 
 ## Antes de desplegar: subir Next.js
