@@ -1,0 +1,724 @@
+diff --git a/.claude/agents/revisor-pr.md b/.claude/agents/revisor-pr.md
+index 3e41090..1a0b2b0 100644
+--- a/.claude/agents/revisor-pr.md
++++ b/.claude/agents/revisor-pr.md
+@@ -1,6 +1,6 @@
+ ---
+ name: revisor-pr
+-description: Revisa un Pull Request del repo Libox contra CONTRIBUTING.md y las rules del OS — convención de commits, correo de autoría, trailers de IA, links relativos, frontmatter, y que no toque el canon in-place ni src/ congelado. Solo lee. Úsalo cuando un PR esté listo para que Diego lo integre.
++description: Revisa un Pull Request del repo Libox contra CONTRIBUTING.md y las rules del OS — convención de commits, correo de autoría, trailers de IA, links relativos, frontmatter, y que no toque el canon in-place ni el código reservado a Diego. Solo lee. Úsalo cuando un PR esté listo para que Diego lo integre.
+ tools: Read, Grep, Glob, Bash
+ disallowedTools: Write, Edit, MultiEdit
+ model: opus
+@@ -15,8 +15,8 @@ Lista de comprobación (marca cada punto como pasa / falla con evidencia):
+ 2. Cuerpo del PR con secciones Qué / Por qué / Verificación y sin menciones a la herramienta.
+ 3. Ningún archivo `_V<n>` existente de `docs/linea-base/` modificado; si hay versión nueva,
+    el mismo PR actualiza `BASELINE` en `verify_corpus.py` y el Registro Maestro (CD-11).
+-4. Nada bajo `src/` ni en la config del scaffold mientras exista `.claude/rules/src-congelado.md`
+-   (excepto `src/**/CLAUDE.md`), salvo que el PR declare la válvula de escape y el motivo.
++4. Si el PR no lo abre Diego (`@DianCotrina`), solo cambia lo que admite
++   `.claude/rules/src-congelado.md`: el código está reservado.
+ 5. Docs: frontmatter completo, links relativos que resuelven, español, sin "Sortibox"/"ALAZAR"
+    fuera de la regla de naming y de `docs/archive/`.
+ 6. Si toca `scripts/hooks/` o `.claude/settings.json`: tests presentes y `hooks.yml` verde.
+diff --git a/.claude/rules/revision-humana.md b/.claude/rules/revision-humana.md
+index 3ec7e82..ed6c2a2 100644
+--- a/.claude/rules/revision-humana.md
++++ b/.claude/rules/revision-humana.md
+@@ -12,7 +12,7 @@ hasta que él la vuelva a activar explícitamente.
+   de dueños, sin aprobación obligatoria del último push ni revisores requeridos.
+ - Conservar CI obligatorio, pruebas y revisiones automatizadas.
+ - La suspensión afecta revisión, no implementación: sigue prohibida la generación
+-  asistida del código de las cinco zonas críticas. Tampoco levanta el freeze
++  asistida del código de las cinco zonas críticas. Tampoco abre el código reservado
+   ni autoriza editar el corpus in-place.
+ 
+ Esta instrucción operativa posterior prevalece sobre referencias a revisión
+diff --git a/.claude/rules/src-congelado.md b/.claude/rules/src-congelado.md
+index 85040c4..9005ed5 100644
+--- a/.claude/rules/src-congelado.md
++++ b/.claude/rules/src-congelado.md
+@@ -1,6 +1,10 @@
+ ---
+ paths:
+   - "src/**"
++  - "backend/**"
++  - "e2e/**"
++  - "local/**"
++  - "Makefile"
+   - "package.json"
+   - "package-lock.json"
+   - "next.config.ts"
+@@ -10,20 +14,26 @@ paths:
+   - "postcss.config.mjs"
+ ---
+ 
+-# Scaffold congelado — ASS-002 abierto
++# Código reservado a Diego y sus sesiones
+ 
+-El canon (L3 V7 §0.3) fija **.NET 8** como runtime; ADR Z.6 y el scaffold real son
+-**Next.js**. La derogación de facto de Z.6 no fue ratificada por los socios
+-(ASS-002, doc 20 de Outline). Hasta que se cierre:
++Decisión de Diego del 2026-12-27. Sustituye al congelamiento hasta D1; el archivo conserva su
++nombre porque otros documentos lo enlazan. Diego (`@DianCotrina`) escribe el código de la
++aplicación: `src/`, `backend/`, `e2e/`, `local/` y la configuración de la raíz.
+ 
+-- **No crear ni extender código** bajo `src/` ni tocar la configuración del scaffold.
+-  El guard `guard_edit.py` (E2) bloquea cualquier escritura en estas rutas.
+-  `src/**/CLAUDE.md` queda exento: es documentación, no código.
+-- **Excepciones admitidas:** fixes al PR #15 ya abierto y cambios que exija el CI.
+-  Válvula de escape: `LIBOX_DESCONGELAR_SRC=1` en el entorno o en `env` de
+-  `.claude/settings.local.json`, solo para esa sesión y con acuerdo explícito.
+-- **Cómo se levanta el freeze:** el PR que cierre ASS-002 (nueva versión de L3 o
+-  registro de la ratificación) borra este archivo y la constante `FROZEN_PREFIX` /
+-  `FROZEN_FILES` de `scripts/hooks/guard_edit.py` (con sus tests), y actualiza
+-  `src/CLAUDE.md`. Ese mismo PR puede añadir la capa `dev` del OS (agentes
+-  ejecutor/tester/depurador).
++- **Cómo se sabe si una sesión es suya:** Diego fija `LIBOX_DESCONGELAR_SRC=1` en su equipo, en
++  `.claude/settings.local.json`, que no se sube. Si no está, la sesión no lo es.
++- **Las demás sesiones y agentes no crean ni cambian código.** Codex tampoco, salvo en el equipo
++  de Diego y a petición suya. Si hace falta un cambio, se le entrega como parche o descripción en
++  `docs/` o en Outline. No se activa la variable, no se pide que se active y no se busca otra vía.
++- **Qué lo hace cumplir:** el guard E2 (`guard_edit.py`) en Claude Code, y en GitHub el check
++  `protected-paths`. Un PR de otra cuenta solo puede cambiar `README.md`, los dos archivos que
++  escribe release-please y los documentos de `docs/` (texto, imágenes y ofimática). Quedan fuera
++  `docs/linea-base/`, el SQL, la configuración y los `CLAUDE.md` y `AGENTS.md`.
++- **Límites:** Codex no ejecuta los guards, y cualquiera puede activar la variable en su equipo.
++  El check distingue cuentas, no personas: cada uno trabaja con la suya. Un PR ajeno que toque
++  `.github/` podría publicar otro check con el mismo nombre: no te fíes del verde y mira el diff.
++- `src/**/CLAUDE.md` queda exento del guard: es documentación. El check no lo exime.
++
++Reservar no autoriza a generar código de las [zonas sin generación asistida](zonas-sin-ia.md) ni a
++editar `docs/linea-base/`. La emisión conjunta, el acta y D1 siguen pendientes. Solo Diego cambia
++esta regla. Quién más escribe, por ejemplo en el frente de Adrián, lo acuerdan los dos.
+diff --git a/.claude/rules/zonas-sin-ia.md b/.claude/rules/zonas-sin-ia.md
+index edbcb79..bfa3e6c 100644
+--- a/.claude/rules/zonas-sin-ia.md
++++ b/.claude/rules/zonas-sin-ia.md
+@@ -38,5 +38,5 @@ Claude puede redactar el código que cierra INV-01, INV-36, RN-45, RN-96, RN-147
+ e INV-25 (refutaciones R-14, R-15, R-16, R-10, R-04 y R-12 de la batería V18).
+ Diego confirma cada cambio antes de integrarlo. Cada regla se cierra cuando su
+ refutación imprime NO REPRODUCIDO y la batería sigue en verde en PostgreSQL 16
+-y 17. No se extiende a otras reglas ni zonas, ni levanta los congelamientos de
+-src/ y docs/linea-base/.
++y 17. No se extiende a otras reglas ni zonas, ni abre el código reservado a
++Diego ni levanta el congelamiento de docs/linea-base/.
+diff --git a/.github/workflows/protected-paths.yml b/.github/workflows/protected-paths.yml
+index 63e1e74..cfc89a2 100644
+--- a/.github/workflows/protected-paths.yml
++++ b/.github/workflows/protected-paths.yml
+@@ -4,6 +4,7 @@ name: protected-paths
+ # con pull_request_target. No secrets, cachés ni artefactos provenientes del PR.
+ on:
+   pull_request_target:
++    branches: [main]
+     types: [opened, synchronize, reopened, ready_for_review, edited]
+ 
+ permissions:
+@@ -45,4 +46,5 @@ jobs:
+           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+           POLICY_SCRIPT: ${{ matrix.script }}
++          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+         run: python3 "scripts/ci/$POLICY_SCRIPT" --base "$BASE_SHA" --head "$HEAD_SHA"
+diff --git a/AGENTS.md b/AGENTS.md
+index a2a6350..37f5f65 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -37,10 +37,10 @@ Toda operación debe ser auditable, con mayor detalle en las sensibles.
+ Supabase Pro + Trigger.dev + Vercel Pro (frontend) confirmados en C1; la
+ migración completa en PostgreSQL 17 sigue por validar. Emisión conjunta
+ (L3 V22, numeración rev6; [decisión del 28/10](docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-28.md))
+-y levantamiento del freeze pendientes.
++y D1 pendientes. El código de la aplicación está reservado a Diego y sus sesiones: no lo
++cambies salvo que él te lo pida en la conversación ([regla](.claude/rules/src-congelado.md)).
+ Detalle: [decisión C1](docs/superpowers/specs/2026-09-30-r0-c1-design.md).
+ Lee el [programa de R0](docs/superpowers/specs/2026-09-25-habilitar-r0-design.md).
+-La mención de ASS-002 abierto en la regla antigua no revoca la ratificación.
+ 
+ Los hooks de `.claude/settings.json` no se ejecutan automáticamente en Codex.
+ No asumas que sus guards bloquean tus herramientas: aplica las mismas reglas
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 2927397..8479523 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -7,8 +7,8 @@ Guía para Claude Code en este repositorio. Es un puntero: la verdad vive en `do
+ **Libox** es un marketplace web de sorteos digitales con boleto pagado, bajo regulación
+ peruana. El repo contiene (1) el **corpus canónico** en `docs/linea-base/`, gobernado por el
+ Registro Maestro V6 (si un documento no figura en su §1, no rige) y verificado por
+-`verify_corpus.py` (CD-10: cero fallos), y (2) un scaffold Next.js en `src/` que está
+-**congelado** hasta la emisión conjunta (L3 V22, numeración rev6, [decisión del 28/10](docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-28.md)), el acta y la transición de D1. El backend es **Go**
++`verify_corpus.py` (CD-10: cero fallos), y (2) el código de la aplicación,
++en `backend/` y `src/`, **reservado a Diego y sus sesiones** ([regla](.claude/rules/src-congelado.md)). Siguen pendientes la emisión conjunta (L3 V22, numeración rev6, [decisión del 28/10](docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-28.md)), el acta y la transición de D1. El backend es **Go**
+ (D-10, 2026-10-02), monolito modular; el frontend sigue en Next.js y TypeScript.
+ Ver la [adaptación a Go](docs/superpowers/specs/2026-10-02-r0-backend-go-design.md) y el
+ [programa de R0](docs/superpowers/specs/2026-09-25-habilitar-r0-design.md).
+@@ -55,9 +55,9 @@ y la [decisión de stack](docs/superpowers/specs/2026-10-02-stack-go-frontend-ts
+ - **Línea base congelada** (CD-07): los docs de `docs/linea-base/` no se editan in-place;
+   se emite versión nueva con `/libox-versionar-doc` o el hallazgo va a
+   `/libox-registrar-hallazgo`. Ver `.claude/rules/linea-base.md`.
+-- **`src/` congelado** hasta D1: no crear ni extender código. El texto antiguo de
+-  `.claude/rules/src-congelado.md` no reabre la decisión de lenguaje; su bloqueo
+-  sigue activo y el CI consulta la regla de la rama base.
++- **Código reservado a Diego y sus sesiones** (`src/`, `backend/`, `e2e/`, `local/` y la
++  configuración): las demás sesiones no lo crean ni lo cambian, y le entregan un parche. Ver
++  `.claude/rules/src-congelado.md`. El CI rechaza los PR de otras cuentas que lo toquen.
+ - **Zonas sin generación asistida:** aplicar `.claude/rules/zonas-sin-ia.md`, con la
+   [excepción del 19/12](docs/superpowers/specs/c1-l3-v8/decisiones-2026-12-19.md): los
+   agentes redactan el SQL de zona de los módulos y Diego confirma cada módulo. El
+diff --git a/CONTRIBUTING.md b/CONTRIBUTING.md
+index 31fefee..6a0747f 100644
+--- a/CONTRIBUTING.md
++++ b/CONTRIBUTING.md
+@@ -82,7 +82,7 @@ Los ocho checks obligatorios están activos desde A1:
+ | `markdownlint`, `links` | Documentación y enlaces locales |
+ | `verify` | Coherencia del corpus |
+ | `test (3.9)`, `test (3.12)` | Hooks y políticas de CI |
+-| `protected-paths`, `commit-policy` | Canon y autoría desde código de la base |
++| `protected-paths`, `commit-policy` | Canon, código reservado a Diego y autoría, desde código de la base |
+ 
+ Por instrucción explícita de Diego, `required_approving_review_count` sigue en
+ cero y la revisión obligatoria de CODEOWNERS está desactivada. Solo Diego puede
+@@ -107,9 +107,9 @@ L3 V7 sigue siendo el canon registrado en el repositorio; su runtime .NET es la
+ discrepancia que resolverá la emisión conjunta (L3 V22, numeración rev6). El nombre
+ «L3 V8» quedó retirado el
+ [2026-10-28](docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-28.md). La ratificación
+-no autoriza editar V7 ni levantar el freeze. D1 requiere la emisión conjunta y el acta
+-de aceptación (ACT-R6-01), CI de código y una transición revisada de la política
+-que actualmente protege la regla de freeze desde la rama base. La base de trabajo
++no autoriza editar V7. D1 requiere la emisión conjunta y el acta de aceptación
++(ACT-R6-01) y CI de código. El código está
++[reservado a Diego y sus sesiones](.claude/rules/src-congelado.md). La base de trabajo
+ posterior está fuera del repositorio: ver «Dos líneas base» en [CLAUDE.md](CLAUDE.md).
+ 
+ ### Reglas de backend independientes del proveedor
+diff --git a/docs/desarrollo/pruebas-pendientes-rev6.md b/docs/desarrollo/pruebas-pendientes-rev6.md
+index eb7b83f..4494f72 100644
+--- a/docs/desarrollo/pruebas-pendientes-rev6.md
++++ b/docs/desarrollo/pruebas-pendientes-rev6.md
+@@ -56,7 +56,7 @@ Esta nota no emite una nueva versión del canon ni acredita el cierre de los hal
+   sigue vigente; la segunda firma de T-14 es un control del producto.
+ - Los fixtures monetarios se validarán contra el contrato antes de implementar
+   las pruebas. Esta nota no fija tasas, fórmulas, redondeos ni conciliaciones nuevas.
+-- Se conserva el [freeze del scaffold](../../.claude/rules/src-congelado.md).
++- Se conserva el [código reservado a Diego](../../.claude/rules/src-congelado.md).
+ 
+ ## Matriz de pruebas unitarias pendientes
+ 
+diff --git a/docs/desarrollo/r612-resorteo-estados-permisos.md b/docs/desarrollo/r612-resorteo-estados-permisos.md
+index 2b463d1..466caf4 100644
+--- a/docs/desarrollo/r612-resorteo-estados-permisos.md
++++ b/docs/desarrollo/r612-resorteo-estados-permisos.md
+@@ -105,7 +105,7 @@ de cumplimiento previsto: no se reemplaza por una etiqueta de riesgo sin resolve
+ Diego conserva la propiedad humana del motor, admisión de re-sorteo y controles
+ protegidos. Ejecutor y fecha por designar. La revisión humana obligatoria sigue
+ suspendida hasta una instrucción expresa; esta aprobación no la reactiva ni levanta
+-el freeze del scaffold o del corpus. No se genera código ni se ejecutan pruebas ahora.
++la reserva del código ni el congelamiento del corpus. No se genera código ni se ejecutan pruebas ahora.
+ 
+ Durante desarrollo se verifican las cuatro causas válidas e inválidas, transición
+ a los dos estados nuevos, permisos, bloqueos por controversia, rutas por `DISPUTED`,
+diff --git a/docs/equipo/modulo-en-turno.md b/docs/equipo/modulo-en-turno.md
+index fdfd2ca..86aef6f 100644
+--- a/docs/equipo/modulo-en-turno.md
++++ b/docs/equipo/modulo-en-turno.md
+@@ -127,11 +127,11 @@ El tablero de Outline sigue al día, como pide la regla de
+ 
+ ## Lo que no cambia
+ 
+-Las zonas sin generación asistida, el congelamiento de `docs/linea-base/` y de `src/` hasta
+-D1, la autoridad de Adrián sobre el negocio y la marca de lo legal hasta que lo ratifique el
++Las zonas sin generación asistida, el congelamiento de `docs/linea-base/`, el código
++reservado a Diego, la autoridad de Adrián sobre el negocio y la marca de lo legal hasta que lo ratifique el
+ abogado. La excepción del 19/12 alcanza solo al SQL de zona de los módulos, con la
+-confirmación de Diego módulo a módulo: no alcanza al código Go ni levanta los
+-congelamientos.
++confirmación de Diego módulo a módulo: no alcanza al código Go ni levanta el
++congelamiento.
+ 
+ ## Evidencia y estado
+ 
+diff --git a/docs/equipo/onboarding.md b/docs/equipo/onboarding.md
+index 781684a..5e547d0 100644
+--- a/docs/equipo/onboarding.md
++++ b/docs/equipo/onboarding.md
+@@ -36,7 +36,7 @@ funcionando. Tiempo estimado: ~30 minutos.
+   escritorio o extensión del IDE).
+ - [ ] Abre el repo con Claude Code. El **sistema operativo de IA** está
+   versionado y se aplica solo: reglas por ruta, guards (co-autoría, push a
+-  `main`, canon in-place, `src/` congelado, naming), skills `libox-*`, agentes
++  `main`, canon in-place, código reservado a Diego, naming), skills `libox-*`, agentes
+   y plugins del equipo. En el primer arranque acepta la instalación de los
+   plugins y del marketplace `context-mode` cuando Claude Code lo pida. Cada
+   sesión empieza con el digest de actividad y el bloque "Estado del OS de IA".
+@@ -57,9 +57,8 @@ funcionando. Tiempo estimado: ~30 minutos.
+    Commits en español, flujo de PRs, reglas de ingeniería duras.
+ 4. [`CLAUDE.md`](../../CLAUDE.md) (raíz) — reglas firmes y punteros.
+ 5. [`estilo-documentacion.md`](estilo-documentacion.md) — cómo se escribe.
+-6. [`src/CLAUDE.md`](../../src/CLAUDE.md) — reglas de código para cuando se
+-   levante el congelamiento de `src/` (emisión conjunta, acta y D1; ver
+-   [`CLAUDE.md`](../../CLAUDE.md)).
++6. [`src/CLAUDE.md`](../../src/CLAUDE.md) — reglas de código. De momento solo lo
++   escriben Diego y sus sesiones ([regla](../../.claude/rules/src-congelado.md)).
+ 7. Los 8 ADRs históricos de [`docs/archive/decisions/`](../archive/decisions/README.md)
+    — contexto de las decisiones; no se reabren sin evidencia nueva.
+ 
+diff --git a/docs/equipo/sistema-operativo-ia.md b/docs/equipo/sistema-operativo-ia.md
+index 98fc57e..18fae16 100644
+--- a/docs/equipo/sistema-operativo-ia.md
++++ b/docs/equipo/sistema-operativo-ia.md
+@@ -17,7 +17,7 @@ guards, skills y agentes. Diseño completo en el
+ 
+ | Capa | Dónde vive | Qué hace |
+ |---|---|---|
+-| Contexto | [`CLAUDE.md`](../../CLAUDE.md) (raíz) · `.claude/rules/*.md` | Lo que toda sesión sabe. Las rules con `paths:` se inyectan solo al tocar su zona: `linea-base.md` (canon), `docs.md`, `src-congelado.md` (hasta D1), `git.md`. |
++| Contexto | [`CLAUDE.md`](../../CLAUDE.md) (raíz) · `.claude/rules/*.md` | Lo que toda sesión sabe. Las rules con `paths:` se inyectan solo al tocar su zona: `linea-base.md` (canon), `docs.md`, `src-congelado.md` (código reservado a Diego), `git.md`. |
+ | Enforcement | `.claude/settings.json` → `scripts/hooks/*.py` | Guards locales heurísticos; CI obligatorio es la barrera común. Tests en `scripts/hooks/tests/`, CI en `hooks.yml`. Hookify se conserva como segunda línea. |
+ | Capacidades | `.claude/skills/libox-*` · `.claude/agents/*.md` | Procedimientos invocables y subagentes especializados. |
+ | Manual | `docs/equipo/` | Este documento, el [estilo](estilo-documentacion.md) y el [onboarding](onboarding.md). |
+@@ -26,7 +26,7 @@ guards, skills y agentes. Diseño completo en el
+ ## Cómo trabaja una sesión
+ 
+ 1. Al arrancar, dos hooks imprimen el digest de actividad del equipo y el estado del OS
+-   (rama, freeze de `src/`, `verify_corpus`). El estado usa el `cwd` de la sesión: en un
++   (rama, reserva del código, `verify_corpus`). El estado usa el `cwd` de la sesión: en un
+    worktree informa su rama y su verificador, no los del checkout principal.
+    `verify_corpus` cubre `docs/linea-base`, no los paquetes `revN` que viven fuera del repo.
+ 2. Lee [`docs/README.md`](../README.md); identifica la zona que vas a tocar. La rule de
+@@ -71,7 +71,7 @@ veredicto aprobar/cambios).
+ | B4 | commit con correo fuera de `@liboxapp.com` | `git config user.email <tu>@liboxapp.com`. |
+ | B5 | `gh pr merge`, `gh pr review --approve` y la integración o aprobación de un PR por `gh api` | Ninguna: integra Diego. |
+ | E1 | editar in-place un archivo `_V<n>` existente del canon | `LIBOX_PERMITIR_INPLACE=1` (solo con acuerdo explícito). |
+-| E2 | escribir fuera del allowlist de documentación/infraestructura durante el freeze C2/D1; incluye `src/**`, scaffold y `vitest.config.ts`; `src/**/CLAUDE.md` exento | `LIBOX_DESCONGELAR_SRC=1` solo con autorización; no exime CI. |
++| E2 | escribir fuera del allowlist de documentación/infraestructura: el código está [reservado a Diego y sus sesiones](../../.claude/rules/src-congelado.md); incluye `src/**`, `backend/**` y la configuración; `src/**/CLAUDE.md` exento | `LIBOX_DESCONGELAR_SRC=1`, que solo fija Diego en su equipo; no exime CI. |
+ | E3 | escribir Sortibox/ALAZAR en contenido nuevo fuera de los archivos que enuncian la regla (`CLAUDE.md`, `CONTRIBUTING.md`, `.claude/rules\|agents\|skills`, `docs/equipo`, `docs/superpowers`) y de `docs/archive/` | `LIBOX_PERMITIR_LEGACY=1` (solo con acuerdo explícito). |
+ | E4 | modificar `scripts/hooks/`, `scripts/ci/`, `scripts/audit/`, `.claude/rules`, `.claude/agents`, `.claude/skills`, `.github/`, `scripts/team_digest.py`, `scripts/team-digest.sh`, las reglas hookify o los settings. No cubre `verify_corpus.py` ni `CLAUDE.md` | `LIBOX_EDITAR_OS=1`, con autorización y aviso en stderr. |
+ | E5 | sobrescribir un informe existente bajo `docs/audits/<run-id>/` | Ninguna; crear otro intento. Excluye manifest, checks y codex-prompt. |
+@@ -111,7 +111,7 @@ correcciones con prueba entraron el 2026-12-13; estos límites siguen abiertos.
+   Las herramientas MCP no pasan por ningún guard.
+ - **Fuera del repositorio no hay guards.** Los paquetes `LIBOX_LINEA_BASE_INTEGRADA_revN`
+   viven en una carpeta local y E1 no los protege.
+-- **CI no vigila las rutas de E4.** `protected-paths` cubre el canon; para hooks,
++- **CI vigila las rutas de E4 solo en los PR de otras cuentas.** En los de Diego, para hooks,
+   reglas, agentes y workflows la única barrera es local.
+ 
+ Por eso la barrera común es el CI y la decisión de integrar, que es de Diego.
+@@ -141,10 +141,10 @@ Si algo valioso aparece en la memoria personal, se promueve a `docs/` por PR.
+ ## Capa `dev` pendiente (C2/D1)
+ 
+ El backend es Go (D-10) y el frontend TypeScript con
+-[ACT-R6-07](#act-r6-07-nextjs-16-y-turbopack). Tras la emisión conjunta (L3 V22, [decisión del 28/10](../superpowers/specs/c1-l3-v8/decisiones-2026-10-28.md)) y el acta, el PR de D1 retira
+-`.claude/rules/src-congelado.md` y las constantes `FROZEN_*` de `guard_edit.py`, actualiza
++[ACT-R6-07](#act-r6-07-nextjs-16-y-turbopack). Tras la emisión conjunta (L3 V22, [decisión del 28/10](../superpowers/specs/c1-l3-v8/decisiones-2026-10-28.md)) y el acta, el PR de D1 actualiza
+ `src/CLAUDE.md` y añade agentes `ejecutor-feature`, `tester` y `depurador` más una rule de
+-desarrollo para `src/`. Este trabajo del harness no levanta el freeze.
++desarrollo para `src/`. Desde el 2026-12-27 el código no está congelado, sino
++[reservado a Diego y sus sesiones](../../.claude/rules/src-congelado.md).
+ 
+ ## ACT-R6-07: Next.js 16 y Turbopack
+ 
+@@ -168,7 +168,7 @@ y en [pendientes y decisiones técnicas Rev6](https://liboxapp.getoutline.com/do
+   [decisiones del 12/10](../superpowers/specs/c1-l3-v8/decisiones-2026-10-12.md).
+ 
+ Es una decisión aprobada documentada en el OS AI; no emite el canon, completa D1
+-ni levanta el [freeze del scaffold](../../.claude/rules/src-congelado.md).
++ni abre el [código reservado a Diego](../../.claude/rules/src-congelado.md).
+ Todo agente que retome implementación debe conservar estas restricciones.
+ 
+ ## ACT-R6-10: flujo y pruebas pendientes
+@@ -179,7 +179,7 @@ y pidió conservarlo como trabajo pendiente de pruebas unitarias. Consultar el
+ H22-06/H22-07: contiene el flujo aprobado y los IDs de pruebas unitarias e integración.
+ Implementación y pruebas siguen **PENDIENTES**; los unitarios no acreditan el control
+ en BD. Diego es el responsable humano de las zonas protegidas; ejecutor y fecha,
+-por confirmar. El registro no levanta el freeze ni emite el canon.
++por confirmar. El registro no abre el código reservado ni emite el canon.
+ 
+ ## ACT-P08: flujo actual y recorridos
+ 
+@@ -188,7 +188,7 @@ El [flujo end-to-end rev6](../flujos/flujo-end-to-end.md) sustituye el diagrama
+ Tiene seis recorridos y casos E2E-P08-01 a E2E-P08-06 en el
+ [registro de pruebas](../desarrollo/pruebas-pendientes-rev6.md#act-p08-pruebas-del-flujo-completo).
+ Es una guía documental con pendientes explícitos; no acredita implementación,
+-no emite el canon ni levanta el freeze. Usarlo antes de retomar Desarrollo.
++no emite el canon ni abre el código reservado. Usarlo antes de retomar Desarrollo.
+ El [delivery aprobado](../flujos/delivery-premios-rev6.md), ACT-R6-14, conserva
+ recorrido, modalidades, evidencia, transición de servicios/registrables y segunda
+ firma registrable; diseño visual, implementación y pruebas siguen pendientes.
+@@ -200,7 +200,7 @@ Por solicitud de Diego del 2026-10-18, consultar el [plan por regla](../desarrol
+ [alcance de entrega/manifiesto](../desarrollo/alcance-entrega-tecnica-rev6.md).
+ R6-15 tiene operación y privacidad aprobadas; ejecutores, cobertura, configuración
+ efectiva y pruebas se concretan antes de operar y durante desarrollo.
+-No generar código de zonas protegidas ni interpretar este plan como emisión o fin del freeze.
++No generar código de zonas protegidas ni interpretar este plan como emisión o apertura del código reservado.
+ 
+ ## Auditoría compartida
+ 
+diff --git a/docs/flujos/flujo-end-to-end.md b/docs/flujos/flujo-end-to-end.md
+index 672038d..b5f7f6f 100644
+--- a/docs/flujos/flujo-end-to-end.md
++++ b/docs/flujos/flujo-end-to-end.md
+@@ -113,7 +113,7 @@ Diseño visual y desarrollo siguen pendientes; ACT-P08 mantiene su cierre docume
+ 
+ La titularidad de fondos y los requisitos legales se cierran en sus acciones;
+ este diagrama no fija custodio ni sustituye el dictamen `[LEGAL→ABOGADO]`.
+-El [freeze del scaffold](../../.claude/rules/src-congelado.md) y las
++El [código reservado a Diego](../../.claude/rules/src-congelado.md) y las
+ [zonas sin generación asistida](../../.claude/rules/zonas-sin-ia.md) siguen aplicando.
+ 
+ ## Fuentes de reconciliación
+diff --git a/scripts/ci/check_protected_paths.py b/scripts/ci/check_protected_paths.py
+index 13d4011..ac31e03 100644
+--- a/scripts/ci/check_protected_paths.py
++++ b/scripts/ci/check_protected_paths.py
+@@ -1,15 +1,37 @@
+ #!/usr/bin/env python3
+-"""Bloquea cambios al canon emitido. Python 3.9+."""
++"""Bloquea cambios al canon emitido y reserva el código a Diego. Python 3.9+."""
++import os
+ import re
+ import subprocess
+ import sys
+ 
+-from git_objects import revisions, tree
++from git_objects import git, revisions, tree
+ 
+ VERSION = re.compile(r'[_-]V\d+\.')
++# Regla: .claude/rules/src-congelado.md. Lo que no figura aquí solo entra en un PR de Diego.
++OWNER = 'DianCotrina'
++OPEN_FILES = {'README.md', 'CHANGELOG.md', '.release-please-manifest.json'}
++# Documentos: ni el canon, ni rutas ocultas, ni SQL, código o configuración.
++OPEN_DOCS = re.compile(r'docs/(?!linea-base/)(?:[^/.][^/]*/)*[^/.][^/]*\.(?:md|png|jpe?g|pdf|docx|xlsx)')
++AGENT_FILES = {'claude.md', 'agents.md'}
+ 
+ 
+-def violations(base, head):
++def open_to_others(path, entries):
++    if any(entry and entry[0] != b'100644' for entry in entries):
++        return False  # enlaces simbólicos, submódulos y ejecutables
++    return path in OPEN_FILES or (OPEN_DOCS.fullmatch(path) is not None
++                                  and path.rsplit('/', 1)[-1].lower() not in AGENT_FILES)
++
++
++def behind(base, head):
++    try:
++        git('merge-base', '--is-ancestor', base, head)
++    except subprocess.CalledProcessError:
++        return True
++    return False
++
++
++def violations(base, head, author):
+     changed = {path for path in base.keys() | head.keys()
+                if base.get(path) != head.get(path)}
+     archived = {entry for path, entry in head.items() if path.startswith('docs/archive/')}
+@@ -19,19 +41,24 @@ def violations(base, head):
+                 and VERSION.search(path.rsplit('/', 1)[-1])):
+             if path in head or base[path] not in archived:
+                 errors.append(('canon inmutable (CD-07/CD-08)', path))
++        if author != OWNER and not open_to_others(path, (base.get(path), head.get(path))):
++            errors.append(('solo Diego cambia esta ruta; entréguele el cambio como parche', path))
+     return errors
+ 
+ 
+ def main():
+     try:
+         base, head = revisions()
+-        errors = violations(tree(base), tree(head))
++        errors = violations(tree(base), tree(head), os.environ.get('PR_AUTHOR', ''))
+     except (ValueError, OSError, subprocess.CalledProcessError):
+         print('No se pudo verificar la política de rutas protegidas.', file=sys.stderr)
+         return 2
+     for reason, path in errors:
+         # repr evita que nombres con saltos de línea inyecten comandos de Actions.
+         print('DENY: ' + reason + ': ' + ascii(path))
++    if errors and behind(base, head):
++        print('La rama está atrasada respecto de main: rebásela antes de tocar nada. '
++              'Las rutas de arriba pueden ser cambios de main y no suyos.')
+     if not errors:
+         print('Rutas protegidas: OK')
+     return 1 if errors else 0
+diff --git a/scripts/ci/tests/test_ci_policies.py b/scripts/ci/tests/test_ci_policies.py
+index 9b7ddc3..53194f1 100644
+--- a/scripts/ci/tests/test_ci_policies.py
++++ b/scripts/ci/tests/test_ci_policies.py
+@@ -1,4 +1,5 @@
+ """Políticas de integración contra objetos y commits Git reales, sin mocks."""
++import os
+ import pathlib
+ import re
+ import subprocess
+@@ -37,12 +38,17 @@ class PolicyTests(unittest.TestCase):
+         self.git('commit', '-qm', message, '--allow-empty')
+         return self.git('rev-parse', 'HEAD')
+ 
+-    def check(self, expected, script='check_protected_paths.py', head=None):
++    def check(self, expected, script='check_protected_paths.py', head=None,
++              author='DianCotrina'):
+         path = SCRIPTS / script
+         self.assertTrue(path.is_file(), 'Falta implementar ' + script)
++        env = {k: v for k, v in os.environ.items() if k != 'PR_AUTHOR'}
++        if author is not None:
++            env['PR_AUTHOR'] = author
+         result = subprocess.run([sys.executable, str(path), '--base', self.base,
+                                  '--head', head or self.commit()], cwd=self.root,
+-                                capture_output=True, text=True)
++                                capture_output=True, text=True,
++                                env=env)
+         self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+         return result
+ 
+@@ -91,16 +97,65 @@ class PolicyTests(unittest.TestCase):
+         (self.root / CANON).symlink_to('../../README.md')
+         self.check(1)
+ 
+-    def test_code_change_allowed_but_canon_still_protected(self):
+-        self.write('.claude/rules/src-congelado.md', 'la regla local puede seguir en la base')
+-        self.base = self.commit()
+-        for path in ['src/app/page.tsx', 'package.json', 'backend/main.go',
+-                     '.claude/rules/src-congelado.md']:
++    RESERVED = ['src/app/page.tsx', 'backend/main.go', 'package.json', 'nuevo/modulo.go',
++                'CLAUDE.md', '.claude/rules/src-congelado.md', '.github/workflows/hooks.yml',
++                'scripts/ci/check_protected_paths.py', 'docs.py', 'AGENTS.md', 'verify_corpus.py',
++                'scripts/hooks/guard_edit.py', '.claude/settings.json', 'docs/CLAUDE.md',
++                'docs/equipo/agents.md', 'docs/.claude/skills/x/SKILL.md', 'docs/esquema.sql',
++                'docs/.markdownlint-cli2.cjs', 'docs/linea-base/Nuevo_V2.md']
++
++    def test_owner_changes_code_but_not_canon(self):
++        for path in self.RESERVED:
+             self.write(path, 'changed')
+         self.check(0)
+         self.write(CANON, 'changed')
+         self.check(1)
+ 
++    def test_others_cannot_change_reserved_paths(self):
++        for path in self.RESERVED:
++            with self.subTest(path=path):
++                self.git('reset', '-q', '--hard', self.base)
++                self.write(path, 'changed')
++                self.assertIn('solo Diego', self.check(1, author='otra-persona').stdout)
++
++    def test_others_cannot_delete_or_move_code(self):
++        (self.root / 'package.json').unlink()
++        self.check(1, author='otra-persona')
++        self.git('reset', '-q', '--hard', self.base)
++        (self.root / 'docs').mkdir(exist_ok=True)
++        (self.root / 'src/app/page.tsx').rename(self.root / 'docs/page.tsx')
++        self.check(1, author='otra-persona')
++
++    def test_others_cannot_disguise_links_as_documents(self):
++        self.write('docs/otra.md', 'x')
++        (self.root / 'docs/guia.md').symlink_to('../package.json')
++        self.assertIn('guia.md', self.check(1, author='otra-persona').stdout)
++
++    def test_a_branch_behind_is_told_to_rebase(self):
++        start = self.base
++        self.write('src/app/page.tsx', 'avance de main')
++        self.base = self.commit()
++        self.git('checkout', '-q', '-b', 'atrasada', start)
++        self.write('docs/nota.md', 'nota')
++        self.assertIn('atrasada', self.check(1, author='otra-persona').stdout)
++        self.git('checkout', '-q', '-b', 'al-dia', self.base)
++        self.write('src/app/page.tsx', 'cambio ajeno')
++        self.assertNotIn('atrasada', self.check(1, author='otra-persona').stdout)
++
++    def test_others_can_change_documents_and_releases(self):
++        for path in ['docs/equipo/guia.md', 'docs/equipo/captura.png', 'README.md', 'CHANGELOG.md', '.release-please-manifest.json']:
++            self.write(path, 'changed')
++        self.check(0, author='otra-persona')
++        self.write(CANON, 'changed')
++        self.check(1, author='otra-persona')
++
++    def test_unknown_author_is_not_the_owner(self):
++        self.write('src/app/page.tsx', 'changed')
++        head = self.commit()
++        for author in [None, '', 'diancotrina', 'DianCotrina ']:
++            with self.subTest(author=author):
++                self.check(1, head=head, author=author)
++
+     def test_invalid_revision_fails_closed(self):
+         self.check(2, head='0' * 40)
+ 
+@@ -133,6 +188,19 @@ DEPENDENCIES = SCRIPTS.parents[1] / 'docs' / 'equipo' / 'dependencias-harness.md
+ 
+ 
+ class WorkflowPolicyTests(unittest.TestCase):
++    def test_policy_receives_the_author_of_the_pull_request(self):
++        """Sin este dato, el control rechazaría también los PR de Diego."""
++        text = (WORKFLOWS / 'protected-paths.yml').read_text(encoding='utf-8')
++        step = text[text.index('Evaluar política de la base'):]
++        self.assertIn('PR_AUTHOR: ${{ github.event.pull_request.user.login }}', step)
++
++    def test_policy_runs_the_script_of_main_and_only_for_main(self):
++        """Contra otra rama decidiría el script de esa rama y dejaría su resultado en el mismo commit."""
++        text = (WORKFLOWS / 'protected-paths.yml').read_text(encoding='utf-8')
++        self.assertIn('\non:\n  pull_request_target:\n    branches: [main]\n', text)
++        self.assertNotIn('\n  pull_request:', text)
++        self.assertIn('ref: ${{ github.event.pull_request.base.sha }}', text)
++
+     def test_workflows_pin_runner_images(self):
+         """Todo runs-on fija la imagen ubuntu-NN.NN: ni -latest ni expresiones."""
+         files = sorted(WORKFLOWS.glob('*.yml'))
+diff --git a/scripts/hooks/guard_edit.py b/scripts/hooks/guard_edit.py
+index 67982da..65170a7 100644
+--- a/scripts/hooks/guard_edit.py
++++ b/scripts/hooks/guard_edit.py
+@@ -2,12 +2,12 @@
+ """Guard PreToolUse (matcher Edit|Write|MultiEdit|NotebookEdit) del OS de IA de Libox. Python 3.9+.
+ 
+   E1  bloquea editar in-place un archivo versionado (_V<n> o -V<n>) existente en docs/linea-base/
+-  E2  bloquea escribir en src/** o en la config del scaffold hasta D1
++  E2  bloquea escribir en src/** y el resto del código, reservado a Diego y sus sesiones
+   E3  bloquea contenido nuevo con nombres legacy (Sortibox/ALAZAR) fuera de la allowlist
+ Válvulas de escape por entorno: LIBOX_PERMITIR_INPLACE=1, LIBOX_DESCONGELAR_SRC=1,
+ LIBOX_PERMITIR_LEGACY=1, LIBOX_EDITAR_OS=1.
+ E4 protege el OS; E5 impide sobrescribir informes sin válvula de escape.
+-El freeze usa allowlist. Errores: permite con AVISO visible.
++La reserva del código usa allowlist. Errores: permite con AVISO visible.
+ """
+ import json
+ import os
+@@ -18,7 +18,7 @@ from guard_paths import candidates, warn
+ from audit_reports import is_existing_report
+ from typing import Callable, Dict, Optional, Tuple
+ 
+-# --- D1: borrar estas tres constantes (y sus tests) al levantar el freeze ---
++# --- Código reservado a Diego y sus sesiones: .claude/rules/src-congelado.md ---
+ FROZEN_PREFIX = "src/"
+ FROZEN_FILES = {
+     "package.json", "package-lock.json", "next.config.ts", "tsconfig.json",
+@@ -43,11 +43,11 @@ MSG_E1 = (
+     "Válvula de escape solo con acuerdo explícito: LIBOX_PERMITIR_INPLACE=1."
+ )
+ MSG_E2 = (
+-    "🚫 `{path}` (ruta resuelta desde la raíz del proyecto) está congelado hasta D1 "
+-    "(emisión conjunta y acta).\n"
+-    "Durante el freeze solo se escribe en la allowlist de documentación e infraestructura "
+-    "(ver CLAUDE.md y .claude/rules/src-congelado.md). LIBOX_DESCONGELAR_SRC=1 solo actúa si "
+-    "se fijó, con autorización, al lanzar Claude Code; no exime el CI."
++    "🚫 `{path}` (ruta resuelta desde la raíz del proyecto) está reservado a Diego y sus sesiones.\n"
++    "Las demás sesiones no lo cambian: le entregan un parche (ver CLAUDE.md y "
++    ".claude/rules/src-congelado.md). "
++    "LIBOX_DESCONGELAR_SRC=1 la fija Diego en su equipo, al lanzar Claude Code: no la actives tú. "
++    "No exime el CI."
+ )
+ MSG_E3 = (
+     "🚫 El contenido nuevo de `{path}` menciona un nombre legacy (Sortibox/ALAZAR). "
+diff --git a/scripts/hooks/session_status.py b/scripts/hooks/session_status.py
+index a4aae70..9056476 100644
+--- a/scripts/hooks/session_status.py
++++ b/scripts/hooks/session_status.py
+@@ -1,5 +1,5 @@
+ #!/usr/bin/env python3
+-"""Hook SessionStart: cuatro líneas de estado del OS de IA (rama, freeze de desarrollo, verify_corpus).
++"""Hook SessionStart: cuatro líneas de estado del OS de IA (rama, reserva del código, verify_corpus).
+ 
+ Lo que imprime por stdout entra al contexto de la sesión: se mantiene corto a propósito.
+ Python 3.9+. Ante error emite AVISO y sale 0.
+@@ -13,10 +13,10 @@ from typing import List, Optional
+ from guard_paths import warn
+ from corpus_check import verify_corpus, CorpusCheckUnavailable
+ 
+-FREEZE_RULE = os.path.join(".claude", "rules", "src-congelado.md")
++RESERVE_RULE = os.path.join(".claude", "rules", "src-congelado.md")
+ 
+ 
+-def status_lines(branch: str, frozen: bool, verify_ok: Optional[bool]) -> List[str]:
++def status_lines(branch: str, reserved: bool, verify_ok: Optional[bool]) -> List[str]:
+     """Arma las cuatro líneas de estado.
+ 
+     ``verify_ok`` es True (sin fallos), False (con fallos) o None (no se pudo ejecutar).
+@@ -33,9 +33,9 @@ def status_lines(branch: str, frozen: bool, verify_ok: Optional[bool]) -> List[s
+     return [
+         "## Estado del OS de IA (auto)",
+         "- Rama: `{}`".format(branch or "?"),
+-        ("- `src/` sigue congelado hasta D1 (emisión conjunta y acta): ver `CLAUDE.md` "
+-         "y `.claude/rules/src-congelado.md`"
+-         if frozen else "- Regla de freeze ausente — verificar el doc 20 y cierre D1; no inferir habilitación"),
++        ("- El código (`src/`, `backend/` y su configuración) está reservado a Diego y sus sesiones: "
++         "ver `CLAUDE.md` y `.claude/rules/src-congelado.md`"
++         if reserved else "- Falta la regla que reserva el código — no inferir que está abierto"),
+         verify_line,
+     ]
+ 
+@@ -57,12 +57,12 @@ def main() -> int:
+         r = subprocess.run(["git", "-C", root, "rev-parse", "--abbrev-ref", "HEAD"],
+                            capture_output=True, text=True, timeout=10)
+         branch = r.stdout.strip() if r.returncode == 0 else "?"
+-        frozen = os.path.exists(os.path.join(root, FREEZE_RULE))
++        reserved = os.path.exists(os.path.join(root, RESERVE_RULE))
+         try:
+             ok, _ = verify_corpus(root)
+         except CorpusCheckUnavailable:
+             ok = None
+-        sys.stdout.write("\n".join(status_lines(branch, frozen, ok)) + "\n")
++        sys.stdout.write("\n".join(status_lines(branch, reserved, ok)) + "\n")
+     except Exception:  # noqa: BLE001
+         warn('session_status')
+     return 0
+diff --git a/scripts/hooks/tests/test_guard_edit.py b/scripts/hooks/tests/test_guard_edit.py
+index 58ac1fb..81d6203 100644
+--- a/scripts/hooks/tests/test_guard_edit.py
++++ b/scripts/hooks/tests/test_guard_edit.py
+@@ -23,12 +23,14 @@ def exists_factory(existing):
+     return lambda p: p in existing
+ 
+ 
+-class E2SrcCongelado(unittest.TestCase):
++class E2CodigoReservado(unittest.TestCase):
+     def test_bloquea_write_en_src(self):
+         kind, msg = g.decide(write(ROOT + "/src/app/page.tsx"), ROOT, {})
+         self.assertEqual(kind, "deny")
+-        # El motivo vigente es D1 (emisión conjunta y acta), no ASS-002: CLAUDE.md, D-10.
+-        self.assertIn("congelado hasta D1", msg)
++        # El código es de Diego y sus sesiones; ya no se dice que esté congelado para todos.
++        self.assertIn("reservado a Diego", msg)
++        self.assertIn("parche", msg)
++        self.assertNotIn("congelado hasta D1", msg)
+         self.assertIn(".claude/rules/src-congelado.md", msg)
+         self.assertIn("CLAUDE.md", msg)
+         self.assertNotIn("ASS-002", msg)
+diff --git a/scripts/hooks/tests/test_session_status.py b/scripts/hooks/tests/test_session_status.py
+index 10fe496..160669c 100644
+--- a/scripts/hooks/tests/test_session_status.py
++++ b/scripts/hooks/tests/test_session_status.py
+@@ -21,9 +21,9 @@ class StatusLines(unittest.TestCase):
+     def test_reporta_rama(self):
+         self.assertIn("chore/os-ia", s.status_lines("chore/os-ia", True, True)[1])
+ 
+-    def test_reporta_freeze(self):
+-        self.assertIn("congelado hasta D1", s.status_lines("main", True, True)[2])
+-        self.assertIn("verificar el doc 20", s.status_lines("main", False, True)[2])
++    def test_reporta_reserva_del_codigo(self):
++        self.assertIn("reservado a Diego", s.status_lines("main", True, True)[2])
++        self.assertIn("no inferir", s.status_lines("main", False, True)[2])
+ 
+     def test_reporta_verify(self):
+         self.assertIn("sin fallos", s.status_lines("main", True, True)[3])
+@@ -32,10 +32,10 @@ class StatusLines(unittest.TestCase):
+     def test_reporta_verify_no_disponible(self):
+         self.assertIn("no se pudo ejecutar", s.status_lines("main", True, None)[3])
+ 
+-    def test_freeze_no_cita_motivo_caducado(self):
++    def test_reserva_no_cita_motivo_caducado(self):
+         text = "\n".join(s.status_lines("main", True, True) + s.status_lines("main", False, True))
+         self.assertNotIn("ASS-002", text)
+-        self.assertNotIn("TypeScript ratificado", text)
++        self.assertNotIn("congelado hasta D1", text)
+         line = s.status_lines("main", True, True)[2]
+         self.assertIn("CLAUDE.md", line)
+         self.assertIn(".claude/rules/src-congelado.md", line)
+diff --git a/src/CLAUDE.md b/src/CLAUDE.md
+index 1cbecb7..5aebdf3 100644
+--- a/src/CLAUDE.md
++++ b/src/CLAUDE.md
+@@ -1,7 +1,8 @@
+ # CLAUDE.md — Application code rules
+ 
+-> **Freeze activo hasta D1.** Go sustituye a TypeScript en el backend (D-10).
+-> Faltan la emisión conjunta (L3 V22), el acta y la transición del freeze; no crear ni extender código.
++> **Código reservado a Diego y sus sesiones** ([regla](../.claude/rules/src-congelado.md)): las demás no lo
++> crean ni lo cambian. Go sustituye a TypeScript en el backend (D-10).
++> Siguen pendientes la emisión conjunta (L3 V22), el acta y D1.
+ > El estado vigente está en el [programa de R0](../docs/superpowers/specs/2026-09-25-habilitar-r0-design.md).
+ 
+ El backend será un monolito modular Go: API y worker separados comparten
