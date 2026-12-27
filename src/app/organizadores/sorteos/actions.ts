@@ -120,16 +120,15 @@ const decide: Take = async (caller, { valuation, prize: { declared_value: declar
  */
 async function whyNotWithTheseTerms(caller: Caller, { raffle_id, terms }: Raffle, undone: string, sending?: string): Promise<Taken | null> {
   const now = await fetchManagement(caller.actor, raffle_id);
-  if (!now.ok) {
-    return unsent(maybeDone(now) ? `No pudimos comprobar las bases, y ${undone}. Vuelve a intentarlo.` : now.message, now.code);
-  }
+  // Nothing goes out now, but an earlier try may have got there: it is told as any other failure.
+  if (!now.ok) return now;
   const content = now.data.terms?.content;
   if (content === terms?.content) return null;
   if (content === sending) return { ok: true, message: ALREADY_DONE };
   if (now.data.status !== 'DRAFT') {
-    return { ok: false, message: 'El sorteo ya se envió a revisión desde otra ventana, con otras bases. Puedes leerlas en esta página.' };
+    return { ok: false, message: 'El sorteo ya se envió a revisión con otras bases. Puedes leerlas en esta página.' };
   }
-  return { ok: false, code: 'TERMS_CHANGED', message: `Las bases cambiaron en otra ventana, y ${undone}. Léelas antes de volver a intentarlo.` };
+  return { ok: false, code: 'TERMS_CHANGED', message: `Las bases cambiaron mientras tenías esta página abierta, y ${undone}. Léelas antes de volver a intentarlo.` };
 }
 
 const STEPS: Record<RaffleStep, Take> = {

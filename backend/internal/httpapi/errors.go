@@ -97,7 +97,7 @@ var rules = map[string]rule{
 	"ERR_PAYMENT_STATE_REGRESSION":      {http.StatusConflict, "Ese cobro ya está cerrado."},
 	"ERR_LEGAL_ALREADY_ACCEPTED":        {http.StatusConflict, "Ese documento ya consta como aceptado."},
 	"ERR_LEGAL_EVIDENCE_MISMATCH":       {http.StatusConflict, "El documento cambió. Léelo otra vez y acéptalo."},
-	"ERR_LEGAL_NOT_EFFECTIVE":           {http.StatusConflict, "Esa versión del documento ya no está en vigor."},
+	"ERR_LEGAL_NOT_EFFECTIVE":           {http.StatusConflict, "Esa versión del documento no está en vigor."},
 	"ERR_LEGAL_NO_EFFECTIVE_VERSION":    {http.StatusConflict, "Un documento legal no tiene versión en vigor. Aceptarlo otra vez no lo arregla: tiene que publicarla Libox."},
 
 	"ERR_OPER_BAND_UNSUPPORTED":             {http.StatusUnprocessableEntity, "Hoy solo se aprueban premios de hasta S/ 1,000."},

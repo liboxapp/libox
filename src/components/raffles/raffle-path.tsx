@@ -1,6 +1,6 @@
 'use client';
 
-import { startTransition, useActionState, type ReactNode } from 'react';
+import { startTransition, useActionState, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { takeRaffleStep } from '@/app/organizadores/sorteos/actions';
 import { MoneyField, Notice, ReasonField, TextField } from '@/components/organizers/form-parts';
@@ -17,6 +17,7 @@ import {
   isForOwner,
   MAYBE_DONE,
   rafflePath,
+  termsOf,
   whoseTurn,
   type Raffle,
   type RafflePathId,
@@ -49,31 +50,36 @@ const isWebThere = () =>
     () => false,
   );
 
-/** What nobody knew when it was answered, the page may know now. */
-const isKnownNow = (answer: Answer, raffle: Raffle) =>
-  answer.fate === 'lost' && isDone(answer.step as RaffleStep, raffle, answer.fields ?? {});
-
-/** How many times the terms were saved from this page, for their form to fold after each. */
-function savesOf(answer: Answer | null, raffle: Raffle): number {
-  if (!answer) return 0;
-  const isSaved = answer.step === 'terms' && (answer.ok || isKnownNow(answer, raffle));
-  return (answer.saves ?? 0) + (isSaved ? 1 : 0);
-}
+type Sending = { step: RaffleStep; formData: FormData; shown: Raffle };
 
 export function RafflePath({ raffle, person, people }: { raffle: Raffle; person: Person; people: Person[] }) {
   const router = useRouter();
+  const terms = raffle.terms?.content;
+  /** What is typed in the terms and not saved, and the terms it started from: the page may have read others since. */
+  const [typed, setTyped] = useState<{ content: string; from: Raffle['terms'] } | null>(null);
+  if (typed && typed.content === terms) setTyped(null);
+
   const [answered, dispatch, pending] = useActionState(
-    async (previous: Answer | null, { step, formData }: { step: RaffleStep; formData: FormData }): Promise<Answer> => {
+    async (previous: Answer | null, { step, formData, shown }: Sending): Promise<Answer> => {
       // The answer can also be lost between the browser and the web.
-      const result = await takeRaffleStep(step, raffle, formData).catch(async (): Promise<StepResult> => {
+      const result = await takeRaffleStep(step, shown, formData).catch(async (): Promise<StepResult> => {
         if (await isWebThere()) router.refresh();
         return { ok: false, message: MAYBE_DONE, fate: 'lost' };
       });
-      return { turn: (previous?.turn ?? 0) + 1, step, fields: fieldsOf(formData), saves: savesOf(previous, raffle), ...result };
+      const fields = fieldsOf(formData);
+      if (step === 'terms' && result.ok) {
+        // Whoever kept on typing goes on from what was just saved.
+        setTyped((now) => now && { ...now, from: { content: termsOf(fields.content ?? '') } });
+      }
+      return { turn: (previous?.turn ?? 0) + 1, step, fields, ...result };
     },
     null,
   );
-  const answer = answered && isKnownNow(answered, raffle) ? { ...answered, ok: true, message: ALREADY_DONE } : answered;
+  /** What nobody knew then, the page may know now. */
+  const isKnown = answered?.fate === 'lost' && isDone(answered.step as RaffleStep, raffle, answered.fields ?? {});
+  const answer = isKnown ? { ...answered, ok: true, message: ALREADY_DONE } : answered;
+  /** The page is showing the terms that are saved, next to what is typed. */
+  const isTold = answer?.code === 'TERMS_CHANGED';
 
   const stage = currentStep(raffle);
   const stop = deadEnd(raffle);
@@ -85,17 +91,24 @@ export function RafflePath({ raffle, person, people }: { raffle: Raffle; person:
   const isMine = stage !== null && (isForOwner(stage) ? isOwner : turn?.id === person.id);
 
   const form = (step: RaffleStep) => ({
-    send: (formData: FormData) => startTransition(() => dispatch({ step, formData })),
+    send: (formData: FormData) => {
+      const shown = step === 'terms' && typed && !isTold ? { ...raffle, terms: typed.from } : raffle;
+      startTransition(() => dispatch({ step, formData, shown }));
+    },
     sending: pending,
     blocked: pending,
   });
   const said = (...steps: string[]) => <AnswerTo answer={answer} steps={steps} />;
   const typedIn = (step: RaffleStep, field: string) => (answer?.step === step && !answer.ok ? answer.fields?.[field] : undefined);
-  const terms = raffle.terms?.content;
+  const termsForm = {
+    ...form('terms'),
+    defaultValue: typed?.content ?? terms,
+    onType: (content: string) => setTyped((now) => ({ content, from: now ? now.from : raffle.terms })),
+  };
   const approved = raffle.valuation?.approved_value;
   const forms: Record<Stage, () => ReactNode> = {
     terms: () => (
-      <TermsForm {...form('terms')} submit="Guardar bases" defaultValue={typedIn('terms', 'content')}>
+      <TermsForm {...termsForm} submit="Guardar bases">
         {said('terms')}
       </TermsForm>
     ),
@@ -114,7 +127,11 @@ export function RafflePath({ raffle, person, people }: { raffle: Raffle; person:
       <StepForm
         {...form('submit')}
         name="Envío a revisión"
-        hint="Se envía con las bases que guardaste. Después ya no se pueden cambiar."
+        hint={
+          typed
+            ? 'Tienes cambios sin guardar en las bases, y no se enviarán. Después ya no se pueden cambiar.'
+            : 'Se envía con las bases que guardaste. Después ya no se pueden cambiar.'
+        }
         submit="Enviar a revisión"
       >
         {said('submit')}
@@ -203,20 +220,27 @@ export function RafflePath({ raffle, person, people }: { raffle: Raffle; person:
     terms: terms !== undefined &&
       (raffle.status === 'DRAFT' && isOwner ? (
         <>
-          {answer?.code === 'TERMS_CHANGED' && (
+          {isTold && (
             <Details summary="Leer las bases guardadas" open>
               <TermsText>{terms}</TermsText>
             </Details>
           )}
-          {/* It folds once they are saved here. When another tab changes them, what is being typed stays. */}
-          <Details key={savesOf(answered, raffle)} summary="Cambiar las bases" open={typedIn('terms', 'content') !== undefined}>
-            <TermsForm {...form('terms')} submit="Guardar cambios" defaultValue={typedIn('terms', 'content') ?? terms} />
+          {/* It starts again whenever the terms change, with what is not saved. */}
+          <Details key={terms} summary="Cambiar las bases" open={typed !== null}>
+            <TermsForm {...termsForm} submit="Guardar cambios" />
           </Details>
         </>
       ) : (
-        <Details summary="Leer las bases">
-          <TermsText>{terms}</TermsText>
-        </Details>
+        <>
+          <Details summary="Leer las bases">
+            <TermsText>{terms}</TermsText>
+          </Details>
+          {typed && (
+            <Details summary="Lo que escribiste y no se guardó" open>
+              <TermsText>{typed.content}</TermsText>
+            </Details>
+          )}
+        </>
       )),
     valuation: (
       <>
@@ -252,7 +276,9 @@ export function RafflePath({ raffle, person, people }: { raffle: Raffle; person:
 
 type FormProps = Pick<Parameters<typeof StepForm>[0], 'send' | 'sending' | 'blocked' | 'children'>;
 
-function TermsForm({ submit, defaultValue, children, ...form }: FormProps & { submit: string; defaultValue?: string }) {
+type TermsFormProps = FormProps & { submit: string; defaultValue?: string; onType: (content: string) => void };
+
+function TermsForm({ submit, defaultValue, onType, children, ...form }: TermsFormProps) {
   return (
     <StepForm {...form} name="Bases" hint="Son las reglas del sorteo, y se publican tal como las escribas." submit={submit}>
       <TextField
@@ -261,6 +287,7 @@ function TermsForm({ submit, defaultValue, children, ...form }: FormProps & { su
         hint="La plantilla es de ensayo: la definitiva la escribe el abogado."
         rows={8}
         defaultValue={defaultValue}
+        onChange={({ target }) => onType(target.value)}
       />
       {children}
     </StepForm>

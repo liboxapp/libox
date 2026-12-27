@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, type ReactNode } from 'react';
+import { useId, type ChangeEvent, type ReactNode } from 'react';
 import { useFormStatus } from 'react-dom';
 import { CircleAlert, CircleCheck, LoaderCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -49,7 +49,14 @@ export function TextField({
   inputMode,
   className,
   ...control
-}: ControlProps & { rows?: number; type?: string; inputMode?: 'numeric'; max?: string; className?: string }) {
+}: ControlProps & {
+  rows?: number;
+  type?: string;
+  inputMode?: 'numeric';
+  max?: string;
+  className?: string;
+  onChange?: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => void;
+}) {
   const id = useId();
   const shared = { id, 'aria-describedby': hint && `${id}-hint`, ...control };
   return (
