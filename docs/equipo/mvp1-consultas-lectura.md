@@ -15,7 +15,7 @@ quien lleve la base, y no trae SQL.
 tablas reservadas siguen cerradas. Las otras seis quedan para después.
 
 **Estado:** el servicio y las pantallas ya usan esas tres ([diseño](../superpowers/specs/2026-12-27-mvp1-lecturas-sorteo-design.md)).
-La base las tiene escritas y en verificación. La compra sigue solo en la pestaña, y no hay número de
+La base las tiene escritas y verificadas, a falta de que Diego las confirme. La compra sigue solo en la pestaña, y no hay número de
 boleto ni «mis boletos».
 
 Medido el 27/12/2026 sobre `esquema_mvp1_t2.sql`, antes de las funciones, en PostgreSQL 17. «V22» es el contrato OpenAPI, y
