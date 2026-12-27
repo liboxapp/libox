@@ -1,75 +1,85 @@
 ---
-title: Parches que levantan el congelamiento de src/ — MVP1
-status: borrador
+title: Parches del congelamiento de src/ y de la reserva del código — MVP1
+status: vigente
 tags: [harness, guards, parches, mvp1]
-updated: 2026-12-26
-description: Los dos parches que levantan el congelamiento de src/ (el del CI y el de la regla y el guard), en qué orden van y qué se comprobó.
+updated: 2026-12-27
+description: Qué parches tocan el control del código de la aplicación, cuáles están aplicados, cómo se aplica el pendiente y qué se comprobó.
 ---
 
-# Parches que levantan el congelamiento de `src/`
+# Parches del control del código
 
-Lo preparó la sesión de MVP1 el 26/12/2026. **No está aplicado.** Toca rutas que E4 protege, así
-que lo aplica Diego. `LIBOX_DESCONGELAR_SRC=1` levanta el guard en una sesión; esto lo quita para todos.
+Los preparó la sesión de MVP1. Tocan rutas que E4 protege, así que los aplica Diego.
 
-## Qué cambia
+| Parche | Qué hace | Estado |
+|---|---|---|
+| `quitar-congelamiento-del-ci.patch` | `protected-paths` deja de rechazar los cambios en `src/` | Aplicado: [PR 66](https://github.com/liboxapp/libox/pull/66), 26/12/2026 |
+| `codigo-reservado-a-diego.patch` | El código solo entra en PR de Diego, y la regla lo dice | Se aplica en la rama `docs/src-solo-diego`, con esta nota |
+| `skill-registrar-issue.patch` | Crea el skill para registrar issues | Aplicado: [PR 65](https://github.com/liboxapp/libox/pull/65) |
 
-| Archivo | Cambio |
-|---|---|
-| `.claude/rules/src-congelado.md` | Se borra |
-| `scripts/hooks/guard_edit.py` | Fuera E2: las tres constantes, la lista de rutas admitidas, el mensaje y la condición. E1, E3, E4 y E5 siguen igual |
-| `scripts/hooks/tests/test_guard_edit.py` | Las pruebas de E2 dejan paso a una: `src/`, `backend/`, `e2e/` y la configuración se escriben sin variable |
-| `scripts/hooks/tests/test_guard_hardening.py` | Las pruebas que usaban `src/` como ruta protegida usan ahora `scripts/hooks/` |
-| `docs/equipo/sistema-operativo-ia.md`, `docs/flujos/flujo-end-to-end.md` y `docs/desarrollo/pruebas-pendientes-rev6.md` | Se quita el enlace a la regla borrada. Si no, falla el check `links` |
+Hubo otro, `levantar-congelamiento.patch`, que quitaba la regla y el guard para todos. Se retiró el
+27/12/2026 sin aplicarlo: Diego no quiere que los agentes de Adrián toquen este código, y el guard
+es lo que los frena en su equipo.
 
-## Antes de aplicarlo: el parche del CI
+## Qué cambia `codigo-reservado-a-diego.patch`
 
-`protected-paths` rechazaba todo PR que tocara `src/` mientras la regla existiera en la rama base, y
-**también el PR que borra la regla**, aunque no tocara nada más. Nadie puede integrar por encima:
-el ruleset de `main` no admite excepciones, tampoco para un administrador (comprobado el 26/12/2026).
+- **El CI.** `protected-paths` mira quién abre el PR. Si no es `DianCotrina`, solo admite cambios en
+  los documentos de `docs/`, `README.md`, `CHANGELOG.md` y `.release-please-manifest.json` (los dos
+  últimos los escribe el PR automático de versiones). Dentro de `docs/` no admite `linea-base/`, SQL,
+  configuración, enlaces ni archivos `CLAUDE.md` o `AGENTS.md`.
+- **El workflow** solo corre en los PR a `main`. Contra otra rama decidiría el guion de esa rama, y
+  las antiguas no tienen este control.
+- **El aviso.** Si la rama está atrasada, el check lo dice, para que nadie «arregle» archivos ajenos.
+- **La regla** `.claude/rules/src-congelado.md` pasa de «congelado hasta D1» a «reservado a Diego y
+  sus sesiones». Conserva el nombre del archivo porque otros documentos lo enlazan.
+- **El guard local** deniega lo mismo que antes. Cambian su mensaje y la línea del inicio de sesión.
+- **Los textos** que decían que `src/` está congelado: `CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`,
+  `src/CLAUDE.md`, el [OS de IA](../sistema-operativo-ia.md) y las guías del equipo.
 
-`quitar-congelamiento-del-ci.patch` quitó esa parte del control. El canon emitido sigue protegido igual.
-Relaja un control y adelanta D1, así que lo decidió Diego. El orden:
-
-1. **Hecho.** Diego integró `quitar-congelamiento-del-ci.patch` el 26/12/2026 en el
-   [PR 66](https://github.com/liboxapp/libox/pull/66).
-2. Rebasar sobre `main` el [PR 65](https://github.com/liboxapp/libox/pull/65) (MVP1).
-3. Otro PR con `levantar-congelamiento.patch`, que quita la regla y el guard local.
-
-Se probó antes en una copia, con las ramas reales: el control de entonces admitía el paso 1 y rechazaba 27 archivos del
-PR 65; con el parche, ninguno, ni tampoco el paso 3. La prueba nueva falla sin el parche. Pasan las 16 del CI y,
-con los tres pasos dados, las 90 de los guards.
+La emisión conjunta, el acta y D1 siguen pendientes, y las zonas sin generación asistida, igual.
 
 ## Cómo se aplica
 
 Desde la raíz del repositorio, en una rama propia:
 
 ```bash
-git apply docs/equipo/parches-mvp1-20261226/levantar-congelamiento.patch
+git apply docs/equipo/parches-mvp1-20261226/codigo-reservado-a-diego.patch
+```
+
+```bash
+python3 -m unittest discover -s scripts/ci/tests
 ```
 
 ```bash
 python3 -m unittest discover -s scripts/hooks/tests
 ```
 
+El control se ejecuta desde la rama base, así que actúa a partir del PR siguiente.
+
 ## Qué se comprobó
 
-En una copia sin `.git`, fuera del repositorio, con el parche aplicado:
+En una copia, sobre el `main` del 27/12/2026:
 
-- Las pruebas de los guards (90), de las políticas del CI (23) y de auditoría (20) pasan.
-- Sin la variable, el guard deja escribir `backend/x.go`. La misma llamada, con el guard de hoy, se deniega.
-- En el repositorio, solo `git apply --check`, que no escribe.
+- Las pruebas nuevas fallan sin el cambio. Con él pasan las 24 del CI y las 95 de los guards.
+- Se alteró el control de 17 maneras, una a una, y las pruebas lo notan siempre.
+- Con las ramas reales, MVP1 (PR 65) pasa si lo abre Diego. Desde otra cuenta se rechazan 66 de
+  sus archivos. El PR automático de versiones pasa.
+- Este mismo cambio pasa el control de hoy y el nuevo.
 
-## Qué queda por cambiar aparte
+## Límites
 
-Siguen diciendo que `src/` está congelado: `CLAUDE.md`, `src/CLAUDE.md`, el manual del
-[OS de IA](../sistema-operativo-ia.md) y `.claude/agents/revisor-pr.md`. `session_status.py` ya avisa
-por sí solo cuando falta la regla. `src/CLAUDE.md` mantiene además que no se añaden dependencias antes
-de D1, que es otra decisión.
+- El check distingue cuentas, no personas: si Adrián trabajara con la cuenta de Diego, no lo vería.
+- El guard local solo actúa en Claude Code. Codex no lo ejecuta, y cualquiera puede activar
+  `LIBOX_DESCONGELAR_SRC` en su equipo. La barrera común es el CI.
+- Un PR ajeno que añada un workflow podría publicar otro check llamado `protected-paths`. GitHub
+  pide aprobar los workflows de un fork solo a quien contribuye por primera vez. Se cierra en los
+  ajustes de Actions, exigiéndolo a todos los externos. Es decisión de Diego. Mientras tanto, si un
+  PR ajeno toca `.github/`, hay que mirar el diff.
+- No se probó en GitHub con un PR de otra cuenta, porque no hay ninguna con la que hacerlo.
 
-## El otro parche: skill para registrar issues
+## El parche del skill para registrar issues
 
 `skill-registrar-issue.patch` crea `.claude/skills/libox-registrar-issue/SKILL.md`, los pasos de la
-[regla del registro de issues](../registro-de-issues.md). No depende del anterior. También toca una ruta
+[regla del registro de issues](../registro-de-issues.md). No depende de los otros. También toca una ruta
 que E4 protege, así que lo aplicó Diego el 26/12/2026 en la rama `feat/mvp1-organizador`:
 
 ```bash
