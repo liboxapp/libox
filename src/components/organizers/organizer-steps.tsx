@@ -104,9 +104,9 @@ function StepForm({
     <form
       action={action}
       aria-label={name}
-      className="grid gap-5 rounded-lg bg-card p-5 shadow-(--shadow-card) sm:p-6"
+      className="grid gap-5 rounded-lg bg-card p-5 shadow-decision sm:p-6"
     >
-      <p className="text-sm text-muted-foreground">{hint}</p>
+      <p className="text-secondary-foreground">{hint}</p>
       {children}
     </form>
   );

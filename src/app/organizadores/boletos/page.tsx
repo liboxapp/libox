@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
 
 export const metadata: Metadata = { title: 'Mis boletos' };
 
-const pageLink = cn(buttonVariants({ variant: 'outline' }), 'w-full border-muted-foreground/40 bg-card sm:w-auto');
+const pageLink = cn(buttonVariants({ variant: 'outline' }), 'w-full sm:w-auto');
 
 export default async function TicketsPage({ searchParams }: PageProps<'/organizadores/boletos'>) {
   const { desde } = await searchParams;
@@ -29,11 +29,11 @@ export default async function TicketsPage({ searchParams }: PageProps<'/organiza
     <div className="grid max-w-3xl gap-6">
       <div className="grid gap-2">
         <BackToList />
-        <h1 className="text-3xl font-extrabold">Mis boletos</h1>
+        <h1 className="text-h1">Mis boletos</h1>
       </div>
       {!found.ok && <Notice>Esta página de la lista no existe. Vuelve al principio.</Notice>}
       {found.ok && items.length === 0 && (
-        <p className="text-muted-foreground">
+        <p className="text-secondary-foreground">
           {cursor ? 'No hay más boletos.' : 'Todavía no tienes boletos. Aparecerán aquí cuando pagues una compra.'}
         </p>
       )}
@@ -78,10 +78,10 @@ function HoldingTicket({ holding }: { holding: Holding }) {
       }
     >
       <div className="grid justify-items-start gap-2">
-        <h2 className="text-xl font-bold wrap-anywhere">
+        <h2 className="text-h2 wrap-anywhere">
           <Link
             href={purchasePage(holding.raffle_id)}
-            className="rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 active:text-primary"
+            className="rounded-sm underline-offset-4 hover:underline active:text-primary"
           >
             {holding.title}
           </Link>
@@ -91,7 +91,7 @@ function HoldingTicket({ holding }: { holding: Holding }) {
       <TicketNumbers label="Tus números" numbers={numbersThat('ISSUED')} />
       <TicketNumbers label="Anulados, ya no participan" numbers={numbersThat('VOIDED')} />
       <TicketNumbers label="Devueltos, ya no participan" numbers={numbersThat('REFUNDED')} />
-      <p className="text-sm text-muted-foreground">
+      <p className="text-caption text-secondary-foreground">
         Cierre de la venta: {limaDateTime(holding.ends_at)}.
         {isCut && ` Aquí se ven ${tickets.length} de tus ${own_tickets} boletos.`}
       </p>

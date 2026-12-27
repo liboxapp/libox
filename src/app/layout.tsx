@@ -1,17 +1,18 @@
 import type { Metadata } from 'next';
-import { Instrument_Sans, Manrope } from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.css';
 
-const manrope = Manrope({
-  subsets: ['latin'],
+/*
+ * The only typeface of the interface, served by Libox (L4 §2.3): nothing is asked of a third party.
+ * It is the Latin subset of Manrope 4.505 (OFL, see the license next to it), one variable file for
+ * the four weights. ExtraBold stays out of the range: it belongs to the wordmark, which is a drawing.
+ */
+const manrope = localFont({
+  src: '../assets/fonts/manrope-latin.woff2',
   variable: '--font-manrope',
-  weight: ['400', '600', '700', '800'],
-});
-
-const instrumentSans = Instrument_Sans({
-  subsets: ['latin'],
-  variable: '--font-instrument',
-  weight: ['400', '500', '600'],
+  weight: '400 700',
+  display: 'swap',
+  fallback: ['system-ui', 'sans-serif'],
 });
 
 export const metadata: Metadata = {
@@ -28,15 +29,11 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     /*
-     * The next/font variable classes must live on <html>, not <body>: the
-     * `@theme inline` block in globals.css declares --font-sans/--font-heading
-     * on :root referencing --font-instrument/--font-manrope. A var() that is
-     * undefined on the element where it is read makes the whole custom property
-     * compute to the guaranteed-invalid value, which then inherits down — so
-     * declaring the fonts on <body> left every base rule falling back to the
-     * system stack.
+     * The class of the font must live on <html>, not <body>: `@theme inline` in globals.css reads
+     * --font-manrope on :root, and a var() that is undefined where it is read makes the whole
+     * property invalid, which then inherits down to every element.
      */
-    <html lang="es-PE" className={`${manrope.variable} ${instrumentSans.variable}`}>
+    <html lang="es-PE" className={manrope.variable}>
       <body className="antialiased">{children}</body>
     </html>
   );

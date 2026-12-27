@@ -13,15 +13,14 @@ import { cn } from '@/lib/utils';
  * Local prize illustrations — no stock photography, no external requests.
  * Each category gets its own cut of the brand gradient so a catalogue of
  * cards reads as one family while still being told apart at a glance.
- * Ramps derive from the brand violet range; tints beyond the 4 frozen VIES
- * colors are pending brand-owner ratification.
+ * Every end of a ramp is a value of the design system.
  */
-const CATEGORY_ART: Record<RaffleCategory, { icon: LucideIcon; from: string; to: string }> = {
-  tecnologia: { icon: Laptop, from: '#6D28D9', to: '#8B5CF6' },
-  vehiculos: { icon: Car, from: '#4C1D95', to: '#6D28D9' },
-  viajes: { icon: Plane, from: '#5B21B6', to: '#8B5CF6' },
-  hogar: { icon: Sofa, from: '#6D28D9', to: '#A78BFA' },
-  efectivo: { icon: Banknote, from: '#0B1020', to: '#6D28D9' },
+const CATEGORY_ART: Record<RaffleCategory, { icon: LucideIcon; ramp: string }> = {
+  tecnologia: { icon: Laptop, ramp: 'var(--gradient-brand)' },
+  vehiculos: { icon: Car, ramp: 'var(--gradient-hero)' },
+  viajes: { icon: Plane, ramp: 'linear-gradient(135deg, var(--state-brand-text), var(--brand-violet))' },
+  hogar: { icon: Sofa, ramp: 'linear-gradient(135deg, var(--brand-violet), var(--brand-purple))' },
+  efectivo: { icon: Banknote, ramp: 'linear-gradient(135deg, var(--brand-navy), var(--brand-purple))' },
 };
 
 export function PrizeArt({
@@ -44,7 +43,7 @@ export function PrizeArt({
         size === 'card' ? 'aspect-[16/10]' : 'aspect-[16/9] rounded-xl',
         className,
       )}
-      style={{ background: `linear-gradient(135deg, ${art.from} 0%, ${art.to} 100%)` }}
+      style={{ background: art.ramp }}
     >
       {/*
        * Brand echo: the isotype's lower lobe — the "opportunity loop" — as an
@@ -61,7 +60,7 @@ export function PrizeArt({
       >
         <path
           d="M78 -12 A62 62 0 0 1 78 112"
-          stroke="#FFFFFF"
+          stroke="white"
           strokeOpacity="0.08"
           strokeWidth="16"
         />

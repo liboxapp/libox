@@ -22,7 +22,7 @@ export default async function OrganizersLayout({ children }: LayoutProps<'/organ
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <p className="bg-navy py-2 text-sm text-white">
+      <p className="bg-navy py-2 text-caption text-white">
         <span className="mx-auto flex max-w-5xl items-start gap-2 px-4">
           <FlaskConical aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           Entorno local de prueba: datos ficticios y sin cifrar, identidad simulada.
@@ -33,7 +33,7 @@ export default async function OrganizersLayout({ children }: LayoutProps<'/organ
           <Link
             href={SECTION_PATH}
             aria-label="Libox, organizadores"
-            className="flex min-h-11 items-center rounded-md transition-opacity outline-none hover:opacity-80 focus-visible:ring-3 focus-visible:ring-ring/50 active:opacity-60"
+            className="flex min-h-11 items-center rounded-md transition-opacity hover:opacity-80 active:opacity-60"
           >
             <LiboxLogo />
           </Link>

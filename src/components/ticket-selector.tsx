@@ -18,9 +18,9 @@ export function TicketSelector({
   const maxSelectable = Math.min(available, MAX_TICKETS_PER_PURCHASE);
 
   return (
-    <div className="rounded-lg border border-border bg-card p-5" style={{ boxShadow: 'var(--shadow-card)' }}>
+    <div className="rounded-lg border border-border bg-card p-5 shadow-decision">
       <div className="flex items-center justify-between">
-        <span className="text-sm font-medium">Cantidad de tickets</span>
+        <span className="text-caption font-medium">Cantidad de tickets</span>
         <div className="flex items-center gap-3">
           <Button
             variant="outline"
@@ -31,7 +31,7 @@ export function TicketSelector({
           >
             <Minus aria-hidden="true" className="h-4 w-4" />
           </Button>
-          <span className="w-8 text-center text-lg font-bold tabular-nums" aria-live="polite">
+          <span className="w-8 text-center text-h3 tabular-nums" aria-live="polite">
             {quantity}
           </span>
           <Button
@@ -45,13 +45,13 @@ export function TicketSelector({
           </Button>
         </div>
       </div>
-      <p className="mt-1 text-xs text-muted-foreground">
+      <p className="mt-1 text-caption text-muted-foreground">
         Máximo {maxSelectable} tickets por compra.
       </p>
       <div className="mt-4 flex items-baseline justify-between border-t border-border pt-4">
-        <span className="text-sm text-muted-foreground">Subtotal</span>
+        <span className="text-caption text-muted-foreground">Subtotal</span>
         <span
-          className="font-[family-name:var(--font-manrope)] text-2xl font-extrabold tabular-nums text-primary"
+          className="text-money tabular-nums text-primary"
           aria-live="polite"
           aria-atomic="true"
         >
@@ -61,7 +61,7 @@ export function TicketSelector({
       <Button className="mt-4 w-full" size="lg" disabled>
         Comprar tickets
       </Button>
-      <p className="mt-2 text-center text-xs text-muted-foreground">
+      <p className="mt-2 text-center text-caption text-muted-foreground">
         Las compras estarán disponibles próximamente.
       </p>
     </div>

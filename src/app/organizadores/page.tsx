@@ -19,11 +19,11 @@ export default async function OrganizersPage() {
   return (
     <div className="grid gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl font-extrabold">Organizadores</h1>
+        <h1 className="text-h1">Organizadores</h1>
         <div className="flex w-full flex-wrap gap-3 sm:w-auto">
           {/* The staff buys nothing. */}
           {!person.staff && (
-            <Link href={ticketsPage()} className={cn(buttonVariants({ variant: 'outline' }), 'w-full border-muted-foreground/40 bg-card sm:w-auto')}>
+            <Link href={ticketsPage()} className={cn(buttonVariants({ variant: 'outline' }), 'w-full sm:w-auto')}>
               Mis boletos
             </Link>
           )}
@@ -36,7 +36,7 @@ export default async function OrganizersPage() {
         </div>
       </div>
       {organizers.data.length > 0 ? (
-        <ul className="divide-y divide-border rounded-lg bg-card shadow-(--shadow-card)">
+        <ul className="divide-y divide-border rounded-lg bg-card shadow-decision">
           {organizers.data.map((organizer) => (
             <OrganizerRow key={organizer.client_id} organizer={organizer} />
           ))}
@@ -54,19 +54,19 @@ function OrganizerRow({ organizer }: { organizer: Organizer }) {
     <li className="group relative grid gap-3 p-4 transition-colors first:rounded-t-lg last:rounded-b-lg hover:bg-muted/60 has-focus-visible:bg-muted/60 sm:grid-cols-[minmax(0,1fr)_auto_1.25rem] sm:items-center sm:gap-6 sm:px-6">
       <Link
         href={`${SECTION_PATH}/${organizer.client_id}`}
-        className="font-heading text-lg font-bold wrap-anywhere outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-3 focus-visible:after:ring-ring/50 active:text-primary"
+        className="text-h3 wrap-anywhere after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring active:text-primary"
       >
         {organizer.display_name}
       </Link>
       <dl className="grid grid-cols-2 gap-4 sm:grid-cols-[8.5rem_8.5rem]">
         <div className="grid justify-items-start gap-1">
-          <dt className="text-sm text-muted-foreground">Organizador</dt>
+          <dt className="text-caption text-muted-foreground">Organizador</dt>
           <dd>
             <StatusBadge status={clientStatusCopy(organizer.status)} />
           </dd>
         </div>
         <div className="grid justify-items-start gap-1">
-          <dt className="text-sm text-muted-foreground">Expediente</dt>
+          <dt className="text-caption text-muted-foreground">Expediente</dt>
           <dd>
             <StatusBadge status={kybStatusCopy(organizer.kyb_status)} />
           </dd>
@@ -83,10 +83,10 @@ function OrganizerRow({ organizer }: { organizer: Organizer }) {
 function EmptyList({ staff }: { staff: boolean }) {
   return (
     <div className="grid gap-1.5 rounded-lg border-2 border-dashed border-border px-6 py-12 text-center">
-      <h2 className="text-lg font-bold">
+      <h2 className="text-h2">
         {staff ? 'Todavía no hay organizadores' : 'Todavía no tienes un organizador'}
       </h2>
-      <p className="text-muted-foreground">
+      <p className="text-secondary-foreground">
         {staff
           ? 'Aparecerán aquí cuando un titular dé de alta el suyo.'
           : 'Dalo de alta con el botón de arriba. Primero verificarás tu identidad.'}

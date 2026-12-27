@@ -25,8 +25,8 @@ export function CatalogSection({ raffles }: { raffles: Raffle[] }) {
             aria-pressed={filter === option.value}
             onClick={() => setFilter(option.value)}
             className={cn(
-              'inline-flex min-h-11 items-center rounded-full border px-5 text-sm font-medium transition-[transform,opacity] duration-150',
-              'hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-95',
+              'inline-flex min-h-11 items-center rounded-full border px-5 text-caption font-medium transition-[scale,opacity]',
+              'hover:opacity-90 active:scale-95',
               filter === option.value
                 ? 'border-transparent bg-primary text-primary-foreground'
                 : 'border-border bg-card text-foreground',
@@ -37,7 +37,7 @@ export function CatalogSection({ raffles }: { raffles: Raffle[] }) {
         ))}
       </div>
       {visible.length === 0 ? (
-        <p className="mt-10 text-center text-muted-foreground">
+        <p className="mt-10 text-center text-secondary-foreground">
           No hay rifas en esta categoría por ahora.
         </p>
       ) : (

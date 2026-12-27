@@ -24,14 +24,14 @@ const TRUST_SEALS = [
 
 export default function HomePage() {
   return (
-    <>
+    <div data-zone="attraction" className="bg-background">
       <SiteHeader />
       <main>
         <section className="mx-auto w-full max-w-6xl px-4 pb-12 pt-14 text-center sm:pt-20">
-          <h1 className="mx-auto max-w-2xl text-4xl font-extrabold tracking-tight sm:text-5xl">
+          <h1 className="mx-auto max-w-2xl text-display tracking-tight">
             Tu próxima <span className="text-primary">oportunidad</span>.
           </h1>
-          <p className="mx-auto mt-4 max-w-xl text-lg text-muted-foreground">
+          <p className="mx-auto mt-4 max-w-xl text-secondary-foreground">
             Participa en rifas digitales por premios reales, con sorteos
             verificables y organizadores verificados en el Perú.
           </p>
@@ -39,12 +39,11 @@ export default function HomePage() {
             {TRUST_SEALS.map((seal) => (
               <li
                 key={seal.title}
-                className="rounded-lg border border-border bg-card p-4"
-                style={{ boxShadow: 'var(--shadow-card)' }}
+                className="rounded-lg border border-border bg-card p-4 shadow-card"
               >
                 <seal.icon aria-hidden="true" className="h-6 w-6 text-primary" />
-                <h2 className="mt-2 text-sm font-bold">{seal.title}</h2>
-                <p className="mt-1 text-sm text-muted-foreground">{seal.text}</p>
+                <h2 className="mt-2 text-h3">{seal.title}</h2>
+                <p className="mt-1 text-caption text-secondary-foreground">{seal.text}</p>
               </li>
             ))}
           </ul>
@@ -52,6 +51,6 @@ export default function HomePage() {
         <CatalogSection raffles={mockRaffles} />
       </main>
       <SiteFooter />
-    </>
+    </div>
   );
 }

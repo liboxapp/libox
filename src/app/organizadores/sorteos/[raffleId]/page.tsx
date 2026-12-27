@@ -35,7 +35,7 @@ export default async function RafflePage({ params }: PageProps<'/organizadores/s
     <div className="grid gap-8">
       <div className="grid justify-items-start gap-2">
         <BackLink href={organizerRaffles(raffle.client_id)}>Sorteos del organizador</BackLink>
-        <h1 className="text-3xl font-extrabold wrap-anywhere">{raffle.title}</h1>
+        <h1 className="text-h1 wrap-anywhere">{raffle.title}</h1>
         <StatusBadge status={raffleStatusCopy(raffle.status)} testId="raffle-status" />
       </div>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-14">

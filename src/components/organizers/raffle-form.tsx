@@ -30,7 +30,7 @@ export function RaffleForm({ organizer, saleEnd }: { organizer: string; saleEnd:
   const typed: Partial<DraftFields> = state?.typed ?? {};
 
   return (
-    <form action={action} className="grid gap-8 rounded-lg bg-card p-5 shadow-(--shadow-card) sm:p-6">
+    <form action={action} className="grid gap-8 rounded-lg bg-card p-5 shadow-decision sm:p-6">
       <ShownActorField />
       <input type="hidden" name="organizer" value={organizer} />
 
@@ -112,7 +112,7 @@ export function RaffleForm({ organizer, saleEnd }: { organizer: string; saleEnd:
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <fieldset className="grid gap-5">
-      <legend className="mb-4 text-lg font-bold">{title}</legend>
+      <legend className="mb-4 text-h2">{title}</legend>
       {children}
     </fieldset>
   );
