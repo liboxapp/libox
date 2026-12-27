@@ -58,3 +58,15 @@ Siguen diciendo que `src/` está congelado: `CLAUDE.md`, `src/CLAUDE.md`, el man
 [OS de IA](../sistema-operativo-ia.md) y `.claude/agents/revisor-pr.md`. `session_status.py` ya avisa
 por sí solo cuando falta la regla. `src/CLAUDE.md` mantiene además que no se añaden dependencias antes
 de D1, que es otra decisión.
+
+## El otro parche: skill para registrar issues
+
+`skill-registrar-issue.patch` crea `.claude/skills/libox-registrar-issue/SKILL.md`, los pasos de la
+[regla del registro de issues](../registro-de-issues.md). No depende del anterior. También toca una ruta
+que E4 protege, así que lo aplica Diego:
+
+```bash
+git apply docs/equipo/parches-mvp1-20261226/skill-registrar-issue.patch
+```
+
+La regla funciona sin él. Se comprobó con `git apply --check`; el skill no se ha ejecutado todavía.
