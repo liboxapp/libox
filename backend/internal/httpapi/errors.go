@@ -70,7 +70,7 @@ var rules = map[string]rule{
 	"ERR_GUARD_NOT_SATISFIED":           {http.StatusConflict, "Falta cumplir un requisito para esta acción."},
 
 	"ERR_CLIENT_REASON_REQUIRED": {http.StatusBadRequest, "Explica el motivo con más detalle."},
-	"ERR_KYB_EXPIRY_NOT_FUTURE":  {http.StatusBadRequest, "Elige una fecha de vencimiento posterior a hoy."},
+	"ERR_KYB_EXPIRY_NOT_FUTURE":  {http.StatusBadRequest, "Elige una fecha de vencimiento posterior a hoy. Desde las 19:00 de Lima ya cuenta el día siguiente."},
 	"ERR_FSM_DATA_INVALID":       {http.StatusBadRequest, unreadableMessage},
 	"ERR_OPER_ARGUMENT":          {http.StatusBadRequest, unreadableMessage},
 

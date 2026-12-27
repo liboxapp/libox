@@ -236,17 +236,22 @@ func TestCreateClientRejectsANameThatDoesNotReadAsWritten(t *testing.T) {
 	const missing = "Escribe el nombre comercial."
 	const hidden = "El nombre comercial tiene caracteres que no se admiten. Escríbelo de nuevo."
 	for name, want := range map[string]string{
-		"\u00ad":            missing, // soft hyphen
-		"\u200b \u2060":     missing, // zero width space, word joiner
-		"\u3164":            missing, // Hangul filler, a letter that is drawn blank
-		"\u2800":            missing, // blank Braille pattern
-		"\u0301":            missing, // an accent on nothing
-		"\u202egnp.exe":     hidden,  // reads backwards
-		"\u2067Sorteos":     hidden,
-		"Sor\u00adteos":     hidden,
-		"Sorteos\u200b":     hidden,
-		"Sorteos\u2028Rosa": hidden, // a line break that is not a control
-		"Sorteos\nRosa":     hidden,
+		"\u00ad":             missing, // soft hyphen
+		"\u200b \u2060":      missing, // zero width space, word joiner
+		"\u3164":             missing, // Hangul filler, a letter that is drawn blank
+		"\u2800":             missing, // blank Braille pattern
+		"\u0301":             missing, // an accent on nothing
+		"\u202egnp.exe":      hidden,  // reads backwards
+		"\u2067Sorteos":      hidden,
+		"Sor\u00adteos":      hidden,
+		"Sorteos\u200b":      hidden,
+		"Sorteos\u2028Rosa":  hidden, // a line break that is not a control
+		"Sorteos Rosa\ufe0f": hidden, // variation selectors: the name looks like another one
+		"Sorteos\ufe00Rosa":  hidden,
+		"Sorteos\u180bRosa":  hidden,
+		"Sorteos\U000e0100":  hidden,
+		"\ue000":             missing, // private use, without a drawing of its own
+		"Sorteos\nRosa":      hidden,
 	} {
 		api := newTestAPI()
 		body, _ := json.Marshal(map[string]string{"kind": "NATURAL", "display_name": name, "market": "PE"})

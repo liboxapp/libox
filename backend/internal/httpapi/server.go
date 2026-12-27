@@ -180,10 +180,24 @@ func decode(r *http.Request, into any) error {
 
 func invalid(message string) error { return &invalidRequest{message: message} }
 
-// isHidden tells the characters that are drawn blank, break the line or change how the rest reads.
+// isHidden tells the characters that Unicode defines as not drawn, as a line break or as a change in
+// how the rest reads, and the ones without a drawing of their own.
 func isHidden(r rune) bool {
-	return unicode.In(r, unicode.Cc, unicode.Cf, unicode.Zl, unicode.Zp, unicode.Other_Default_Ignorable_Code_Point) ||
+	return unicode.In(r, unicode.Cc, unicode.Cf, unicode.Co, unicode.Zl, unicode.Zp,
+		unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector) ||
 		r == '\u2800' // the blank Braille pattern, a symbol like the others for Unicode
+}
+
+func hasHidden(name string) bool {
+	var previous rune
+	for _, r := range name {
+		// The keyboard of a phone writes many emoji as a symbol and the selector that colours it.
+		if isHidden(r) && !(r == '\ufe0f' && unicode.IsSymbol(previous)) {
+			return true
+		}
+		previous = r
+	}
+	return false
 }
 
 func isVisible(r rune) bool {
@@ -197,7 +211,7 @@ func cleanName(name string) (string, error) {
 		return "", invalid("Escribe el nombre comercial.")
 	case utf8.RuneCountInString(name) > maxNameRunes:
 		return "", invalid("El nombre comercial admite hasta 120 caracteres. Acórtalo.")
-	case strings.ContainsFunc(name, isHidden):
+	case hasHidden(name):
 		return "", invalid("El nombre comercial tiene caracteres que no se admiten. Escríbelo de nuevo.")
 	}
 	return name, nil

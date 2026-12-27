@@ -164,14 +164,14 @@ describe('a form of a tab that shows somebody else', () => {
   it('registers no identity check', async () => {
     const state = await registerIdentityResult(null, form({ result: 'PASS', actor: ROSA }));
 
-    expect(state).toEqual({ ok: false, message: expect.stringContaining('otra pestaña') });
+    expect(state).toEqual({ ok: false, message: expect.stringContaining('ya no está al día') });
     nothingWasDone();
   });
 
   it('signs up no organizer, and keeps the name', async () => {
     const state = await signUp(null, form({ display_name: 'Sorteos Rosa', actor: ROSA }));
 
-    expect(state).toEqual({ message: expect.stringContaining('otra pestaña'), displayName: 'Sorteos Rosa' });
+    expect(state).toEqual({ message: expect.stringContaining('ya no está al día'), displayName: 'Sorteos Rosa' });
     nothingWasDone();
   });
 });

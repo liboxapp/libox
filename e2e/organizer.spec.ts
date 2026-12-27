@@ -118,6 +118,36 @@ test('a person whose identity check fails cannot sign up an organizer', async ({
   await expect(page.getByRole('button', { name: 'Dar de alta' })).toHaveCount(0);
 });
 
+test('the staff is sent to an owner to sign up an organizer', async ({ page }) => {
+  await page.goto('/organizadores');
+  await actAs(page, COMPLIANCE.option);
+  await page.getByRole('link', { name: 'Dar de alta un organizador' }).click();
+
+  await expect(page.getByRole('main')).toContainText('El alta la hace un titular');
+  await expect(page.getByRole('main').getByRole('button')).toHaveCount(0);
+
+  await actAs(page, LUIS);
+  await expect(page.getByLabel('Resultado de la verificación')).toBeVisible();
+});
+
+test('a tab that shows an owner verifies nobody when somebody else acts since another tab', async ({ context }) => {
+  const page = await context.newPage();
+  await page.goto('/organizadores');
+  await actAs(page, LUIS);
+  await page.getByRole('link', { name: 'Dar de alta un organizador' }).click();
+  const other = await context.newPage();
+  await other.goto('/organizadores');
+  await actAs(other, ROSA);
+
+  await page.getByLabel('Resultado de la verificación').selectOption({ label: 'Pasa' });
+  await page.getByRole('button', { name: 'Registrar verificación' }).click();
+
+  await expect(page.getByRole('main').getByRole('alert')).toContainText(ROSA);
+  await actAs(other, LUIS);
+  await page.reload();
+  await expect(page.getByLabel('Resultado de la verificación')).toBeVisible();
+});
+
 test('changing person hides the organizer of somebody else, and brings it back', async ({ page }) => {
   await page.goto('/organizadores');
   await actAs(page, RISK.option);
