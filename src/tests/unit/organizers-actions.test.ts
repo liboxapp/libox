@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { chooseActor, registerIdentityResult, signUp, takeStep } from '@/app/organizadores/actions';
+import { chooseActor, createRaffle, registerIdentityResult, signUp, takeStep } from '@/app/organizadores/actions';
 
 const { jar, request, revalidatePath } = vi.hoisted(() => ({
   jar: { get: vi.fn(), set: vi.fn() },
@@ -26,6 +26,12 @@ const PEOPLE = {
     { id: ROSA, name: 'Rosa Quispe', role: 'Titular', verified: false, staff: false },
     { id: CARMEN, name: 'Carmen Salas', role: 'Cumplimiento', verified: false, staff: true },
   ],
+};
+
+const RAFFLE = {
+  organizer: CLIENT, title: 'Sorteo de una bicicleta', slug: '', prize_title: 'Bicicleta', prize_description: 'Nueva',
+  prize_value: '500', regime: 'EXISTENTE', target_net: '1,800.50', ticket_price: '10', ends_at: '2027-01-05T18:00',
+  unclaimed_route: 'CANCEL',
 };
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -67,6 +73,7 @@ describe('outside the local environment', () => {
     ['registerIdentityResult', () => registerIdentityResult(null, form({ result: 'PASS' }))],
     ['signUp', () => signUp(null, form({ display_name: 'Sorteos Rosa' }))],
     ['takeStep', () => takeStep(null, form({ step: 'submit', organizer: CLIENT }))],
+    ['createRaffle', () => createRaffle(null, form(RAFFLE))],
   ])('%s refuses without calling the service', async (_name, act) => {
     const refuses = async () => {
       await expect(act()).rejects.toThrow('NOT_FOUND');
@@ -173,6 +180,69 @@ describe('a form of a tab that shows somebody else', () => {
 
     expect(state).toEqual({ message: expect.stringContaining('ya no está al día'), displayName: 'Sorteos Rosa' });
     nothingWasDone();
+  });
+});
+
+describe('createRaffle', () => {
+  const pen = (amount: string) => ({ amount, currency: 'PEN' });
+  const ACCOUNTS = {
+    raffle_id: 'r1', raffle_code: 'LBX-202612-AB12C', gross_required: pen('225063'), libox_fee: pen('45013'),
+    client_net: pen('180050'), total_tickets: 226, trace_id: 't',
+  };
+  const sent = () => JSON.parse(String(fetchMock.mock.lastCall?.[1]?.body));
+
+  it('sends the draft in cents, with the hour of Lima, and brings its accounts', async () => {
+    answer(201, ACCOUNTS);
+
+    const state = await createRaffle(null, form(RAFFLE));
+
+    expect(fetchMock.mock.lastCall?.[0]).toBe('http://127.0.0.1:9999/api/v2/raffles');
+    expect(sent()).toEqual({
+      client_id: CLIENT, title: 'Sorteo de una bicicleta', slug: 'sorteo-de-una-bicicleta', target_net: pen('180050'),
+      ticket_price: pen('1000'), unclaimed_route: 'CANCEL', ends_at: '2027-01-05T18:00:00-05:00',
+      prize: { category: 'P_A', regime: 'EXISTENTE', title: 'Bicicleta', description: 'Nueva', declared_value: pen('50000') },
+    });
+    expect(state).toEqual({ created: { title: 'Sorteo de una bicicleta', ...ACCOUNTS } });
+  });
+
+  it('sends the address that was typed', async () => {
+    answer(201, ACCOUNTS);
+
+    await createRaffle(null, form({ ...RAFFLE, slug: 'mi-bici' }));
+
+    expect(sent().slug).toBe('mi-bici');
+  });
+
+  it('keeps everything when the service rejects it, with the address it tried', async () => {
+    const message = 'Esa dirección ya la usa otro sorteo. Elige otra.';
+    answer(409, { error: { code: 'ERR_RAFFLE_SLUG_TAKEN', message, trace_id: 't' } });
+
+    const typed: Partial<typeof RAFFLE> = { ...RAFFLE, slug: 'sorteo-de-una-bicicleta' };
+    delete typed.organizer;
+    expect(await createRaffle(null, form(RAFFLE))).toEqual({ message, typed });
+  });
+
+  it.each([
+    [{ prize_value: '1.000' }, 'el valor del premio'],
+    [{ target_net: 'mil' }, 'lo que quieres recibir'],
+    [{ ticket_price: '' }, 'el precio del boleto'],
+    [{ ends_at: '' }, 'fin de la venta'],
+  ])('does not send %o, and says what to look at', async (fields, says) => {
+    fetchMock.mockResolvedValueOnce(Response.json(PEOPLE));
+
+    const state = await createRaffle(null, form({ ...RAFFLE, ...fields }));
+
+    expect(state).toMatchObject({ message: expect.stringContaining(says), typed: fields });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('creates nothing from a tab that shows somebody else', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json(PEOPLE));
+
+    const state = await createRaffle(null, form({ ...RAFFLE, actor: ROSA }));
+
+    expect(state).toMatchObject({ message: expect.stringContaining('ya no está al día'), typed: { title: RAFFLE.title } });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 
