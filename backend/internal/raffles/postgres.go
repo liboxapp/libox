@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"log/slog"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -20,6 +21,11 @@ const (
 	// The only channel of the local seed. Nobody talks to it: the charge is simulated.
 	provider      = "mercadopago"
 	paymentMethod = "credit_card"
+
+	// The charge is on record and in dispute. The notice comes late: there is nothing to look at.
+	codeLateNotice = "ERR_PAYMENT_STATE_REGRESSION"
+
+	settlementTimeout = 10 * time.Second
 )
 
 // Postgres is the Service over the real database. It enters as libox_app and only calls operations.
@@ -27,14 +33,19 @@ type Postgres struct {
 	*store.DB
 	// askGate is askDatabase, except in the test that plays a defect of the state machine.
 	askGate func(ctx context.Context, tx pgx.Tx, sql string, args ...any) (Moved, error)
+	// askSettlement is settle, except in the test of what is left in the log.
+	askSettlement func(ctx context.Context, notice Notice) (Settlement, error)
 }
 
 var _ Service = (*Postgres)(nil)
 
 // NewPostgres expects a pool whose login is a member of libox_app.
 func NewPostgres(pool *pgxpool.Pool, logger *slog.Logger) *Postgres {
-	db := &store.DB{Pool: pool, Logger: logger, Uniques: map[string]string{"ux_raffles_slug": codeSlugTaken}}
-	return &Postgres{DB: db, askGate: askDatabase}
+	db := &store.DB{Pool: pool, Logger: logger, Uniques: map[string]string{"ux_raffles_slug": codeSlugTaken},
+		Drawn: map[string]bool{"ux_raffles_code": true}}
+	p := &Postgres{DB: db, askGate: askDatabase}
+	p.askSettlement = p.settle
+	return p
 }
 
 func askDatabase(ctx context.Context, tx pgx.Tx, sql string, args ...any) (Moved, error) {
@@ -75,7 +86,7 @@ func (p *Postgres) DraftTerms(ctx context.Context, actor Actor, raffleID, conten
 	var id string
 	err := p.call(ctx, `SELECT op_raffle_terms_draft($1, $2, $3, $4, $5)::text`,
 		[]any{actor.ID, roleOf(actor), raffleID, content, templateVersionID}, &id)
-	return id, err
+	return id, store.OrUnknownID(err)
 }
 
 // Move implements Service.
@@ -147,7 +158,7 @@ func (p *Postgres) Accept(ctx context.Context, actor Actor, traceID string, a Ac
 	}
 	var id string
 	err := p.call(ctx, sql, args, &id)
-	return id, err
+	return id, store.OrUnknownID(err)
 }
 
 // Publish implements Service. Freezing and publishing are the only two operations that share a
@@ -180,24 +191,35 @@ func (p *Postgres) RegisterPayment(ctx context.Context, actor Actor, orderID str
 	return payment, err
 }
 
-// ApprovePayment implements Service. The system acts: there is no person.
+// ApprovePayment implements Service. The money is in already, so it goes on even if whoever sent the
+// notice does not wait for the answer.
 func (p *Postgres) ApprovePayment(ctx context.Context, traceID string, notice Notice) (Settlement, error) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), settlementTimeout)
+	defer cancel()
+	s, err := p.askSettlement(ctx, notice)
+	p.watch(traceID, notice, s, err)
+	return s, err
+}
+
+// settle asks as the system: there is no person.
+func (p *Postgres) settle(ctx context.Context, notice Notice) (Settlement, error) {
 	var s Settlement
 	err := p.call(ctx, `SELECT payment_id::text, order_id::text, approved_at, ticket_ids::text[], created, applied, rejection_code
 	  FROM op_payment_approve(NULL, $1, $2, $3, $4, 'approved')`,
 		[]any{provider, notice.Reference, notice.Amount, notice.Currency},
 		&s.PaymentID, &s.OrderID, &s.ApprovedAt, &s.TicketIDs, &s.Created, &s.Applied, &s.RejectionCode)
-	p.watch(traceID, notice, s, err)
 	return s, err
 }
 
 // watch leaves in the log the notices that somebody has to look at: money that is in and has no
-// ticket, or that the database does not have on record.
+// ticket, or that the database may not have on record.
 func (p *Postgres) watch(traceID string, notice Notice, s Settlement, err error) {
 	about := []any{"trace_id", traceID, "provider", provider, "reference", notice.Reference, "amount", notice.Amount, "currency", notice.Currency}
 	switch {
+	case store.HasCode(err, codeLateNotice):
+		p.Logger.Info("payment notice came late", about...)
 	case err != nil:
-		p.Logger.Error("payment notice not recorded", append(about, "cause", err.Error())...)
+		p.Logger.Error("payment notice failed", append(about, "cause", err.Error())...)
 	case !s.Applied:
 		code := ""
 		if s.RejectionCode != nil {

@@ -14,11 +14,16 @@ para que lo use alguien de verdad.
 | Qué falta | Qué necesita | De quién depende |
 |---|---|---|
 | **Titular por el servicio.** La cuenta viene de la semilla; el servicio solo la hace titular al dar de alta | Una operación de alta de cuenta y su ruta | Diego: módulo de identidad |
+| **Pantallas del sorteo.** Solo la de crearlo. Bases, valoración, revisiones, publicación y compra van por el servicio | Decidir quién las hace, por la superficie de Adrián | Diego y Adrián |
+| **Consultas del sorteo.** La aplicación no puede leer sorteos, premios, valoraciones, órdenes, cobros ni boletos: no hay lista, ficha ni «mis boletos» | Vistas u operaciones de lectura | Diego: base |
+| **Cobro.** El aviso del proveedor lo hace una ruta local | Contrato con el proveedor y su webhook autenticado | Diego |
+| **Dinero sin boleto.** Si entra un cobro con el mercado suspendido, consta el dinero y no se emite boleto. Queda como error en el registro del servicio | Quién lo mira y cómo se devuelve | Diego y Adrián |
+| **Premios de más de S/ 1.000.** La base los rechaza al aprobarlos | Las bandas siguientes de valoración | Diego: módulo de valoración |
 | **Verificación de identidad.** El resultado se elige en la pantalla | Proveedor contratado y su integración | Diego y el proveedor |
 | **Autenticación.** Quién actúa se elige en una lista | Integrar Supabase Auth en el servicio y en la web | Diego |
 | **Cifrado.** Los campos cifrados llevan un byte de prueba | Un KMS y quién guarda las claves | Diego |
 | **Idempotencia.** Dos envíos del expediente a la vez pueden dejar dos expedientes | Código de una zona sin generación asistida | Diego, a mano |
-| **Contrato V22.** Seis huecos, listados en el [diseño](../superpowers/specs/2026-12-26-mvp1-organizador-design.md#huecos-del-contrato-v22) | Una versión nueva del contrato | Diego y Adrián |
+| **Contrato V22.** Seis huecos en el [organizador](../superpowers/specs/2026-12-26-mvp1-organizador-design.md#huecos-del-contrato-v22) y cuatro en el [sorteo](../superpowers/specs/2026-12-26-mvp1-sorteo-design.md#huecos-del-contrato-v22) | Una versión nueva del contrato | Diego y Adrián |
 | **Superficie de Adrián.** AD-12 cubre parte de estas pantallas y él tiene un cliente tipado sobre el contrato | Decidir cuál se queda; aquí no se tocó lo suyo | Diego y Adrián |
 | **Esquema.** La base se arma con carpetas que no están en el repositorio, así que esto solo arranca donde estén | Integrar el esquema como migraciones | Diego: D1 |
 | **Integrar la rama.** El CI rechaza todo cambio en `src/` y en la configuración | Levantar el congelamiento: [parche y advertencia](parches-mvp1-20261226/README.md) | Diego |
@@ -33,13 +38,10 @@ preparada puede bloquear el servidor si la aplicación tiene Server Actions, y M
 primeras. En local solo escucha en tu máquina. Los avisos llegan hasta la 16.4.4; la última
 publicada es la 16.5.3.
 
-## Segundo hito
-
-El sorteo, del borrador al primer boleto pagado, no se empezó: el plazo de las 17:00 llegó antes de
-verificar el primero.
-
 ## Lo que las pruebas no cubren
 
+- Un aviso de cobro sobre un pago devuelto, cancelado o en disputa: ninguna operación de hoy lleva un pago
+  a esos estados. Lo que queda en el registro se prueba con el rechazo simulado.
 - Una arista apagada de verdad: ninguna prueba apaga aristas. El registro del defecto se prueba con
   el rechazo simulado.
 - Un titular retirado, o un miembro que no es titular: la base no deja al servicio crear el caso, y las

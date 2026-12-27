@@ -27,7 +27,7 @@ const (
 
 var (
 	evidence = strings.Repeat("0a", 32)
-	instant  = time.Date(2027, 1, 5, 12, 0, 0, 0, time.UTC)
+	instant  = time.Date(2099, 1, 5, 12, 0, 0, 0, time.UTC)
 )
 
 // raffleCall is one use of the raffle service, with its arguments in order.
@@ -95,7 +95,7 @@ func (f *fakeRaffles) ApprovePayment(_ context.Context, trace string, notice raf
 
 const draftBody = `{"client_id": "` + clientID + `", "title": " Sorteo de prueba ", "slug": "sorteo-de-prueba",
 	"target_net": {"amount": "80000", "currency": "PEN"}, "ticket_price": {"amount": "1000", "currency": "PEN"},
-	"unclaimed_route": "CANCEL", "ends_at": "2027-01-05T07:00:00-05:00",
+	"unclaimed_route": "CANCEL", "ends_at": "2099-01-05T07:00:00-05:00",
 	"prize": {"category": "P_A", "regime": "EXISTENTE", "title": "Bicicleta", "description": "Nueva", "declared_value": {"amount": "50000", "currency": "PEN"}}}`
 
 func draftArgument() raffles.Draft {
@@ -162,7 +162,7 @@ func TestRaffleEndpoints(t *testing.T) {
 			raffleCall{"RegisterPayment", []any{owner, orderID}}},
 		"settled": {"/local/payment-approvals", `{"provider_reference": "LOCAL-1", "amount": {"amount": "1000", "currency": "PEN"}}`,
 			fakeRaffles{settlement: raffles.Settlement{PaymentID: newID, OrderID: orderID, ApprovedAt: &instant, TicketIDs: []string{prizeID}, Created: true, Applied: true}}, 200,
-			`{"payment_id": "` + newID + `", "order_id": "` + orderID + `", "approved_at": "2027-01-05T12:00:00Z", "ticket_ids": ["` + prizeID + `"], "created": true, "applied": true, "rejection_code": null, ` + trace + `}`,
+			`{"payment_id": "` + newID + `", "order_id": "` + orderID + `", "approved_at": "2099-01-05T12:00:00Z", "ticket_ids": ["` + prizeID + `"], "created": true, "applied": true, "rejection_code": null, ` + trace + `}`,
 			raffleCall{"ApprovePayment", []any{traceID, raffles.Notice{Reference: "LOCAL-1", Amount: 1000, Currency: "PEN"}}}},
 		"money without a ticket": {"/local/payment-approvals", `{"provider_reference": "LOCAL-1", "amount": {"amount": "1000", "currency": "PEN"}}`,
 			fakeRaffles{settlement: raffles.Settlement{PaymentID: newID, OrderID: orderID, Created: true, RejectionCode: &suspended}}, 200,
@@ -197,13 +197,18 @@ func TestAnOrderCarriesTheKeyAndTheHashOfWhatArrived(t *testing.T) {
 	const body = `{"raffle_id": "` + raffleID + `", "quantity": 2}`
 	api := newTestAPI()
 	assertJSON(t, api.order("key-1", body), http.StatusCreated, `{"order_id": "`+orderID+`", "raffle_id": "`+raffleID+`", "quantity": 2,
-		"cash_amount": {"amount": "1000", "currency": "PEN"}, "reserved_until": "2027-01-05T12:00:00Z", "created": true, "trace_id": "`+traceID+`"}`)
+		"cash_amount": {"amount": "1000", "currency": "PEN"}, "reserved_until": "2099-01-05T12:00:00Z", "created": true, "trace_id": "`+traceID+`"}`)
 	want := []raffleCall{{"Order", []any{owner, traceID, raffles.OrderRequest{RaffleID: raffleID, Quantity: 2, IdempotencyKey: "key-1", RequestHash: orderHash}}}}
 	if !reflect.DeepEqual(api.raffles.calls, want) {
 		t.Errorf("calls %+v\nwant  %+v", api.raffles.calls, want)
 	}
 
-	for name, key := range map[string]string{"no key": "", "blank": "  ", "too long": strings.Repeat("k", 201)} {
+	longest := strings.Repeat("k", 120) // what the column holds
+	if response := api.order(longest, body); response.Code != http.StatusCreated {
+		t.Errorf("a key of 120 characters answers %d", response.Code)
+	}
+
+	for name, key := range map[string]string{"no key": "", "blank": "  ", "too long": longest + "k", "not text": "k\xff"} {
 		api := newTestAPI()
 		assertError(t, api.order(key, body), http.StatusBadRequest, codeInvalidRequest)
 		if len(api.raffles.calls) != 0 {
@@ -246,7 +251,11 @@ func TestRaffleRequestsWithABadFormNeverReachTheService(t *testing.T) {
 		{"/raffles", draft("CANCEL", "KEEP")},
 		{"/raffles", draft("P_A", "P_Z")},
 		{"/raffles", draft("EXISTENTE", "NUEVO")},
-		{"/raffles", draft("2027-01-05T07:00:00-05:00", "2027-01-05")},
+		{"/raffles", draft("2099-01-05T07:00:00-05:00", "2099-01-05")},
+		{"/raffles", draft("2099-01-05T07:00:00-05:00", "2026-01-05T07:00:00-05:00")}, // in the past
+		{"/raffles", draft(`"80000"`, `"0"`)},
+		{"/raffles", draft(`"1000"`, `"0"`)},
+		{"/raffles", draft(`"50000"`, `"0"`)},
 		{"/raffles", draft("Bicicleta", " ")},
 		{"/raffles", draft("Bicicleta", strings.Repeat("a", 161))},
 		{"/raffles", draft("Nueva", strings.Repeat("a", 2001))},
@@ -254,10 +263,12 @@ func TestRaffleRequestsWithABadFormNeverReachTheService(t *testing.T) {
 		{"/raffles/" + raffleID + "/terms", `{"content": " \n", "template_version_id": "` + documentID + `"}`},
 		{"/raffles/" + raffleID + "/terms", `{"content": "a\u0000b", "template_version_id": "` + documentID + `"}`},
 		{"/raffles/" + raffleID + "/terms", `{"content": "Bases", "template_version_id": "1"}`},
+		{"/raffles/" + raffleID + "/terms", `{"content": "` + strings.Repeat("a", 32<<10+1) + `", "template_version_id": "` + documentID + `"}`},
 		{reference, strings.Replace(`{`+good+`}`, "https", "ftp", 1)},
 		{reference, strings.Replace(`{`+good+`}`, "https://a.test", "https://", 1)},
 		{reference, strings.Replace(`{`+good+`}`, "https://a.test", "https://a.test/"+strings.Repeat("a", 2000), 1)},
 		{reference, strings.Replace(`{`+good+`}`, `"source_name": "a"`, `"source_name": " "`, 1)},
+		{reference, strings.Replace(`{`+good+`}`, `"source_name": "a"`, `"source_name": "`+strings.Repeat("a", 121)+`"`, 1)},
 		{reference, strings.Replace(`{`+good+`}`, "2026-12-26", "2026-02-30", 1)},
 		{decision, `{"outcome": "REJECTED", "reason": "x"}`},
 		{decision, `{"outcome": "APPROVED", "reason": "x"}`},
@@ -269,6 +280,7 @@ func TestRaffleRequestsWithABadFormNeverReachTheService(t *testing.T) {
 		{moderation, `{"outcome": "APPROVE_IMMEDIATE", "terms": "Bases"}`},
 		{moderation, `{"outcome": "APPROVE_IMMEDIATE", "minimum": {"tickets": 1, "amount": {"amount": "1", "currency": "PEN"}}}`},
 		{moderation, `{"outcome": "APPROVE_IMMEDIATE", "terms": "Bases", "minimum": {"tickets": 1.5, "amount": {"amount": "1", "currency": "PEN"}}}`},
+		{moderation, `{"outcome": "APPROVE_IMMEDIATE", "terms": "Bases", "minimum": {"tickets": 2147483648, "amount": {"amount": "1", "currency": "PEN"}}}`},
 		{"/legal/acceptances", `{"document_version_id": "x", "evidence_hash": "` + evidence + `"}`},
 		{"/legal/acceptances", `{"document_version_id": "` + documentID + `", "evidence_hash": "` + strings.ToUpper(evidence) + `"}`},
 		{"/legal/acceptances", `{"document_version_id": "` + documentID + `", "evidence_hash": "` + evidence + `", "client_id": "x"}`},
@@ -277,6 +289,7 @@ func TestRaffleRequestsWithABadFormNeverReachTheService(t *testing.T) {
 		{"/orders", `{"raffle_id": "` + raffleID + `", "quantity": 0}`},
 		{"/orders", `{"raffle_id": "` + raffleID + `", "quantity": 2147483648}`},
 		{"/local/payment-approvals", `{"provider_reference": " ", "amount": {"amount": "1", "currency": "PEN"}}`},
+		{"/local/payment-approvals", `{"provider_reference": "` + strings.Repeat("a", 121) + `", "amount": {"amount": "1", "currency": "PEN"}}`},
 		{"/local/payment-approvals", `{"provider_reference": "LOCAL-1"}`},
 	} {
 		api := newTestAPI()
@@ -290,6 +303,26 @@ func TestRaffleRequestsWithABadFormNeverReachTheService(t *testing.T) {
 		}
 		if len(api.raffles.calls) != 0 {
 			t.Errorf("POST %s %s\nreached the service: %+v", test.path, test.body, api.raffles.calls)
+		}
+	}
+}
+
+// The provider charged: whatever it says is for the database to compare, and a notice that cannot even
+// be read leaves its reference in the log.
+func TestANoticeIsNeverLostForItsForm(t *testing.T) {
+	api := newTestAPI()
+	api.do("POST", "/api/v2/local/payment-approvals", ownerID, `{"provider_reference": "LOCAL-1", "amount": {"amount": "1000", "currency": "USD"}}`)
+	want := []raffleCall{{"ApprovePayment", []any{traceID, raffles.Notice{Reference: "LOCAL-1", Amount: 1000, Currency: "USD"}}}}
+	if !reflect.DeepEqual(api.raffles.calls, want) {
+		t.Errorf("calls %+v\nwant  %+v", api.raffles.calls, want)
+	}
+
+	for _, amount := range []string{`{"amount": "10.00", "currency": "PEN"}`, `{"amount": "1000", "currency": "soles"}`} {
+		api := newTestAPI()
+		assertError(t, api.do("POST", "/api/v2/local/payment-approvals", ownerID, `{"provider_reference": "LOCAL-1", "amount": `+amount+`}`),
+			http.StatusBadRequest, codeInvalidRequest)
+		if log := api.log.String(); !strings.Contains(log, `"level":"ERROR"`) || !strings.Contains(log, "LOCAL-1") {
+			t.Errorf("%s leaves %s", amount, log)
 		}
 	}
 }
@@ -316,7 +349,7 @@ func TestRaffleRejections(t *testing.T) {
 		says   string
 	}{
 		{"ERR_MARKET_SUSPENDED", 503, "no está disponible"},
-		{"ERR_OPER_BAND_UNSUPPORTED", 422, "S/ 1.000"},
+		{"ERR_OPER_BAND_UNSUPPORTED", 422, "S/ 1,000"},
 		{"ERR_RAFFLE_TERMS_MISSING", 422, "bases"},
 		{"ERR_LEGAL_ACCEPTANCE_REQUIRED", 422, "declaración jurada"},
 		{"ERR_RAFFLE_SLUG_TAKEN", 409, "dirección"},
@@ -327,6 +360,8 @@ func TestRaffleRejections(t *testing.T) {
 		{"ERR_IDENTITY_VERIFICATION_REQUIRED", 403, "identidad"},
 		{"ERR_COMPLIANCE_INCOME_SOURCE_REQUIRED", 422, "información"},
 		{"ERR_RBAC_FORBIDDEN", 403, "permiso"},
+		{"ERR_RAFFLE_REASON_REQUIRED", 400, "motivo"},
+		{"ERR_ORDER_RESERVATION_EXPIRED", 409, "ya está pagada"}, // the database says the same of both
 	} {
 		api := newTestAPI()
 		api.raffles.err = &raffles.Error{Code: test.code}

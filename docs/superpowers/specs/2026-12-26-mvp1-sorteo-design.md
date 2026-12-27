@@ -62,7 +62,8 @@ El paso 1 es el primer hito. El comprador se verifica con `/local/identity-verif
 - **Dinero:** céntimos como cadena decimal con su moneda, como `Money` en V22. El servicio lo convierte a entero y
   no suma, resta ni calcula nada con él.
 - **Nada se da por hecho.** 5.3 responde el `outcome` y 9.3 el `applied` tal como vienen. Si un cobro no se aplica o
-  falla, queda en el registro como error, con su referencia: es dinero que hay que mirar.
+  falla, queda en el registro como error, con su referencia: es dinero que hay que mirar. Un aviso de cobro sigue
+  adelante aunque quien lo envió corte la conexión.
 - **Publicar sin congelar.** Si la petición no trae las bases, el servicio pide solo la puerta. La base lo rechaza con
   `ERR_RAFFLE_TERMS_MISSING`; el servicio no repite esa regla.
 - **Idempotencia de la orden.** La clave llega en `Idempotency-Key`. El servicio la pasa con la huella del cuerpo
@@ -107,6 +108,8 @@ que no podrá volver a verlos aquí: no hay consulta que los traiga.
 
 ## Límites que se aceptan
 
+- La fecha de fin no puede haber pasado, pero la ventana de 24 horas a 30 días es configuración que la aplicación no
+  lee. La pantalla la avisa. Si la fecha no la cumple, el sorteo se queda sin publicar y no tiene arreglo.
 - Si se pierde la respuesta de un paso, sus datos no se recuperan. Repetir crear, valorar u ordenar los devuelve.
 - No hay lista de sorteos, ni «mis boletos», ni número de boleto.
 - La mediana de las referencias no se propone: no hay pantalla de valoración.
