@@ -87,6 +87,7 @@ const written = () => queryAsOwner<Record<string, number>>(`SELECT
 test.describe.configure({ mode: 'serial' });
 
 let organizer: string;
+let published: string;
 
 test.beforeAll(async ({ request }) => {
   const caller = new Caller(request);
@@ -133,6 +134,7 @@ test('a raffle goes from its draft to the first paid ticket', async ({ request }
   expect(await seller.ok(MODERATOR, `/raffles/${raffle}/moderation/decisions`,
     { outcome: 'APPROVE_IMMEDIATE', terms: TERMS, minimum: decision.minimum })).toMatchObject({ status: 'ACTIVE' });
 
+  published = raffle;
   const buyer = new Caller(request);
   const purchase = { raffle_id: raffle, quantity: 1 };
   const key = { 'Idempotency-Key': randomUUID() };
@@ -195,7 +197,30 @@ test('a raffle goes from its draft to the first paid ticket', async ({ request }
   });
 });
 
-test('a prize over S/ 1.000 is not approved', async ({ request }) => {
+/** What a payment leaves behind for one order. */
+const settledFor = (order: string) => queryAsOwner(`SELECT
+  (SELECT status FROM payments WHERE order_id = '${order}') AS payment,
+  (SELECT count(*) FROM tickets WHERE order_id = '${order}') AS tickets,
+  (SELECT count(*) FROM journal_entries WHERE reference_id = '${order}') AS entries`)[0];
+
+test('money that comes in while the market is suspended issues no ticket, and says so', async ({ request }) => {
+  const buyer = new Caller(request);
+  const order = await buyer.ok(BUYER, '/orders', { raffle_id: published, quantity: 1 }, { 'Idempotency-Key': randomUUID() });
+  const payment = await buyer.ok(BUYER, `/local/orders/${order.order_id}/payments`);
+  const notice = { provider_reference: payment.provider_reference, amount: order.cash_amount };
+
+  setMarket('SUSPENDED_L1');
+  try {
+    expect(await buyer.ok(BUYER, '/local/payment-approvals', notice))
+      .toMatchObject({ applied: false, rejection_code: 'ERR_MARKET_SUSPENDED', order_id: order.order_id, ticket_ids: [] });
+  } finally {
+    setMarket('ACTIVE');
+  }
+  // The money is on record, and only the money.
+  expect(settledFor(order.order_id as string)).toEqual({ payment: 'APPROVED', tickets: 0, entries: 1 });
+});
+
+test('a prize over S/ 1,000 is not approved', async ({ request }) => {
   const caller = new Caller(request);
   const { valuation, band } = await raffleToValue(caller, organizer, 'laptop', '200000', '150000');
   expect(band).toBe('V2');
@@ -205,6 +230,6 @@ test('a prize over S/ 1.000 is not approved', async ({ request }) => {
     { outcome: 'APPROVED', approved_value: pen('150000'), reason: 'Precio contrastado en dos comercios' });
 
   expect([rejected.status, rejected.body.error?.code]).toEqual([422, 'ERR_OPER_BAND_UNSUPPORTED']);
-  expect(rejected.body.error?.message).toContain('S/ 1.000');
+  expect(rejected.body.error?.message).toContain('S/ 1,000');
   expect(written()).toEqual(before);
 });

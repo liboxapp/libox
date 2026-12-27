@@ -27,12 +27,13 @@ const (
 	sqlStateRaised = "P0001"
 	sqlStateGuard  = "LBG01"
 	sqlStateUnique = "23505"
+	sqlStateNoRow  = "23503"
 )
 
 var codePattern = regexp.MustCompile(`^ERR_[A-Z0-9_]+`)
 
-// repeatable are the failures that the same transaction, run again, can get past.
-var repeatable = map[string]bool{
+// passing are the failures that the same transaction, run again, can get past.
+var passing = map[string]bool{
 	"40P01": true, // deadlock
 	"55P03": true, // a lock did not come in time
 	"40001": true, // serialization
@@ -84,6 +85,16 @@ func OrNotFound(err error) error {
 	return err
 }
 
+// OrUnknownID translates an operation that was given the id of something that does not exist. Only
+// for the operations where that id comes from the caller: elsewhere it is a defect.
+func OrUnknownID(err error) error {
+	var raised *pgconn.PgError
+	if errors.As(err, &raised) && raised.Code == sqlStateNoRow {
+		return &Error{Code: CodeNotFound, Cause: err}
+	}
+	return err
+}
+
 // NullIfEmpty is how an optional text reaches the database.
 func NullIfEmpty(text string) *string {
 	if text == "" {
@@ -93,11 +104,17 @@ func NullIfEmpty(text string) *string {
 }
 
 // DB runs transactions as libox_app. Uniques gives a code to the unique constraints that a person
-// can break, by constraint name.
+// can break, by constraint name. Drawn are the ones over a value that the database draws at random:
+// another run draws another.
 type DB struct {
 	Pool    *pgxpool.Pool
 	Logger  *slog.Logger
 	Uniques map[string]string
+	Drawn   map[string]bool
+}
+
+func (db *DB) repeatable(raised *pgconn.PgError) bool {
+	return passing[raised.Code] || raised.Code == sqlStateUnique && db.Drawn[raised.ConstraintName]
 }
 
 // InTx runs work in one transaction as libox_app. A deadlock undoes all of it, so all of it is
@@ -112,7 +129,7 @@ func (db *DB) InTx(ctx context.Context, work func(pgx.Tx) error) error {
 			return work(tx)
 		})
 		var raised *pgconn.PgError
-		if !errors.As(err, &raised) || !repeatable[raised.Code] {
+		if !errors.As(err, &raised) || !db.repeatable(raised) {
 			break
 		}
 		db.Logger.Warn("transaction undone by the database", "attempt", attempt, "sqlstate", raised.Code)

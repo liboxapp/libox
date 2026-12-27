@@ -27,15 +27,20 @@ const (
 	maxSlugBytes        = 160
 	maxPrizeTitleRunes  = 160
 	maxDescriptionRunes = 2000
-	maxShopRunes        = 160
+	maxShopRunes        = 120
 	maxURLBytes         = 2000
-	maxKeyBytes         = 200
+	maxReferenceRunes   = 120
+	// Publishing sends the terms again with more around them, and it has to fit in a body too.
+	maxTermsBytes = 32 << 10
 )
 
 var (
 	amountPattern = regexp.MustCompile(`^(0|[1-9][0-9]*)$`)
 	slugPattern   = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 	hashPattern   = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	keyPattern    = regexp.MustCompile(`^[!-~]{1,120}$`)
+	// A currency that is not the one of the market is for the database to refuse.
+	currencyPattern = regexp.MustCompile(`^[A-Z]{3}$`)
 
 	unclaimedRoutes = []string{"CANCEL", "REDRAW"}
 	prizeCategories = []string{"P_A", "P_B", "P_C1", "P_C2", "P_D", "P_E", "P_F"}
@@ -71,7 +76,7 @@ func moneyOf(amount raffles.Money) moneyBody {
 }
 
 type minimumBody struct {
-	Tickets int       `json:"tickets"`
+	Tickets int32     `json:"tickets"`
 	Amount  moneyBody `json:"amount"`
 }
 
@@ -85,9 +90,20 @@ func (f *form) require(ok bool, message string) {
 }
 
 func (f *form) money(value moneyBody, name string) raffles.Money {
-	amount, err := strconv.ParseInt(value.Amount, 10, 64)
-	f.require(value.Currency == raffles.Currency && amountPattern.MatchString(value.Amount) && err == nil,
-		"Revisa "+name+": tiene que ser un importe en soles, en céntimos y sin decimales.")
+	f.require(value.Currency == raffles.Currency, "Revisa "+name+": tiene que estar en soles.")
+	return f.cents(value.Amount, name)
+}
+
+func (f *form) cents(text, name string) raffles.Money {
+	amount, err := strconv.ParseInt(text, 10, 64)
+	f.require(amountPattern.MatchString(text) && err == nil, "Revisa "+name+": tiene que ser un importe en céntimos, sin decimales.")
+	return amount
+}
+
+// price is an amount that cannot be zero.
+func (f *form) price(value moneyBody, name string) raffles.Money {
+	amount := f.money(value, name)
+	f.require(amount > 0, "Revisa "+name+": tiene que ser mayor que cero.")
 	return amount
 }
 
@@ -169,15 +185,15 @@ func (s *server) createRaffle(r *http.Request) (any, error) {
 		ClientID:       input.ClientID,
 		Title:          f.line(input.Title, maxTitleRunes, "el título del sorteo"),
 		Slug:           input.Slug,
-		TargetNet:      f.money(input.TargetNet, "lo que quieres recibir"),
-		TicketPrice:    f.money(input.TicketPrice, "el precio del boleto"),
+		TargetNet:      f.price(input.TargetNet, "lo que quieres recibir"),
+		TicketPrice:    f.price(input.TicketPrice, "el precio del boleto"),
 		UnclaimedRoute: input.UnclaimedRoute,
 		Prize: raffles.Prize{
 			Category:      input.Prize.Category,
 			Regime:        input.Prize.Regime,
 			Title:         f.line(input.Prize.Title, maxPrizeTitleRunes, "el nombre del premio"),
 			Description:   strings.TrimSpace(input.Prize.Description),
-			DeclaredValue: f.money(input.Prize.DeclaredValue, "el valor del premio"),
+			DeclaredValue: f.price(input.Prize.DeclaredValue, "el valor del premio"),
 		},
 	}
 	f.require(len(draft.Slug) <= maxSlugBytes && slugPattern.MatchString(draft.Slug),
@@ -189,6 +205,8 @@ func (s *server) createRaffle(r *http.Request) (any, error) {
 		"Escribe de nuevo la descripción del premio: admite hasta 2000 caracteres.")
 	draft.EndsAt, err = time.Parse(time.RFC3339, input.EndsAt)
 	f.require(err == nil, "Escribe una fecha de fin válida.")
+	// Nobody would find out until publishing, when it cannot be changed.
+	f.require(draft.EndsAt.After(time.Now()), "Escribe una fecha de fin que no haya pasado.")
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -230,6 +248,7 @@ func (s *server) draftTerms(r *http.Request) (any, error) {
 	// The text goes on as it came: publishing compares it byte by byte.
 	var f form
 	f.require(strings.ContainsFunc(input.Content, isVisible) && !strings.ContainsRune(input.Content, 0), "Escribe las bases del sorteo.")
+	f.require(len(input.Content) <= maxTermsBytes, "Acorta las bases: son demasiado largas.")
 	f.id(input.TemplateVersionID, "la plantilla de las bases")
 	if f.err != nil {
 		return nil, f.err
@@ -375,7 +394,7 @@ func (s *server) decideValuation(r *http.Request) (any, error) {
 		body.ApprovedTotal = &total
 	}
 	if decision.Minimum != nil {
-		body.Minimum = &minimumBody{decision.Minimum.Tickets, moneyOf(decision.Minimum.Amount)}
+		body.Minimum = &minimumBody{int32(decision.Minimum.Tickets), moneyOf(decision.Minimum.Amount)}
 	}
 	return body, nil
 }
@@ -403,7 +422,7 @@ func (s *server) decideModeration(r *http.Request) (any, error) {
 	if input.Terms != nil && input.Minimum != nil {
 		f.require(!strings.ContainsRune(*input.Terms, 0), "Las bases tienen caracteres que no se admiten.")
 		terms = &raffles.Terms{Content: *input.Terms,
-			Minimum: raffles.Minimum{Tickets: input.Minimum.Tickets, Amount: f.money(input.Minimum.Amount, "el mínimo del sorteo")}}
+			Minimum: raffles.Minimum{Tickets: int(input.Minimum.Tickets), Amount: f.money(input.Minimum.Amount, "el mínimo del sorteo")}}
 	}
 	if f.err != nil {
 		return nil, f.err
@@ -469,7 +488,7 @@ func (s *server) createOrder(r *http.Request) (any, error) {
 	}
 	key := r.Header.Get(idempotencyHeader)
 	var f form
-	f.require(strings.TrimSpace(key) != "" && len(key) <= maxKeyBytes, "Falta la clave de la compra. Vuelve a intentarlo.")
+	f.require(keyPattern.MatchString(key), "Falta la clave de la compra, o no es válida.")
 	f.id(input.RaffleID, "el sorteo")
 	f.require(input.Quantity > 0, "Elige cuántos boletos quieres.")
 	if f.err != nil {
@@ -523,9 +542,13 @@ func (s *server) approvePayment(r *http.Request) (any, error) {
 		return nil, err
 	}
 	var f form
-	notice := raffles.Notice{Reference: f.line(input.Reference, maxKeyBytes, "la referencia del cobro"),
-		Amount: f.money(input.Amount, "el importe cobrado"), Currency: input.Amount.Currency}
+	notice := raffles.Notice{Reference: f.line(input.Reference, maxReferenceRunes, "la referencia del cobro"),
+		Amount: f.cents(input.Amount.Amount, "el importe cobrado"), Currency: input.Amount.Currency}
+	f.require(currencyPattern.MatchString(notice.Currency), "Revisa la moneda del cobro.")
 	if f.err != nil {
+		// The provider charged, whatever it wrote: somebody has to look at it.
+		s.logger.Error("payment notice not understood", "trace_id", traceOf(r), "reference", input.Reference,
+			"amount", input.Amount.Amount, "currency", input.Amount.Currency)
 		return nil, f.err
 	}
 	settled, err := s.raffles.ApprovePayment(r.Context(), traceOf(r), notice)

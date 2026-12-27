@@ -3,13 +3,15 @@ title: MVP1 en local — levantarlo y probarlo
 status: borrador
 tags: [mvp1, desarrollo, pruebas]
 updated: 2026-12-26
-description: Cómo levantar el alta de un organizador en tu máquina, qué pulsar para llegar a «Activo», qué órdenes lo prueban y qué es simulado.
+description: Cómo levantar MVP1 en tu máquina, qué pulsar para activar un organizador y crear su sorteo, qué órdenes lo prueban y qué es simulado.
 ---
 
 # MVP1 en local
 
-Un organizador se da de alta, Cumplimiento aprueba su expediente, Riesgo lo activa y la pantalla
-dice «Activo». Diseño: [MVP1, organizador](../superpowers/specs/2026-12-26-mvp1-organizador-design.md).
+Un organizador se da de alta, lo activan y crea su primer sorteo desde la pantalla. El resto del
+camino, hasta el primer boleto pagado, funciona por el servicio y todavía no tiene pantalla. Diseños:
+[organizador](../superpowers/specs/2026-12-26-mvp1-organizador-design.md) y
+[sorteo](../superpowers/specs/2026-12-26-mvp1-sorteo-design.md).
 
 ## Qué hace falta
 
@@ -41,6 +43,9 @@ cambias en una, las demás no hacen nada y te piden recargar cuando intentas alg
 2. **Carmen Salas · Cumplimiento:** escribe el motivo, de al menos 10 caracteres, y pulsa
    «Aprobar expediente».
 3. **Jorge Paredes · Riesgo:** lo mismo con «Activar organizador». El estado pasa a «Activo».
+4. **Rosa, otra vez:** en la ficha aparece «Crear sorteo». Rellena el premio, el título, lo que quiere
+   recibir y el precio del boleto. Al crearlo ve lo que paga el público, la comisión, lo que recibe,
+   los boletos y el código público. Anótalo: esa página no se puede volver a abrir.
 
 «Sorteos Huamán» ya viene con el expediente presentado, para empezar en el paso 2. Ctrl-C lo para
 todo y **borra la base**: cada arranque empieza de cero.
@@ -50,17 +55,29 @@ todo y **borra la base**: cada arranque empieza de cero.
 | Orden | Qué comprueba |
 |---|---|
 | `make e2e` | El recorrido en el navegador contra la base real, y los rechazos. Usa su propia base |
+| `make e2e ARGS=raffle.spec.ts` | El sorteo por el servicio, del borrador al boleto pagado, y sus tres rechazos |
 | `make e2e ARGS="-g Risk"` | Solo las pruebas cuyo título contiene «Risk» |
 | `make check` | El arranque local, el servicio Go con la base, y la web: build, tipos, lint y pruebas |
 
 `make local` y `make e2e` pueden correr a la vez. Dos `make e2e` no: el segundo se niega.
 `make check` y `make e2e` van uno detrás del otro, porque compilan la web en la misma carpeta.
 
+## El camino del sorteo
+
+Las trece rutas y lo que devuelve cada una están en el diseño; `e2e/raffle.spec.ts` las recorre en
+orden y sirve de ejemplo. Además de los de arriba, actúan Julia Ccori y Tomás Vega (titulares), Patricia
+Rivas (Valoración), Hugo Salinas (Legal), Nadia Flores (Moderación) y Elena Rojas (compradora).
+
+`local/seed_market.sql` abre el mercado con lo mínimo: premios nuevos, ventas de uno a 30 días,
+comisión del nivel de entrada y tarjeta de crédito como único medio de pago.
+
 ## Qué es simulado
 
 - **Quién actúa:** se elige en una lista, sin contraseña. El servicio solo arranca con
   `LIBOX_ENV=local` y solo escucha en tu máquina.
 - **La verificación de identidad:** el resultado se elige en la pantalla.
+- **El cobro:** no hay proveedor. Una ruta local lo abre y otra hace de aviso de que se cobró.
+- **Los documentos legales:** son textos de ensayo, también la plantilla de las bases. `[LEGAL→ABOGADO]`
 - **El cifrado:** las columnas cifradas guardan un byte de prueba. No pongas datos de personas reales.
 
 Lo que falta para usarlo de verdad está en [qué quedó fuera](mvp1-pendientes.md).

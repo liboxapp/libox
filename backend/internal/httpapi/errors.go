@@ -72,6 +72,7 @@ var rules = map[string]rule{
 	"ERR_GUARD_NOT_SATISFIED":           {http.StatusConflict, "Falta cumplir un requisito para esta acción."},
 
 	"ERR_CLIENT_REASON_REQUIRED": {http.StatusBadRequest, "Explica el motivo con más detalle."},
+	"ERR_RAFFLE_REASON_REQUIRED": {http.StatusBadRequest, "Explica el motivo con más detalle."},
 	"ERR_KYB_EXPIRY_NOT_FUTURE":  {http.StatusBadRequest, "Elige una fecha de vencimiento posterior a hoy. Desde las 19:00 de Lima ya cuenta el día siguiente."},
 	"ERR_FSM_DATA_INVALID":       {http.StatusBadRequest, unreadableMessage},
 	codeArgument:                 {http.StatusBadRequest, unreadableMessage},
@@ -90,7 +91,7 @@ var rules = map[string]rule{
 	"ERR_ORDER_INSUFFICIENT_INVENTORY":  {http.StatusConflict, "No quedan tantos boletos."},
 	"ERR_ORDER_RAFFLE_NOT_SELLING":      {http.StatusConflict, "Este sorteo no está vendiendo boletos."},
 	"ERR_ORDER_IDEMPOTENCY_CONFLICT":    {http.StatusConflict, "Esa clave ya se usó en otra compra. Vuelve a empezar."},
-	"ERR_ORDER_RESERVATION_EXPIRED":     {http.StatusConflict, "Se acabó el tiempo para pagar esta compra. Haz otra."},
+	"ERR_ORDER_RESERVATION_EXPIRED":     {http.StatusConflict, "Esta compra ya no admite un pago: ya está pagada, o se acabó su tiempo."},
 	"ERR_ORDER_PAYMENT_PENDING":         {http.StatusConflict, "Esta compra ya tiene un cobro en marcha."},
 	"ERR_PAYMENT_STATE_TERMINAL":        {http.StatusConflict, "Ese cobro ya está cerrado."},
 	"ERR_PAYMENT_STATE_REGRESSION":      {http.StatusConflict, "Ese cobro ya está cerrado."},
@@ -98,7 +99,7 @@ var rules = map[string]rule{
 	"ERR_LEGAL_EVIDENCE_MISMATCH":       {http.StatusConflict, "El documento cambió. Léelo otra vez y acéptalo."},
 	"ERR_LEGAL_NOT_EFFECTIVE":           {http.StatusConflict, "El documento cambió. Léelo otra vez y acéptalo."},
 
-	"ERR_OPER_BAND_UNSUPPORTED":             {http.StatusUnprocessableEntity, "Hoy solo se aprueban premios de hasta S/ 1.000."},
+	"ERR_OPER_BAND_UNSUPPORTED":             {http.StatusUnprocessableEntity, "Hoy solo se aprueban premios de hasta S/ 1,000."},
 	"ERR_PRIZE_DEVIATION_REJECTED":          {http.StatusUnprocessableEntity, "El valor del premio se aleja demasiado de los precios del mercado."},
 	"ERR_PRIZE_VALUATION_INVALID":           {http.StatusUnprocessableEntity, "El valor aprobado no puede pasar del que declaró el organizador."},
 	"ERR_VALUATION_INSUFFICIENT_REFERENCES": {http.StatusUnprocessableEntity, "Faltan precios: hacen falta los de dos comercios distintos, recientes."},

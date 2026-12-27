@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"log/slog"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -242,7 +243,9 @@ func TestTheTermsAreKeptByteByByte(t *testing.T) {
 		id, s.created.RaffleID, terms, template); got != 1 {
 		t.Errorf("%d terms with the text as it was written, want 1", got)
 	}
-	_, err := f.DraftTerms(t.Context(), moderator, s.created.RaffleID, terms, template)
+	_, err := f.DraftTerms(t.Context(), s.owner, s.created.RaffleID, terms, f.uuid())
+	f.wantCode(err, store.CodeNotFound)
+	_, err = f.DraftTerms(t.Context(), moderator, s.created.RaffleID, terms, template)
 	f.wantCode(err, "ERR_RBAC_FORBIDDEN")
 }
 
@@ -273,6 +276,9 @@ func TestAReferenceIsKeptAsItWasGiven(t *testing.T) {
 	s := f.newValuation()
 	if s.valuation.Band != "V1" || !s.valuation.Created {
 		t.Errorf("OpenValuation() = %+v", s.valuation)
+	}
+	if got := dbtest.Count(t, `SELECT count(*) FROM prize_valuations WHERE id = $1 AND trace_id = $2`, s.valuation.ID, s.trace); got != 1 {
+		t.Error("the valuation does not have the trace of its raffle")
 	}
 	again := must[Valuation](f)(f.OpenValuation(t.Context(), valuator, s.trace, s.created.PrizeID))
 	if again.ID != s.valuation.ID || again.Created {
@@ -325,9 +331,11 @@ func TestOnlyTheOwnerSignsTheAffidavit(t *testing.T) {
 
 	id := must[string](f)(f.Accept(t.Context(), s.owner, s.trace, f.affidavit(s)))
 	if got := dbtest.Count(t, `SELECT count(*) FROM legal_document_acceptances WHERE id = $1 AND client_id = $2 AND scope_raffle_id = $3
-	  AND document_version_id = $4`, id, s.clientID, s.created.RaffleID, deed); got != 1 {
+	  AND document_version_id = $4 AND trace_id = $5`, id, s.clientID, s.created.RaffleID, deed, s.trace); got != 1 {
 		t.Errorf("%d affidavits of that organizer and raffle, want 1", got)
 	}
+	_, err = f.Accept(t.Context(), s.owner, s.trace, Acceptance{DocumentVersionID: f.uuid(), EvidenceHash: dbtest.SHA256(deed)})
+	f.wantCode(err, store.CodeNotFound)
 }
 
 func TestPublishingFreezesAndPublishesOrDoesNeither(t *testing.T) {
@@ -365,7 +373,12 @@ func TestAnOrderIsRepeatedOnlyWithTheSameRequest(t *testing.T) {
 	f := connect(t)
 	s, buyer := f.newPublished(), f.newBuyer()
 	request := OrderRequest{RaffleID: s.created.RaffleID, Quantity: 2, IdempotencyKey: f.uuid(), RequestHash: dbtest.SHA256("one")}
-	order := must[Order](f)(f.Order(t.Context(), buyer, f.uuid(), request))
+	trace := f.uuid()
+	order := must[Order](f)(f.Order(t.Context(), buyer, trace, request))
+	if got := dbtest.Count(t, `SELECT count(*) FROM orders WHERE id = $1 AND trace_id = $2 AND client_idempotency_key = $3 AND client_request_hash = $4`,
+		order.ID, trace, request.IdempotencyKey, request.RequestHash); got != 1 {
+		t.Error("the order does not have the trace, the key and the hash of its request")
+	}
 	if !order.Created || order.Cash != 2000 || order.Currency != "PEN" || order.ReservedUntil == nil || !order.ReservedUntil.After(time.Now()) {
 		t.Errorf("Order() = %+v", order)
 	}
@@ -385,6 +398,20 @@ func TestAnOrderIsRepeatedOnlyWithTheSameRequest(t *testing.T) {
 		request.Quantity = quantity // with the two above, 29 is one over the 30 % of 100 tickets
 		_, err = f.Order(t.Context(), buyer, f.uuid(), request)
 		f.wantCode(err, code)
+	}
+}
+
+func TestTheCodeOfARaffleIsDrawnAgainIfItIsTaken(t *testing.T) {
+	f := connect(t)
+	attempts := 0
+	err := f.InTx(t.Context(), func(pgx.Tx) error {
+		if attempts++; attempts == 1 {
+			return &pgconn.PgError{Code: "23505", ConstraintName: "ux_raffles_code"}
+		}
+		return nil
+	})
+	if err != nil || attempts != 2 {
+		t.Errorf("%d attempts, err = %v", attempts, err)
 	}
 }
 
@@ -425,15 +452,28 @@ func TestTheLogKeepsTheMoneyThatNeedsSomebody(t *testing.T) {
 		err        error
 		want       []string
 	}{
-		"applied":      {Settlement{Applied: true}, nil, nil},
+		"applied": {Settlement{Applied: true}, nil, nil},
+		// The charge is on record and in dispute: the notice comes late, and there is nothing to look at.
+		"late":         {Settlement{}, &Error{Code: "ERR_PAYMENT_STATE_REGRESSION"}, nil},
 		"not applied":  {Settlement{PaymentID: "p1", OrderID: "o1", RejectionCode: &suspended}, nil, []string{"payment without a ticket", "MP-1", "1000", "p1", "o1", suspended, "trace1"}},
 		"without code": {Settlement{PaymentID: "p1"}, nil, []string{"payment without a ticket", "MP-1"}},
-		"not recorded": {Settlement{}, &Error{Code: "ERR_PAYMENT_AMOUNT_MISMATCH"}, []string{"payment notice not recorded", "MP-1", "1000", "ERR_PAYMENT_AMOUNT_MISMATCH", "trace1"}},
+		"failed":       {Settlement{}, &Error{Code: "ERR_PAYMENT_AMOUNT_MISMATCH"}, []string{"payment notice failed", "MP-1", "1000", "ERR_PAYMENT_AMOUNT_MISMATCH", "trace1"}},
 	} {
 		var log bytes.Buffer
 		service := NewPostgres(nil, slog.New(slog.NewTextHandler(&log, nil)))
-		service.watch("trace1", notice, test.settlement, test.err)
-		if len(test.want) == 0 && log.Len() > 0 {
+		service.askSettlement = func(ctx context.Context, got Notice) (Settlement, error) {
+			if _, ends := ctx.Deadline(); ctx.Err() != nil || !ends || got != notice {
+				t.Errorf("%s: asked for %+v with %v", name, got, ctx)
+			}
+			return test.settlement, test.err
+		}
+		// Whoever sent the notice is gone. The money is not: it goes on.
+		gone, leave := context.WithCancel(t.Context())
+		leave()
+		if got, err := service.ApprovePayment(gone, "trace1", notice); !reflect.DeepEqual(got, test.settlement) || err != test.err {
+			t.Errorf("%s: ApprovePayment() = %+v, %v", name, got, err)
+		}
+		if len(test.want) == 0 && strings.Contains(log.String(), "level=ERROR") {
 			t.Errorf("%s: unexpected log %s", name, log.String())
 		}
 		if len(test.want) > 0 {
