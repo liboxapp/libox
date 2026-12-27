@@ -1,4 +1,4 @@
-// Command api serves the organizer use cases over HTTP, for the local stack only.
+// Command api serves the organizer and raffle use cases over HTTP, for the local stack only.
 package main
 
 import (
@@ -17,6 +17,7 @@ import (
 	"github.com/liboxapp/libox/backend/internal/clients"
 	"github.com/liboxapp/libox/backend/internal/httpapi"
 	"github.com/liboxapp/libox/backend/internal/localenv"
+	"github.com/liboxapp/libox/backend/internal/raffles"
 )
 
 const (
@@ -47,10 +48,10 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	}
 	defer pool.Close()
 
-	service := clients.NewPostgres(pool, config.Fixtures, logger)
+	organizers := clients.NewPostgres(pool, config.Fixtures, logger)
 	server := &http.Server{
 		Addr:              config.Addr,
-		Handler:           httpapi.New(service, config.Fixtures, logger),
+		Handler:           httpapi.New(organizers, raffles.NewPostgres(pool, logger), config.Fixtures, logger),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      30 * time.Second,

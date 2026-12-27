@@ -92,6 +92,7 @@ func (f *fakeService) Verified(_ context.Context, ids []string) (map[string]bool
 // testAPI is the handler over a fake service, with its log at hand.
 type testAPI struct {
 	service *fakeService
+	raffles *fakeRaffles
 	handler http.Handler
 	log     *bytes.Buffer
 }
@@ -102,8 +103,8 @@ func newTestAPI() *testAPI {
 		{ID: ownerID, Name: "Rosa Quispe", Role: "Titular"},
 		{ID: staffID, Name: "Carmen Salas", Role: "Cumplimiento", Subrole: &subrole},
 	}}
-	api := &testAPI{service: &fakeService{}, log: &bytes.Buffer{}}
-	api.handler = New(api.service, fixtures, slog.New(slog.NewJSONHandler(api.log, nil)))
+	api := &testAPI{service: &fakeService{}, raffles: &fakeRaffles{}, log: &bytes.Buffer{}}
+	api.handler = New(api.service, api.raffles, fixtures, slog.New(slog.NewJSONHandler(api.log, nil)))
 	return api
 }
 

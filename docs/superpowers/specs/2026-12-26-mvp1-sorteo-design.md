@@ -93,6 +93,7 @@ que no podrá volver a verlos aquí: no hay consulta que los traiga.
 | 5.3 y 5.4 son dos rutas | Contrato §4: una operación por transacción. Si 5.4 falla, se repite sola |
 | Quien no es personal actúa como `CLIENT_OWNER` | Contrato, pasos 2 a 4. No hay gestores: ninguna operación los da de alta |
 | `ERR_OPER_TERMS_MISMATCH` y el mínimo distinto son 422, no 500 | El contrato los da por defecto del servicio, pero aquí el dato lo trae quien llama |
+| Crear no responde el estado, que V22 sí pide | Contrato, paso 2: repetirlo devuelve el mismo sorteo aunque ya se haya enviado, y la operación no dice en qué estado está |
 | `ERR_RAFFLE_SLUG_TAKEN` para `23505` en `ux_raffles_slug` | Código propio: la base no da ninguno |
 | Suspender el mercado lo hace la prueba, como dueño, con una función de la semilla | Contrato, paso 9 y §5: la aplicación no puede |
 

@@ -1,4 +1,4 @@
-// Package httpapi exposes the use cases of an organizer over HTTP. It checks the form of what
+// Package httpapi exposes the use cases of an organizer and of a raffle over HTTP. It checks the form of what
 // arrives and translates what the service answers; it decides no business rule.
 package httpapi
 
@@ -21,6 +21,7 @@ import (
 
 	"github.com/liboxapp/libox/backend/internal/clients"
 	"github.com/liboxapp/libox/backend/internal/localenv"
+	"github.com/liboxapp/libox/backend/internal/raffles"
 )
 
 const (
@@ -36,13 +37,14 @@ var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-
 
 type server struct {
 	service clients.Service
+	raffles raffles.Service
 	people  []localenv.Person
 	logger  *slog.Logger
 }
 
 // New builds the handler of the whole service.
-func New(service clients.Service, fixtures localenv.Fixtures, logger *slog.Logger) http.Handler {
-	s := &server{service: service, people: fixtures.People, logger: logger}
+func New(service clients.Service, raffleService raffles.Service, fixtures localenv.Fixtures, logger *slog.Logger) http.Handler {
+	s := &server{service: service, raffles: raffleService, people: fixtures.People, logger: logger}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.handle(http.StatusOK, s.health))
 	mux.HandleFunc("GET /api/v2/clients", s.handle(http.StatusOK, s.listClients))
@@ -53,6 +55,7 @@ func New(service clients.Service, fixtures localenv.Fixtures, logger *slog.Logge
 	mux.HandleFunc("POST /api/v2/clients/{id}/activation", s.handle(http.StatusOK, s.activateClient))
 	mux.HandleFunc("GET /api/v2/local/people", s.handle(http.StatusOK, s.listPeople))
 	mux.HandleFunc("POST /api/v2/local/identity-verifications", s.handle(http.StatusOK, s.verifyIdentity))
+	s.raffleRoutes(mux)
 	mux.HandleFunc("/", s.handle(http.StatusOK, s.notFound))
 	return s.withTrace(mux)
 }
@@ -111,7 +114,7 @@ func (s *server) writeError(w http.ResponseWriter, r *http.Request, err error) {
 	}
 	result := failureOf(err)
 	level := slog.LevelInfo
-	if result.status >= http.StatusInternalServerError {
+	if result.status == http.StatusInternalServerError {
 		level = slog.LevelError
 	}
 	s.logger.Log(r.Context(), level, "request rejected", "trace_id", traceOf(r), "code", result.code,
@@ -152,8 +155,8 @@ func (s *server) actorOf(r *http.Request) (clients.Actor, error) {
 	return clients.Actor{}, &clients.Error{Code: codeInvalidCredentials}
 }
 
-// actorAndClient reads who acts and the client of the path, in that order.
-func (s *server) actorAndClient(r *http.Request) (clients.Actor, string, error) {
+// actorAndID reads who acts and the id of the path, in that order.
+func (s *server) actorAndID(r *http.Request) (clients.Actor, string, error) {
 	actor, err := s.actorOf(r)
 	if err != nil {
 		return clients.Actor{}, "", err
@@ -166,8 +169,10 @@ func (s *server) actorAndClient(r *http.Request) (clients.Actor, string, error) 
 }
 
 // decode reads one JSON object with no unknown fields and nothing after it.
-func decode(r *http.Request, into any) error {
-	decoder := json.NewDecoder(r.Body)
+func decode(r *http.Request, into any) error { return decodeFrom(r.Body, into) }
+
+func decodeFrom(body io.Reader, into any) error {
+	decoder := json.NewDecoder(body)
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(into); err != nil {
 		return &invalidRequest{unreadableMessage, err}
@@ -282,7 +287,7 @@ func (s *server) listClients(r *http.Request) (any, error) {
 }
 
 func (s *server) getClient(r *http.Request) (any, error) {
-	actor, id, err := s.actorAndClient(r)
+	actor, id, err := s.actorAndID(r)
 	if err != nil {
 		return nil, err
 	}
@@ -332,7 +337,7 @@ func (s *server) createClient(r *http.Request) (any, error) {
 }
 
 func (s *server) submitKYB(r *http.Request) (any, error) {
-	actor, id, err := s.actorAndClient(r)
+	actor, id, err := s.actorAndID(r)
 	if err != nil {
 		return nil, err
 	}
@@ -344,7 +349,7 @@ func (s *server) submitKYB(r *http.Request) (any, error) {
 }
 
 func (s *server) decideKYB(r *http.Request) (any, error) {
-	actor, id, err := s.actorAndClient(r)
+	actor, id, err := s.actorAndID(r)
 	if err != nil {
 		return nil, err
 	}
@@ -374,7 +379,7 @@ func (s *server) decideKYB(r *http.Request) (any, error) {
 }
 
 func (s *server) activateClient(r *http.Request) (any, error) {
-	actor, id, err := s.actorAndClient(r)
+	actor, id, err := s.actorAndID(r)
 	if err != nil {
 		return nil, err
 	}
