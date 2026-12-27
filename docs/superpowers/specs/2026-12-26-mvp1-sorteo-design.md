@@ -84,7 +84,8 @@ El paso 1 es el primer hito. El comprador se verifica con `/local/identity-verif
 
 El organizador activo abre «Crear sorteo» desde su ficha. El formulario avisa, antes de enviar, de que hoy solo se
 aprueban premios de hasta S/ 1.000. Al crear, enseña el rótulo, el bruto, la comisión, el neto y los boletos, y dice
-que no podrá volver a verlos aquí: no hay consulta que los traiga.
+que no podrá volver a verlos aquí: no hay consulta que los traiga. El bruto es lo que hace falta recaudar, no lo que
+entra al venderlo todo: la base redondea los boletos hacia arriba.
 
 ## Decisiones de esta sesión
 
@@ -108,6 +109,8 @@ que no podrá volver a verlos aquí: no hay consulta que los traiga.
 
 ## Límites que se aceptan
 
+- Un sorteo que recauda demasiado para lo que vale el premio solo se rechaza al publicar. El techo es configuración que
+  la aplicación no lee, y el borrador no se puede cambiar.
 - La fecha de fin no puede haber pasado, pero la ventana de 24 horas a 30 días es configuración que la aplicación no
   lee. La pantalla la avisa. Si la fecha no la cumple, el sorteo se queda sin publicar y no tiene arreglo.
 - Si se pierde la respuesta de un paso, sus datos no se recuperan. Repetir crear, valorar u ordenar los devuelve.

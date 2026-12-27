@@ -213,7 +213,19 @@ describe('createRaffle', () => {
     expect(sent().slug).toBe('mi-bici');
   });
 
-  it('keeps everything when the service rejects it, with the address it tried', async () => {
+  it('gives the address back as it was typed, for it to follow the title that is sent next', async () => {
+    answer(400, { error: { code: 'ERR_OPER_ARGUMENT', message: 'Revisa los importes', trace_id: 't' } });
+
+    expect(await createRaffle(null, form(RAFFLE))).toMatchObject({ typed: { title: RAFFLE.title, slug: '' } });
+  });
+
+  it('asks to send the same again when nobody knows whether the raffle was created', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json(PEOPLE)).mockRejectedValueOnce(new Error('timeout'));
+
+    expect(await createRaffle(null, form(RAFFLE))).toMatchObject({ message: expect.stringContaining('sin cambiar nada') });
+  });
+
+  it('keeps everything when the address is taken, with the one it tried', async () => {
     const message = 'Esa dirección ya la usa otro sorteo. Elige otra.';
     answer(409, { error: { code: 'ERR_RAFFLE_SLUG_TAKEN', message, trace_id: 't' } });
 

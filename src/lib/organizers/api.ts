@@ -5,6 +5,9 @@
 
 const TIMEOUT_MS = 10_000;
 
+/** Nobody knows whether the service did it. */
+export const CODE_UNREACHABLE = 'ERR_UNREACHABLE';
+
 const UNREACHABLE = 'El servicio no responde. Vuelve a intentarlo.';
 const UNREADABLE = 'El servicio respondió algo que no entendemos. Vuelve a intentarlo.';
 
@@ -43,6 +46,8 @@ export type RaffleDraft = {
 };
 
 export type RaffleAccounts = {
+  raffle_id: string;
+  prize_id: string;
   raffle_code: string;
   gross_required: Money;
   libox_fee: Money;
@@ -70,7 +75,7 @@ async function request<T>(path: string, { actor, method = 'GET', body }: Call): 
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch {
-    return { ok: false, status: 0, code: 'ERR_UNREACHABLE', message: UNREACHABLE };
+    return { ok: false, status: 0, code: CODE_UNREACHABLE, message: UNREACHABLE };
   }
 
   const { status } = response;

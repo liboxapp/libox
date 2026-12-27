@@ -61,24 +61,37 @@ test('an active organizer creates a raffle and sees its accounts', async ({ page
   await page.getByLabel('Valor del premio').fill('1.000');
   await page.getByLabel('Título del sorteo').fill('Sorteo de la bici de Tomás');
   await page.getByLabel('Lo que quieres recibir').fill('800');
-  await page.getByLabel('Precio del boleto').fill('10');
+  await page.getByLabel('Precio del boleto').fill('30');
+  await page.getByLabel('¿Ya tienes el premio?').selectOption({ label: 'No, lo consigo después' });
+  await page.getByLabel('Si nadie reclama el premio').selectOption({ label: 'Se sortea otra vez' });
   await page.getByRole('button', { name: 'Crear sorteo' }).click();
 
   // An amount that can be read in two ways is asked again, and nothing that was typed is lost.
   await expect(page.getByRole('main').getByRole('alert')).toContainText('el valor del premio');
   await expect(page.getByLabel('Título del sorteo')).toHaveValue('Sorteo de la bici de Tomás');
+  await expect(page.getByLabel('¿Ya tienes el premio?')).toHaveValue('PRODUCIBLE');
+  await expect(page.getByLabel('Si nadie reclama el premio')).toHaveValue('REDRAW');
   await page.getByLabel('Valor del premio').fill('500');
   await page.getByRole('button', { name: 'Crear sorteo' }).click();
 
   await expect(page.getByRole('main').getByRole('status')).toBeFocused();
   const code = await page.getByTestId('raffle-code').textContent();
   expect(code).toMatch(/^LBX-\d{6}-[A-Z0-9]{5}$/);
-  await expect(page.getByTestId('raffle-accounts')).toHaveText(/S\/ 1,000\.00.*S\/ 200\.00.*S\/ 800\.00/);
-  await expect(page.getByTestId('raffle-tickets')).toHaveText('100');
+  await expect(page.getByTestId('raffle-accounts')).toHaveText(
+    'Hay que recaudarS/ 1,000.00Comisión de LiboxS/ 200.00Te quedanS/ 800.00',
+  );
+  // 34 tickets of S/ 30 are more than the S/ 1,000 it takes: the accounts are not those of selling them all.
+  await expect(page.getByTestId('raffle-tickets')).toHaveText('34');
+  await expect(page.getByText('todos los boletos')).toHaveCount(0);
   await expect(page.getByText('no podrás volver a verlos')).toBeVisible();
 
-  expect(queryAsOwner(`SELECT r.status, r.slug, r.title, r.client_id, p.title AS prize, p.declared_value
-      FROM raffles r JOIN prizes p ON p.raffle_id = r.id WHERE r.raffle_code = '${code}'`)).toEqual([{
+  const kept = queryAsOwner<Record<string, unknown>>(`SELECT r.id, p.id AS prize_id, r.status, r.slug, r.title, r.client_id, p.title AS prize,
+      p.declared_value, p.regime, r.unclaimed_route FROM raffles r JOIN prizes p ON p.raffle_id = r.id WHERE r.raffle_code = '${code}'`);
+  await page.getByText('Identificadores para los pasos siguientes').click();
+  await expect(page.getByText(kept[0].id as string)).toBeVisible();
+  await expect(page.getByText(kept[0].prize_id as string)).toBeVisible();
+  expect(kept).toEqual([{
+    id: kept[0].id, prize_id: kept[0].prize_id, regime: 'PRODUCIBLE', unclaimed_route: 'REDRAW',
     status: 'DRAFT', slug: 'sorteo-de-la-bici-de-tomas', title: 'Sorteo de la bici de Tomás', client_id: organizer,
     prize: 'Bicicleta urbana', declared_value: 50000,
   }]);

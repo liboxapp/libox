@@ -39,7 +39,7 @@ export function RaffleForm({ organizer, saleEnd }: { organizer: string; saleEnd:
           defaultValue={typed.regime ?? 'EXISTENTE'}
           options={[
             ['EXISTENTE', 'Sí, ya lo tengo'],
-            ['PRODUCIBLE', 'No, lo compro o lo hago después de la venta'],
+            ['PRODUCIBLE', 'No, lo consigo después'],
           ]}
         />
         <TextField
@@ -62,7 +62,7 @@ export function RaffleForm({ organizer, saleEnd }: { organizer: string; saleEnd:
           name="ends_at"
           type="datetime-local"
           label="Fin de la venta"
-          hint="Hora de Lima. La venta dura entre un día y 30 días."
+          hint="Hora de Lima. Entre un día y 30 días, contados desde que se publica."
           defaultValue={typed.ends_at ?? saleEnd}
           className="h-11 sm:w-64"
         />
@@ -81,7 +81,7 @@ export function RaffleForm({ organizer, saleEnd }: { organizer: string; saleEnd:
         <Money
           name="target_net"
           label="Lo que quieres recibir"
-          hint="La comisión de Libox se suma a este importe. La verás al crear el sorteo."
+          hint="Al menos, el valor del premio. La comisión de Libox se suma aparte."
           defaultValue={typed.target_net}
         />
         <Money name="ticket_price" label="Precio del boleto" defaultValue={typed.ticket_price} />
@@ -180,24 +180,24 @@ function Choice({ label, hint, options, defaultValue, name }: ControlProps & { o
   );
 }
 
-/** The accounts as the database worked them out, on a ticket: the stub has what identifies it. */
+/**
+ * The accounts as the database worked them out, on a ticket: the stub has what identifies it. They
+ * are what the raffle has to collect. Selling every ticket can bring more, as tickets are rounded up.
+ */
 function RaffleAccounts({ raffle }: { raffle: CreatedRaffle }) {
   return (
     <div className="grid gap-5">
-      <Notice ok>Creaste el sorteo. Queda en borrador.</Notice>
+      <Notice ok>Creaste el sorteo.</Notice>
       <section
         aria-label="Cuentas del sorteo"
         className="grid rounded-lg bg-card shadow-(--shadow-card) sm:grid-cols-[minmax(0,1fr)_15rem]"
       >
         <div className="grid content-start gap-5 p-5 sm:p-6">
-          <div className="grid gap-1">
-            <h2 className="text-xl font-bold wrap-anywhere">{raffle.title}</h2>
-            <p className="text-sm text-muted-foreground">Si se venden todos los boletos:</p>
-          </div>
+          <h2 className="text-xl font-bold wrap-anywhere">{raffle.title}</h2>
           <dl data-testid="raffle-accounts" className="grid gap-3">
-            <Amount label="Lo que paga el público">{solesOf(raffle.gross_required)}</Amount>
+            <Amount label="Hay que recaudar">{solesOf(raffle.gross_required)}</Amount>
             <Amount label="Comisión de Libox">{solesOf(raffle.libox_fee)}</Amount>
-            <Amount label="Lo que recibes" strong>
+            <Amount label="Te quedan" strong>
               {solesOf(raffle.client_net)}
             </Amount>
           </dl>
@@ -220,6 +220,21 @@ function RaffleAccounts({ raffle }: { raffle: CreatedRaffle }) {
       <p className="text-sm text-muted-foreground">
         Anota estos datos: cuando salgas de esta página, no podrás volver a verlos aquí.
       </p>
+      <details className="text-sm text-muted-foreground">
+        <summary className="min-h-11 cursor-pointer content-center rounded-md outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
+          Identificadores para los pasos siguientes
+        </summary>
+        <dl className="grid gap-2 pt-1">
+          <div>
+            <dt>Sorteo</dt>
+            <dd className="text-foreground wrap-anywhere select-all">{raffle.raffle_id}</dd>
+          </div>
+          <div>
+            <dt>Premio</dt>
+            <dd className="text-foreground wrap-anywhere select-all">{raffle.prize_id}</dd>
+          </div>
+        </dl>
+      </details>
     </div>
   );
 }
