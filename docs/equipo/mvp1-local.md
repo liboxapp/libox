@@ -34,7 +34,7 @@ make local
 
 Abre `http://localhost:3000/organizadores`. Arriba a la derecha se elige quién actúa; la primera
 vez es Carmen, que ve todos los organizadores. Todas las pestañas comparten a esa persona: si la
-cambias en una, las demás te piden recargar antes de hacer nada.
+cambias en una, las demás no hacen nada y te piden recargar cuando intentas algo en ellas.
 
 1. **Rosa Quispe · Titular:** pulsa «Dar de alta un organizador», registra la verificación con
    «Pasa», escribe el nombre comercial, pulsa «Dar de alta» y después «Presentar expediente».

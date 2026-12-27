@@ -86,7 +86,7 @@ un entorno local con datos ficticios y sin cifrar. Arriba, quién actúa, con su
 
 - **Lista:** nombre, estado del organizador y del expediente. Botón «Dar de alta».
 - **Alta:** primero la verificación de identidad, simulada y con resultado a elegir; después, el
-  nombre comercial, que no admite caracteres invisibles.
+  nombre comercial, que no admite caracteres invisibles. Al personal le dice que lo haga un titular.
 - **Ficha:** el estado, un recorrido de cuatro pasos y la acción que toca. La acción se
   enseña a cualquiera que vea la ficha: si no le corresponde aprobar o
   activar, lo dice la base. Presentar el expediente no pasa por una función de la base: que solo lo

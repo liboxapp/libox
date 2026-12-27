@@ -66,7 +66,7 @@ async function actingPerson(
   if (text(formData, 'actor') === person.id) return { ok: true, person };
   return {
     ok: false,
-    message: `Quien actúa cambió en otra pestaña: ahora es ${personLabel(person)}. No se hizo nada. Recarga la página para seguir.`,
+    message: `Esta página ya no está al día: ahora actúa ${personLabel(person)}. No se hizo nada. Recárgala para seguir.`,
   };
 }
 
