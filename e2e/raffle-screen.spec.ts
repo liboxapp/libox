@@ -155,8 +155,11 @@ async function loseNextAnswer(page: Page, skip = 0) {
   });
 }
 
-/** The same, reading the page again while it still waits for the answer. */
-async function reloadBeforeTheAnswer(page: Page, send: () => Promise<void>) {
+/**
+ * The same, with the page dying at once while it waits. A reload would let it hear that the call was
+ * cut, and write down what it knows, so what the tab had before goes back in its place.
+ */
+async function dieBeforeTheAnswer(page: Page, send: () => Promise<void>) {
   let isDone = () => {};
   const done = new Promise<void>((resolve) => {
     isDone = resolve;
@@ -170,7 +173,26 @@ async function reloadBeforeTheAnswer(page: Page, send: () => Promise<void>) {
   });
   await send();
   await done;
+  const kept = await page.evaluate(() => sessionStorage.getItem('libox_raffles'));
   await page.reload();
+  await page.evaluate((raffles) => sessionStorage.setItem('libox_raffles', String(raffles)), kept);
+  await page.reload();
+}
+
+/** What the page sends next waits until it is let go. */
+async function holdNextAnswer(page: Page) {
+  let letGo = () => {};
+  const free = new Promise<void>((resolve) => {
+    letGo = resolve;
+  });
+  let held = false;
+  await page.route('**/organizadores/**', async (route) => {
+    if (held || route.request().method() !== 'POST') return route.fallback();
+    held = true;
+    await free;
+    await route.fallback();
+  });
+  return letGo;
 }
 
 test('a raffle goes on screen from its draft to the first paid ticket', async ({ page }) => {
@@ -189,7 +211,13 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
     await expect(form(page, 'Declaración jurada')).toHaveCount(0);
     await page.reload();
     await expect(form(page, 'Bases').getByRole('alert')).toContainText('puede que ya esté hecho');
-    await page.getByRole('button', { name: 'Enviar las mismas bases' }).click();
+    const sameTerms = page.getByRole('button', { name: 'Enviar las mismas bases' });
+    const letTermsGo = await holdNextAnswer(page);
+    await sameTerms.click();
+    await expect(sameTerms).toBeDisabled();
+    await expect(sameTerms).toBeFocused();
+    await expect(form(page, 'Bases')).toContainText('El premio se entrega en Lima.');
+    letTermsGo();
     await expect(page.getByRole('status')).toBeFocused();
 
     await page.getByRole('button', { name: 'Aceptar declaración' }).click();
@@ -227,7 +255,7 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
     await decision.getByRole('button').click();
     await expect(decision.getByLabel(/apruebo por S\/ 40,/)).not.toBeChecked();
     await decision.getByLabel('Valor aprobado').fill('500');
-    await reloadBeforeTheAnswer(page, () => decision.getByRole('button').click());
+    await dieBeforeTheAnswer(page, () => decision.getByRole('button').click());
     await expect(decision).toContainText('S/ 500');
     await expect(page.getByText('Añadir otro precio')).toHaveCount(0);
     await decision.getByRole('button', { name: 'Enviar la misma aprobación' }).click();
@@ -292,7 +320,12 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
     await expect(page.getByLabel('¿Cuántos boletos?')).toHaveCount(0);
     await page.reload();
     await expect(form(page, 'Boletos').getByRole('alert')).toContainText('puede que ya esté hecho');
-    await page.getByRole('button', { name: 'Enviar la misma compra' }).click();
+    const samePurchase = page.getByRole('button', { name: 'Enviar la misma compra' });
+    const letPurchaseGo = await holdNextAnswer(page);
+    await samePurchase.click();
+    await expect(samePurchase).toBeDisabled();
+    await expect(page.getByLabel('¿Cuántos boletos?')).toHaveCount(0);
+    letPurchaseGo();
     await expect(page.getByRole('button', { name: 'Pagar S/ 30.00' })).toBeVisible();
     expect(queryAsOwner(`SELECT count(*) AS orders FROM orders WHERE raffle_id = '${raffle}' AND quantity = 3`)).toEqual([{ orders: 1 }]);
   });
@@ -314,7 +347,7 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
 test('a raffle whose sending got no answer goes on, and a prize over the limit stops it', async ({ page }) => {
   const raffle = await createRaffle(page, 'Sorteo de una laptop', '1500', '2000');
   await prepare(page);
-  await reloadBeforeTheAnswer(page, () => page.getByRole('button', { name: 'Enviar a revisión' }).click());
+  await dieBeforeTheAnswer(page, () => page.getByRole('button', { name: 'Enviar a revisión' }).click());
   await expect(form(page, 'Envío a revisión').getByRole('alert')).toContainText('puede que ya esté hecho');
   await page.getByRole('button', { name: 'Enviar a revisión' }).click();
   await expect(status(page)).toHaveText('En valoración');

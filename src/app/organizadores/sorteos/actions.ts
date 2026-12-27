@@ -52,6 +52,9 @@ const evidenceOf = (document: string) => ({
 /** The database refuses a change of status that was already made. */
 const ALREADY_MOVED = ['ERR_RAFFLE_INVALID_TRANSITION', 'ERR_OPER_STATE'];
 
+/** The terms are refused with these before looking at the text: whether they were saved before is still unknown. */
+const SAYS_NOTHING_OF_THE_TERMS = ['ERR_MARKET_SUSPENDED', 'ERR_RAFFLE_ORGANIZER_NOT_ACTIVE'];
+
 const TICK_THE_BOX = 'Marca la casilla para aceptarlo.';
 const SENT_ELSEWHERE = 'Este sorteo ya se envió a revisión, y desde esta pestaña no se puede seguir.';
 
@@ -145,7 +148,8 @@ const STEPS: Record<RaffleStep, Take> = {
     if (result.ok) return { ok: true, message: 'Guardaste las bases.', learned: { terms } };
     // A raffle that is created again with the same data is given back, also when it was already sent.
     if (result.code === 'ERR_OPER_STATE') return { ok: false, code: result.code, message: SENT_ELSEWHERE };
-    return refused(result);
+    const isStillInDoubt = raffle.attempt?.step === 'terms' && SAYS_NOTHING_OF_THE_TERMS.includes(result.code);
+    return isStillInDoubt ? { ...refused<Raffle>(result), fate: 'lost' } : refused(result);
   },
   async affidavit(caller, raffle, formData) {
     if (!formData.has('accepted')) return unsent(TICK_THE_BOX);
@@ -199,7 +203,7 @@ const PURCHASE_STEPS: Record<PurchaseStep, Buy> = {
     if (!result.ok) {
       const refusal = refused<Purchase>(result);
       return refusal.fate === 'lost'
-        ? { ...refusal, message: 'No llegó la respuesta, y puede que la reserva ya exista. Vuelve a enviar la misma compra: no se hará dos veces.' }
+        ? { ...refusal, message: 'Algo falló, y puede que la reserva ya exista. Vuelve a enviar la misma compra: no se hará dos veces.' }
         : refusal;
     }
     const { order_id, cash_amount, reserved_until } = result.data;

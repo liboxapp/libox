@@ -70,13 +70,13 @@ export function attemptAfter<A, B>(fate: Fate | undefined, now: A, before: B): A
 }
 
 /** For a step that can be sent again as it was. */
-export const MAYBE_DONE = 'No llegó la respuesta, y puede que ya esté hecho. Vuelve a enviarlo: no se hará dos veces.';
+export const MAYBE_DONE = 'Algo falló, y puede que ya esté hecho. Vuelve a enviarlo: no se hará dos veces.';
 
-export const NOT_CHARGED = 'No llegó la respuesta, y todavía no se cobró nada. Vuelve a intentarlo.';
+export const NOT_CHARGED = 'Algo falló, y todavía no se cobró nada. Vuelve a intentarlo.';
 
 /** The database gives the same raffle back to the same request, and refuses another with its address. */
 export const MAYBE_CREATED =
-  'No llegó la respuesta, y puede que el sorteo ya exista. Vuelve a enviarlo sin cambiar nada.';
+  'Algo falló, y puede que el sorteo ya exista. Vuelve a enviarlo sin cambiar nada.';
 
 const OUTCOME_APPROVED = 'APPROVED';
 /** The only band that the service can approve. */

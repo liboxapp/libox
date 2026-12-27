@@ -1,6 +1,6 @@
 'use client';
 
-import { startTransition, useActionState, type ReactNode } from 'react';
+import { startTransition, useActionState, useState, type ReactNode } from 'react';
 import { takeRaffleStep } from '@/app/organizadores/sorteos/actions';
 import { MoneyField, Notice, ReasonField, TextField } from '@/components/organizers/form-parts';
 import { StepList } from '@/components/organizers/step-list';
@@ -69,8 +69,9 @@ export function RafflePath({ raffle: known, person, people }: { raffle: Raffle; 
     },
     null,
   );
-  // While it is being sent the page stays as it was, with what was typed.
-  const raffle = pending ? { ...known, attempt: null } : known;
+  // While it is being sent the page stays as it was: with what was typed, or with what is sent again.
+  const [isAgain, setIsAgain] = useState(false);
+  const raffle = pending && !isAgain ? { ...known, attempt: null } : known;
   const { attempt } = raffle;
 
   const stage = currentStep(raffle);
@@ -79,7 +80,10 @@ export function RafflePath({ raffle: known, person, people }: { raffle: Raffle; 
   const isMine = turn?.id === person.id;
 
   const form = (step: RaffleStep) => ({
-    send: (formData: FormData) => startTransition(() => dispatch({ step, formData })),
+    send: (formData: FormData) => {
+      setIsAgain(known.attempt?.step === step);
+      startTransition(() => dispatch({ step, formData }));
+    },
     sending: pending,
     blocked: pending,
   });
