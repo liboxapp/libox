@@ -1,6 +1,6 @@
 ---
 name: revisor-pr
-description: Revisa un Pull Request del repo Libox contra CONTRIBUTING.md y las rules del OS — convención de commits, correo de autoría, trailers de IA, links relativos, frontmatter, y que no toque el canon in-place ni src/ congelado. Solo lee. Úsalo cuando un PR esté listo para que Diego lo integre.
+description: Revisa un Pull Request del repo Libox contra CONTRIBUTING.md y las rules del OS — convención de commits, correo de autoría, trailers de IA, links relativos, frontmatter, y que no toque el canon in-place ni el código reservado a Diego. Solo lee. Úsalo cuando un PR esté listo para que Diego lo integre.
 tools: Read, Grep, Glob, Bash
 disallowedTools: Write, Edit, MultiEdit
 model: opus
@@ -15,8 +15,8 @@ Lista de comprobación (marca cada punto como pasa / falla con evidencia):
 2. Cuerpo del PR con secciones Qué / Por qué / Verificación y sin menciones a la herramienta.
 3. Ningún archivo `_V<n>` existente de `docs/linea-base/` modificado; si hay versión nueva,
    el mismo PR actualiza `BASELINE` en `verify_corpus.py` y el Registro Maestro (CD-11).
-4. Nada bajo `src/` ni en la config del scaffold mientras exista `.claude/rules/src-congelado.md`
-   (excepto `src/**/CLAUDE.md`), salvo que el PR declare la válvula de escape y el motivo.
+4. Si el PR no lo abre Diego (`@DianCotrina`), solo cambia lo que admite
+   `.claude/rules/src-congelado.md`: el código está reservado.
 5. Docs: frontmatter completo, links relativos que resuelven, español, sin "Sortibox"/"ALAZAR"
    fuera de la regla de naming y de `docs/archive/`.
 6. Si toca `scripts/hooks/` o `.claude/settings.json`: tests presentes y `hooks.yml` verde.

@@ -17,7 +17,7 @@ guards, skills y agentes. Diseño completo en el
 
 | Capa | Dónde vive | Qué hace |
 |---|---|---|
-| Contexto | [`CLAUDE.md`](../../CLAUDE.md) (raíz) · `.claude/rules/*.md` | Lo que toda sesión sabe. Las rules con `paths:` se inyectan solo al tocar su zona: `linea-base.md` (canon), `docs.md`, `src-congelado.md` (hasta D1), `git.md`. |
+| Contexto | [`CLAUDE.md`](../../CLAUDE.md) (raíz) · `.claude/rules/*.md` | Lo que toda sesión sabe. Las rules con `paths:` se inyectan solo al tocar su zona: `linea-base.md` (canon), `docs.md`, `src-congelado.md` (código reservado a Diego), `git.md`. |
 | Enforcement | `.claude/settings.json` → `scripts/hooks/*.py` | Guards locales heurísticos; CI obligatorio es la barrera común. Tests en `scripts/hooks/tests/`, CI en `hooks.yml`. Hookify se conserva como segunda línea. |
 | Capacidades | `.claude/skills/libox-*` · `.claude/agents/*.md` | Procedimientos invocables y subagentes especializados. |
 | Manual | `docs/equipo/` | Este documento, el [estilo](estilo-documentacion.md) y el [onboarding](onboarding.md). |
@@ -26,7 +26,7 @@ guards, skills y agentes. Diseño completo en el
 ## Cómo trabaja una sesión
 
 1. Al arrancar, dos hooks imprimen el digest de actividad del equipo y el estado del OS
-   (rama, freeze de `src/`, `verify_corpus`). El estado usa el `cwd` de la sesión: en un
+   (rama, reserva del código, `verify_corpus`). El estado usa el `cwd` de la sesión: en un
    worktree informa su rama y su verificador, no los del checkout principal.
    `verify_corpus` cubre `docs/linea-base`, no los paquetes `revN` que viven fuera del repo.
 2. Lee [`docs/README.md`](../README.md); identifica la zona que vas a tocar. La rule de
@@ -71,7 +71,7 @@ veredicto aprobar/cambios).
 | B4 | commit con correo fuera de `@liboxapp.com` | `git config user.email <tu>@liboxapp.com`. |
 | B5 | `gh pr merge`, `gh pr review --approve` y la integración o aprobación de un PR por `gh api` | Ninguna: integra Diego. |
 | E1 | editar in-place un archivo `_V<n>` existente del canon | `LIBOX_PERMITIR_INPLACE=1` (solo con acuerdo explícito). |
-| E2 | escribir fuera del allowlist de documentación/infraestructura durante el freeze C2/D1; incluye `src/**`, scaffold y `vitest.config.ts`; `src/**/CLAUDE.md` exento | `LIBOX_DESCONGELAR_SRC=1` solo con autorización; no exime CI. |
+| E2 | escribir fuera del allowlist de documentación/infraestructura: el código está [reservado a Diego y sus sesiones](../../.claude/rules/src-congelado.md); incluye `src/**`, `backend/**` y la configuración; `src/**/CLAUDE.md` exento | `LIBOX_DESCONGELAR_SRC=1`, que solo fija Diego en su equipo; no exime CI. |
 | E3 | escribir Sortibox/ALAZAR en contenido nuevo fuera de los archivos que enuncian la regla (`CLAUDE.md`, `CONTRIBUTING.md`, `.claude/rules\|agents\|skills`, `docs/equipo`, `docs/superpowers`) y de `docs/archive/` | `LIBOX_PERMITIR_LEGACY=1` (solo con acuerdo explícito). |
 | E4 | modificar `scripts/hooks/`, `scripts/ci/`, `scripts/audit/`, `.claude/rules`, `.claude/agents`, `.claude/skills`, `.github/`, `scripts/team_digest.py`, `scripts/team-digest.sh`, las reglas hookify o los settings. No cubre `verify_corpus.py` ni `CLAUDE.md` | `LIBOX_EDITAR_OS=1`, con autorización y aviso en stderr. |
 | E5 | sobrescribir un informe existente bajo `docs/audits/<run-id>/` | Ninguna; crear otro intento. Excluye manifest, checks y codex-prompt. |
@@ -111,7 +111,7 @@ correcciones con prueba entraron el 2026-12-13; estos límites siguen abiertos.
   Las herramientas MCP no pasan por ningún guard.
 - **Fuera del repositorio no hay guards.** Los paquetes `LIBOX_LINEA_BASE_INTEGRADA_revN`
   viven en una carpeta local y E1 no los protege.
-- **CI no vigila las rutas de E4.** `protected-paths` cubre el canon; para hooks,
+- **CI vigila las rutas de E4 solo en los PR de otras cuentas.** En los de Diego, para hooks,
   reglas, agentes y workflows la única barrera es local.
 
 Por eso la barrera común es el CI y la decisión de integrar, que es de Diego.
@@ -141,10 +141,10 @@ Si algo valioso aparece en la memoria personal, se promueve a `docs/` por PR.
 ## Capa `dev` pendiente (C2/D1)
 
 El backend es Go (D-10) y el frontend TypeScript con
-[ACT-R6-07](#act-r6-07-nextjs-16-y-turbopack). Tras la emisión conjunta (L3 V22, [decisión del 28/10](../superpowers/specs/c1-l3-v8/decisiones-2026-10-28.md)) y el acta, el PR de D1 retira
-`.claude/rules/src-congelado.md` y las constantes `FROZEN_*` de `guard_edit.py`, actualiza
+[ACT-R6-07](#act-r6-07-nextjs-16-y-turbopack). Tras la emisión conjunta (L3 V22, [decisión del 28/10](../superpowers/specs/c1-l3-v8/decisiones-2026-10-28.md)) y el acta, el PR de D1 actualiza
 `src/CLAUDE.md` y añade agentes `ejecutor-feature`, `tester` y `depurador` más una rule de
-desarrollo para `src/`. Este trabajo del harness no levanta el freeze.
+desarrollo para `src/`. Desde el 2026-12-27 el código no está congelado, sino
+[reservado a Diego y sus sesiones](../../.claude/rules/src-congelado.md).
 
 ## ACT-R6-07: Next.js 16 y Turbopack
 
@@ -168,7 +168,7 @@ y en [pendientes y decisiones técnicas Rev6](https://liboxapp.getoutline.com/do
   [decisiones del 12/10](../superpowers/specs/c1-l3-v8/decisiones-2026-10-12.md).
 
 Es una decisión aprobada documentada en el OS AI; no emite el canon, completa D1
-ni levanta el [freeze del scaffold](../../.claude/rules/src-congelado.md).
+ni abre el [código reservado a Diego](../../.claude/rules/src-congelado.md).
 Todo agente que retome implementación debe conservar estas restricciones.
 
 ## ACT-R6-10: flujo y pruebas pendientes
@@ -179,7 +179,7 @@ y pidió conservarlo como trabajo pendiente de pruebas unitarias. Consultar el
 H22-06/H22-07: contiene el flujo aprobado y los IDs de pruebas unitarias e integración.
 Implementación y pruebas siguen **PENDIENTES**; los unitarios no acreditan el control
 en BD. Diego es el responsable humano de las zonas protegidas; ejecutor y fecha,
-por confirmar. El registro no levanta el freeze ni emite el canon.
+por confirmar. El registro no abre el código reservado ni emite el canon.
 
 ## ACT-P08: flujo actual y recorridos
 
@@ -188,7 +188,7 @@ El [flujo end-to-end rev6](../flujos/flujo-end-to-end.md) sustituye el diagrama 
 Tiene seis recorridos y casos E2E-P08-01 a E2E-P08-06 en el
 [registro de pruebas](../desarrollo/pruebas-pendientes-rev6.md#act-p08-pruebas-del-flujo-completo).
 Es una guía documental con pendientes explícitos; no acredita implementación,
-no emite el canon ni levanta el freeze. Usarlo antes de retomar Desarrollo.
+no emite el canon ni abre el código reservado. Usarlo antes de retomar Desarrollo.
 El [delivery aprobado](../flujos/delivery-premios-rev6.md), ACT-R6-14, conserva
 recorrido, modalidades, evidencia, transición de servicios/registrables y segunda
 firma registrable; diseño visual, implementación y pruebas siguen pendientes.
@@ -200,7 +200,7 @@ Por solicitud de Diego del 2026-10-18, consultar el [plan por regla](../desarrol
 [alcance de entrega/manifiesto](../desarrollo/alcance-entrega-tecnica-rev6.md).
 R6-15 tiene operación y privacidad aprobadas; ejecutores, cobertura, configuración
 efectiva y pruebas se concretan antes de operar y durante desarrollo.
-No generar código de zonas protegidas ni interpretar este plan como emisión o fin del freeze.
+No generar código de zonas protegidas ni interpretar este plan como emisión o apertura del código reservado.
 
 ## Auditoría compartida
 

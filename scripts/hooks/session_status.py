@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hook SessionStart: cuatro líneas de estado del OS de IA (rama, freeze de desarrollo, verify_corpus).
+"""Hook SessionStart: cuatro líneas de estado del OS de IA (rama, reserva del código, verify_corpus).
 
 Lo que imprime por stdout entra al contexto de la sesión: se mantiene corto a propósito.
 Python 3.9+. Ante error emite AVISO y sale 0.
@@ -13,10 +13,10 @@ from typing import List, Optional
 from guard_paths import warn
 from corpus_check import verify_corpus, CorpusCheckUnavailable
 
-FREEZE_RULE = os.path.join(".claude", "rules", "src-congelado.md")
+RESERVE_RULE = os.path.join(".claude", "rules", "src-congelado.md")
 
 
-def status_lines(branch: str, frozen: bool, verify_ok: Optional[bool]) -> List[str]:
+def status_lines(branch: str, reserved: bool, verify_ok: Optional[bool]) -> List[str]:
     """Arma las cuatro líneas de estado.
 
     ``verify_ok`` es True (sin fallos), False (con fallos) o None (no se pudo ejecutar).
@@ -33,9 +33,9 @@ def status_lines(branch: str, frozen: bool, verify_ok: Optional[bool]) -> List[s
     return [
         "## Estado del OS de IA (auto)",
         "- Rama: `{}`".format(branch or "?"),
-        ("- `src/` sigue congelado hasta D1 (emisión conjunta y acta): ver `CLAUDE.md` "
-         "y `.claude/rules/src-congelado.md`"
-         if frozen else "- Regla de freeze ausente — verificar el doc 20 y cierre D1; no inferir habilitación"),
+        ("- El código (`src/`, `backend/` y su configuración) está reservado a Diego y sus sesiones: "
+         "ver `CLAUDE.md` y `.claude/rules/src-congelado.md`"
+         if reserved else "- Falta la regla que reserva el código — no inferir que está abierto"),
         verify_line,
     ]
 
@@ -57,12 +57,12 @@ def main() -> int:
         r = subprocess.run(["git", "-C", root, "rev-parse", "--abbrev-ref", "HEAD"],
                            capture_output=True, text=True, timeout=10)
         branch = r.stdout.strip() if r.returncode == 0 else "?"
-        frozen = os.path.exists(os.path.join(root, FREEZE_RULE))
+        reserved = os.path.exists(os.path.join(root, RESERVE_RULE))
         try:
             ok, _ = verify_corpus(root)
         except CorpusCheckUnavailable:
             ok = None
-        sys.stdout.write("\n".join(status_lines(branch, frozen, ok)) + "\n")
+        sys.stdout.write("\n".join(status_lines(branch, reserved, ok)) + "\n")
     except Exception:  # noqa: BLE001
         warn('session_status')
     return 0

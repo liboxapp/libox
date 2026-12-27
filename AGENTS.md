@@ -37,10 +37,10 @@ Toda operación debe ser auditable, con mayor detalle en las sensibles.
 Supabase Pro + Trigger.dev + Vercel Pro (frontend) confirmados en C1; la
 migración completa en PostgreSQL 17 sigue por validar. Emisión conjunta
 (L3 V22, numeración rev6; [decisión del 28/10](docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-28.md))
-y levantamiento del freeze pendientes.
+y D1 pendientes. El código de la aplicación está reservado a Diego y sus sesiones: no lo
+cambies salvo que él te lo pida en la conversación ([regla](.claude/rules/src-congelado.md)).
 Detalle: [decisión C1](docs/superpowers/specs/2026-09-30-r0-c1-design.md).
 Lee el [programa de R0](docs/superpowers/specs/2026-09-25-habilitar-r0-design.md).
-La mención de ASS-002 abierto en la regla antigua no revoca la ratificación.
 
 Los hooks de `.claude/settings.json` no se ejecutan automáticamente en Codex.
 No asumas que sus guards bloquean tus herramientas: aplica las mismas reglas

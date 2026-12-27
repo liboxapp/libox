@@ -56,7 +56,7 @@ Esta nota no emite una nueva versión del canon ni acredita el cierre de los hal
   sigue vigente; la segunda firma de T-14 es un control del producto.
 - Los fixtures monetarios se validarán contra el contrato antes de implementar
   las pruebas. Esta nota no fija tasas, fórmulas, redondeos ni conciliaciones nuevas.
-- Se conserva el [freeze del scaffold](../../.claude/rules/src-congelado.md).
+- Se conserva el [código reservado a Diego](../../.claude/rules/src-congelado.md).
 
 ## Matriz de pruebas unitarias pendientes
 

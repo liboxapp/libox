@@ -36,7 +36,7 @@ funcionando. Tiempo estimado: ~30 minutos.
   escritorio o extensión del IDE).
 - [ ] Abre el repo con Claude Code. El **sistema operativo de IA** está
   versionado y se aplica solo: reglas por ruta, guards (co-autoría, push a
-  `main`, canon in-place, `src/` congelado, naming), skills `libox-*`, agentes
+  `main`, canon in-place, código reservado a Diego, naming), skills `libox-*`, agentes
   y plugins del equipo. En el primer arranque acepta la instalación de los
   plugins y del marketplace `context-mode` cuando Claude Code lo pida. Cada
   sesión empieza con el digest de actividad y el bloque "Estado del OS de IA".
@@ -57,9 +57,8 @@ funcionando. Tiempo estimado: ~30 minutos.
    Commits en español, flujo de PRs, reglas de ingeniería duras.
 4. [`CLAUDE.md`](../../CLAUDE.md) (raíz) — reglas firmes y punteros.
 5. [`estilo-documentacion.md`](estilo-documentacion.md) — cómo se escribe.
-6. [`src/CLAUDE.md`](../../src/CLAUDE.md) — reglas de código para cuando se
-   levante el congelamiento de `src/` (emisión conjunta, acta y D1; ver
-   [`CLAUDE.md`](../../CLAUDE.md)).
+6. [`src/CLAUDE.md`](../../src/CLAUDE.md) — reglas de código. De momento solo lo
+   escriben Diego y sus sesiones ([regla](../../.claude/rules/src-congelado.md)).
 7. Los 8 ADRs históricos de [`docs/archive/decisions/`](../archive/decisions/README.md)
    — contexto de las decisiones; no se reabren sin evidencia nueva.
 

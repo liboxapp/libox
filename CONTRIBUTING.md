@@ -82,7 +82,7 @@ Los ocho checks obligatorios están activos desde A1:
 | `markdownlint`, `links` | Documentación y enlaces locales |
 | `verify` | Coherencia del corpus |
 | `test (3.9)`, `test (3.12)` | Hooks y políticas de CI |
-| `protected-paths`, `commit-policy` | Canon y autoría desde código de la base |
+| `protected-paths`, `commit-policy` | Canon, código reservado a Diego y autoría, desde código de la base |
 
 Por instrucción explícita de Diego, `required_approving_review_count` sigue en
 cero y la revisión obligatoria de CODEOWNERS está desactivada. Solo Diego puede
@@ -107,9 +107,9 @@ L3 V7 sigue siendo el canon registrado en el repositorio; su runtime .NET es la
 discrepancia que resolverá la emisión conjunta (L3 V22, numeración rev6). El nombre
 «L3 V8» quedó retirado el
 [2026-10-28](docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-28.md). La ratificación
-no autoriza editar V7 ni levantar el freeze. D1 requiere la emisión conjunta y el acta
-de aceptación (ACT-R6-01), CI de código y una transición revisada de la política
-que actualmente protege la regla de freeze desde la rama base. La base de trabajo
+no autoriza editar V7. D1 requiere la emisión conjunta y el acta de aceptación
+(ACT-R6-01) y CI de código. El código está
+[reservado a Diego y sus sesiones](.claude/rules/src-congelado.md). La base de trabajo
 posterior está fuera del repositorio: ver «Dos líneas base» en [CLAUDE.md](CLAUDE.md).
 
 ### Reglas de backend independientes del proveedor

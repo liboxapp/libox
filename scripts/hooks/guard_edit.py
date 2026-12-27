@@ -2,12 +2,12 @@
 """Guard PreToolUse (matcher Edit|Write|MultiEdit|NotebookEdit) del OS de IA de Libox. Python 3.9+.
 
   E1  bloquea editar in-place un archivo versionado (_V<n> o -V<n>) existente en docs/linea-base/
-  E2  bloquea escribir en src/** o en la config del scaffold hasta D1
+  E2  bloquea escribir en src/** y el resto del código, reservado a Diego y sus sesiones
   E3  bloquea contenido nuevo con nombres legacy (Sortibox/ALAZAR) fuera de la allowlist
 Válvulas de escape por entorno: LIBOX_PERMITIR_INPLACE=1, LIBOX_DESCONGELAR_SRC=1,
 LIBOX_PERMITIR_LEGACY=1, LIBOX_EDITAR_OS=1.
 E4 protege el OS; E5 impide sobrescribir informes sin válvula de escape.
-El freeze usa allowlist. Errores: permite con AVISO visible.
+La reserva del código usa allowlist. Errores: permite con AVISO visible.
 """
 import json
 import os
@@ -18,7 +18,7 @@ from guard_paths import candidates, warn
 from audit_reports import is_existing_report
 from typing import Callable, Dict, Optional, Tuple
 
-# --- D1: borrar estas tres constantes (y sus tests) al levantar el freeze ---
+# --- Código reservado a Diego y sus sesiones: .claude/rules/src-congelado.md ---
 FROZEN_PREFIX = "src/"
 FROZEN_FILES = {
     "package.json", "package-lock.json", "next.config.ts", "tsconfig.json",
@@ -43,11 +43,11 @@ MSG_E1 = (
     "Válvula de escape solo con acuerdo explícito: LIBOX_PERMITIR_INPLACE=1."
 )
 MSG_E2 = (
-    "🚫 `{path}` (ruta resuelta desde la raíz del proyecto) está congelado hasta D1 "
-    "(emisión conjunta y acta).\n"
-    "Durante el freeze solo se escribe en la allowlist de documentación e infraestructura "
-    "(ver CLAUDE.md y .claude/rules/src-congelado.md). LIBOX_DESCONGELAR_SRC=1 solo actúa si "
-    "se fijó, con autorización, al lanzar Claude Code; no exime el CI."
+    "🚫 `{path}` (ruta resuelta desde la raíz del proyecto) está reservado a Diego y sus sesiones.\n"
+    "Las demás sesiones no lo cambian: le entregan un parche (ver CLAUDE.md y "
+    ".claude/rules/src-congelado.md). "
+    "LIBOX_DESCONGELAR_SRC=1 la fija Diego en su equipo, al lanzar Claude Code: no la actives tú. "
+    "No exime el CI."
 )
 MSG_E3 = (
     "🚫 El contenido nuevo de `{path}` menciona un nombre legacy (Sortibox/ALAZAR). "
