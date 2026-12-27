@@ -13,8 +13,9 @@ todavía se recuerda en la pestaña: si se cierra, se pierde, y quien compra sol
 esa pestaña ya conocía. Diego aprobó el 2026-12-27 pedir las cuatro
 [consultas](../../equipo/mvp1-consultas-lectura.md) que lo resuelven: la 5, la 6, la 7 y el detalle de la 8.
 
-Las funciones las escribe la sesión de la base. **Sus firmas son un borrador:** el código sigue el que
-entregó el 2026-12-27, y se vuelve a probar cuando las dé por cerradas.
+Las funciones las escribe la sesión de la base. El código sigue la segunda
+versión de su contrato, del 2026-12-27. **Siguen en verificación** y sin la confirmación de Diego: se vuelve
+a probar cuando las dé por cerradas.
 
 ## Rutas
 
@@ -34,17 +35,21 @@ entregó el 2026-12-27, y se vuelve a probar cuando las dé por cerradas.
 - **Página de compra.** Lee el sorteo por el detalle público y la compra por la suya. Ya no hace falta haber
   abierto el sorteo antes en esa pestaña.
 - **La compra que se retoma es la última que se puede pagar:** la reserva en vigor o el cobro abierto. Si no hay
-  ninguna, se enseña la última pagada o se empieza otra.
+  ninguna, se enseña la última pagada o se empieza otra. De la que venció o se cerró se dice qué pasó.
+- **Una compra a la vez.** La base admite dos reservas de la misma persona. La página no hace la segunda si ya
+  hay una viva; si aun así hay dos, dice que son compras distintas. Cada respuesta se enseña con su compra.
 - **Pagar vuelve a leer la compra.** El importe es el de la base, y un cobro abierto se sigue en vez de abrir
   otro. Si la respuesta se pierde, la página lee qué pasó y lo dice.
-- **Con el sorteo cancelado o suspendido no se ofrece pagar** una reserva: entraría dinero sin boletos. Con la
-  venta terminada, agotada o en pausa sí, porque la base la admite.
+- **No se ofrece un pago que no daría boletos:** con el sorteo cancelado o suspendido, con la venta terminada y
+  la reserva vencida, o si se liberó y ya no caben. La página lo mira antes; quien decide es la base.
+- **Antes de reservar se dice** cuántos boletos hay y cuántos se vendieron, los plazos para reclamar y entregar,
+  qué pasa si nadie reclama y quién paga el envío. Su coste no se informa, y así se dice (PRD, RN-18).
 - **Dinero sin boletos.** Se dice siempre, también al volver otro día: «no pagues otra vez». No se ofrece otra
   compra, pero sí seguir una reserva que ya estuviera hecha.
 - **Mis boletos.** Pantalla nueva: por sorteo, los números y el estado de cada uno. Un boleto anulado sale como
   anulado. Al terminar de pagar se enseñan los números.
-- **Documentos.** La página de compra y la declaración jurada piden la versión que diga la base. Si uno no tiene versión en vigor, lo dice y no pide
-  aceptarlo. El texto sigue sin existir: se acepta un documento de ensayo `[LEGAL→ABOGADO]`.
+- **Documentos.** La página de compra y la declaración jurada piden la versión que diga la base,
+  y solo se acepta la que se enseñó. Si uno no tiene versión en vigor, lo dice y no pide aceptarlo. El texto sigue sin existir: se acepta un documento de ensayo `[LEGAL→ABOGADO]`.
 
 ## Qué queda en la pestaña
 

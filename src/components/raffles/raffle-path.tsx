@@ -10,6 +10,7 @@ import { dateLabel } from '@/lib/organizers/copy';
 import { limaToday, solesOf, typedSoles } from '@/lib/organizers/raffle-draft';
 import {
   ALREADY_DONE,
+  canAccept,
   currentStep,
   deadEnd,
   enoughPrices,
@@ -19,6 +20,8 @@ import {
   rafflePath,
   termsOf,
   whoseTurn,
+  whyBlocked,
+  type PendingDocument,
   type Raffle,
   type RafflePathId,
   type RaffleStep,
@@ -26,7 +29,7 @@ import {
   type Stage,
   type StepResult,
 } from '@/lib/raffles/raffle';
-import { AnswerTo, Checkbox, Details, isWebThere, OwnersTurn, StepForm, TermsText, TurnOf, type Answer } from './step-parts';
+import { AnswerTo, ChangedSince, Checkbox, Details, isWebThere, OwnersTurn, StepForm, TermsText, TurnOf, type Answer } from './step-parts';
 
 /** The names of what is sent within each step of the path. */
 const ANSWERS: Record<RafflePathId, string[]> = {
@@ -45,7 +48,15 @@ function fieldsOf(formData: FormData) {
 
 type Sending = { step: RaffleStep; formData: FormData; shown: Raffle };
 
-export function RafflePath({ raffle, person, people }: { raffle: Raffle; person: Person; people: Person[] }) {
+type Props = {
+  raffle: Raffle;
+  person: Person;
+  people: Person[];
+  /** The one that the owner has to accept, or why it cannot be told. */
+  affidavit?: PendingDocument | string;
+};
+
+export function RafflePath({ raffle, person, people, affidavit }: Props) {
   const router = useRouter();
   const terms = raffle.terms?.content;
   /** What is typed in the terms and not saved, and the terms it started from: the page may have read others since. */
@@ -105,17 +116,28 @@ export function RafflePath({ raffle, person, people }: { raffle: Raffle; person:
         {said('terms')}
       </TermsForm>
     ),
-    affidavit: () => (
-      <StepForm
-        {...form('affidavit')}
-        name="Declaración jurada"
-        hint="Es un documento de ensayo: el texto definitivo lo escribe el abogado."
-        submit="Aceptar declaración"
-      >
-        <Checkbox name="accepted">Acepto la declaración jurada de titularidad del premio para este sorteo.</Checkbox>
-        {said('affidavit')}
-      </StepForm>
-    ),
+    affidavit: () => {
+      if (typeof affidavit === 'string') return <Notice>{affidavit}</Notice>;
+      if (affidavit && !canAccept(affidavit)) return <Notice>{whyBlocked(affidavit)}</Notice>;
+      return (
+        <StepForm
+          {...form('affidavit')}
+          name="Declaración jurada"
+          hint="Es un documento de ensayo: el texto definitivo lo escribe el abogado."
+          submit="Aceptar declaración"
+        >
+          <input type="hidden" name="version_id" value={affidavit?.version_id ?? ''} />
+          {/* The key: a tick is for the version that was there. */}
+          <Checkbox key={affidavit?.version_id} name="accepted">
+            <span>
+              Acepto la declaración jurada de titularidad del premio para este sorteo.
+              {affidavit?.reason === 'REACEPTACION_REQUERIDA' && <ChangedSince />}
+            </span>
+          </Checkbox>
+          {said('affidavit')}
+        </StepForm>
+      );
+    },
     submit: () => (
       <StepForm
         {...form('submit')}

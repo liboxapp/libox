@@ -61,13 +61,18 @@ func (s *server) getPublished(r *http.Request) (any, error) {
 		TicketsAvailable *int                `json:"tickets_available"`
 		MinimumTickets   *int                `json:"minimum_tickets"`
 		MinimumReached   *bool               `json:"minimum_reached"`
+		ClaimDays        int                 `json:"claim_sla_days"`
+		DeliveryDays     int                 `json:"delivery_sla_days"`
+		UnclaimedRoute   string              `json:"unclaimed_route"`
+		ShippingPaidBy   string              `json:"shipping_paid_by"`
 		Prize            *publishedPrizeBody `json:"prize"`
 		Terms            *publishedTermsBody `json:"terms"`
 		TraceID          string              `json:"trace_id"`
 	}{
 		RaffleID: p.ID, Code: p.Code, Slug: p.Slug, Title: p.Title, Status: p.Status, TicketPrice: amountIn(p.Currency, p.TicketPrice), EndsAt: p.EndsAt,
 		PublishedAt: p.PublishedAt, TotalTickets: p.TotalTickets, TicketsSold: p.TicketsSold, TicketsAvailable: p.TicketsAvailable,
-		MinimumTickets: p.MinimumTickets, MinimumReached: p.MinimumReached, TraceID: traceOf(r),
+		MinimumTickets: p.MinimumTickets, MinimumReached: p.MinimumReached, ClaimDays: p.ClaimDays, DeliveryDays: p.DeliveryDays,
+		UnclaimedRoute: p.UnclaimedRoute, ShippingPaidBy: p.ShippingPaidBy, TraceID: traceOf(r),
 	}
 	if p.Prize != nil {
 		body.Prize = &publishedPrizeBody{p.Prize.Title, p.Prize.Description, p.Prize.Category, optionalAmount(p.Prize.Currency, p.Prize.ApprovedValue)}

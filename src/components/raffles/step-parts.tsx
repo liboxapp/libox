@@ -14,6 +14,8 @@ import { cn } from '@/lib/utils';
 export type Answer = StepResult & {
   turn: number;
   step: string;
+  /** The order that was being paid. */
+  order?: string;
   /** What was sent, for its form not to come back empty. */
   fields?: Record<string, string>;
 };
@@ -112,6 +114,10 @@ export function Checkbox({ name, value, children }: { name: string; value?: stri
       {children}
     </label>
   );
+}
+
+export function ChangedSince() {
+  return <span className="block font-normal text-muted-foreground">Cambió desde que se aceptó.</span>;
 }
 
 const turnClass = 'rounded-lg border-2 border-dashed border-border p-5';

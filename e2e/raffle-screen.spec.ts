@@ -314,11 +314,22 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
     await page.getByLabel('¿Cuántos boletos?').fill('2');
   });
 
+  const old = await page.context().newPage();
+  await old.goto(page.url());
+  await old.getByLabel('¿Cuántos boletos?').fill('3');
+
   await test.step('the tab is closed after reserving, and the purchase goes on in another', async () => {
     page = await closeBeforeTheAnswer(page, () => page.getByRole('button', { name: 'Reservar boletos' }).click());
     await expect(form(page, 'Pago')).toContainText('2 boletos, S/ 20.00');
     await expect(form(page, 'Pago')).toContainText('Reservados hasta las');
     await expect(page.getByRole('button', { name: 'Reservar boletos' })).toHaveCount(0);
+  });
+
+  await test.step('a page that was open since before does not make a second purchase', async () => {
+    await old.getByRole('button', { name: 'Reservar boletos' }).click();
+    await expect(old.getByText('Ya tienes otra compra en este sorteo')).toBeVisible();
+    await expect(form(old, 'Pago')).toContainText('2 boletos, S/ 20.00');
+    await old.close();
   });
 
   await test.step('the answer to the payment is lost, and the page finds out that it was charged', async () => {
