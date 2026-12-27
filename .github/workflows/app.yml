@@ -1,0 +1,48 @@
+name: app
+
+# Compila y prueba la aplicación. Sin filtro de `paths`: `app` es un check requerido
+# de `main` y, filtrado, bloquearía para siempre los PR que no tocan la aplicación.
+# El esquema de la base no está en el repositorio: aquí las pruebas de Go que la
+# necesitan se saltan y las de navegador no corren. Esas van en local, con
+# `make check` y `make e2e`.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: npm
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Dependencias de la web
+        run: npm ci --no-audit --no-fund
+      # build va antes que typecheck: Next.js genera los tipos de las rutas al compilar.
+      - name: Compilar la web
+        run: npm run build
+      - name: Tipos
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Pruebas de la web
+        run: npm test
+      - name: Servicio Go
+        working-directory: backend
+        run: |
+          go build ./...
+          go vet ./...
+          go test -count=1 -race ./...

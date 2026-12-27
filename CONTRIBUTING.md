@@ -59,7 +59,7 @@ Que se haya usado asistencia de IA para redactar un cambio no altera esta regla:
 - `main` es la rama protegida y siempre desplegable. **No se commitea directo a `main`.**
 - El trabajo va en ramas `feat/...`, `fix/...`, `docs/...` y entra vía **Pull Request**.
 - El merge a `main` es **siempre rebase-and-merge** (único método habilitado en el repo). Cada commit de la rama aterriza individualmente en `main`, por lo que **cada commit debe ser un Conventional Commit válido** (lo valida el check `commitlint`) — son los commits, no el título del PR, los que alimentan a release-please. Limpia la rama (sin *wip*) antes de mergear.
-- Un PR debe pasar los ocho checks obligatorios enumerados abajo antes de mergear.
+- Un PR debe pasar los nueve checks obligatorios enumerados abajo antes de mergear.
 
 ### Correo de autoría: dominio de la organización
 
@@ -74,7 +74,7 @@ Detalle paso a paso en [`docs/equipo/onboarding.md`](docs/equipo/onboarding.md).
 ## Protección de `main` y CI
 
 El ruleset exige PR, rama actualizada, historia lineal y rebase-and-merge.
-Los ocho checks obligatorios están activos desde A1:
+Ocho de los nueve checks obligatorios están activos desde A1; `app` se añadió el 2026-12-27:
 
 | Checks | Qué verifican |
 |---|---|
@@ -82,6 +82,7 @@ Los ocho checks obligatorios están activos desde A1:
 | `markdownlint`, `links` | Documentación y enlaces locales |
 | `verify` | Coherencia del corpus |
 | `test (3.9)`, `test (3.12)` | Hooks y políticas de CI |
+| `app` | Compila y prueba la web y el servicio Go, sin base de datos ni navegador |
 | `protected-paths`, `commit-policy` | Canon, código reservado a Diego y autoría, desde código de la base |
 
 Por instrucción explícita de Diego, `required_approving_review_count` sigue en
