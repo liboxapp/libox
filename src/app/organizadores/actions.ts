@@ -6,6 +6,7 @@ import { notFound, redirect } from 'next/navigation';
 import {
   activateOrganizer,
   approveKyb,
+  CODE_UNREACHABLE,
   createOrganizer,
   registerIdentity,
   sendRaffleDraft,
@@ -33,6 +34,12 @@ export type StepState = {
 
 /** Goods that are new and handed over: the only category that is switched on. */
 const PRIZE_CATEGORY = 'P_A';
+
+const CODE_SLUG_TAKEN = 'ERR_RAFFLE_SLUG_TAKEN';
+
+/** The database gives the same raffle back to the same request, and refuses another with its address. */
+const MAYBE_CREATED =
+  'El servicio no responde, y puede que el sorteo ya exista. Vuelve a enviarlo sin cambiar nada.';
 
 const IDENTITY_FAILED =
   'La verificación no pasó. Sin ella no se puede dar de alta un organizador. Vuelve a intentarlo.';
@@ -135,7 +142,6 @@ export async function createRaffle(_previous: RaffleState, formData: FormData): 
   const endsAt = limaInstant(typed.ends_at);
   if (!endsAt) return { message: 'Escribe la fecha y la hora del fin de la venta.', typed };
 
-  // A rejection brings back the address that was tried: somebody else may have it.
   const slug = typed.slug || slugFrom(typed.title);
   const result = await sendRaffleDraft(acting.person.id, {
     client_id: text(formData, 'organizer'),
@@ -153,7 +159,11 @@ export async function createRaffle(_previous: RaffleState, formData: FormData): 
       declared_value: declaredValue,
     },
   });
-  if (!result.ok) return { message: result.message, typed: { ...typed, slug } };
+  if (!result.ok) {
+    if (result.code === CODE_UNREACHABLE) return { message: MAYBE_CREATED, typed };
+    // Only then does the person need to see an address that came from the title.
+    return { message: result.message, typed: result.code === CODE_SLUG_TAKEN ? { ...typed, slug } : typed };
+  }
   return { created: { title: typed.title, ...result.data } };
 }
 
