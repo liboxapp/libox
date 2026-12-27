@@ -86,7 +86,7 @@ func (p *Postgres) DraftTerms(ctx context.Context, actor Actor, raffleID, conten
 	var id string
 	err := p.call(ctx, `SELECT op_raffle_terms_draft($1, $2, $3, $4, $5)::text`,
 		[]any{actor.ID, roleOf(actor), raffleID, content, templateVersionID}, &id)
-	return id, store.OrUnknownID(err)
+	return id, store.OrUnknownID(err, "fk_raffle_terms_template")
 }
 
 // Move implements Service.
@@ -158,7 +158,7 @@ func (p *Postgres) Accept(ctx context.Context, actor Actor, traceID string, a Ac
 	}
 	var id string
 	err := p.call(ctx, sql, args, &id)
-	return id, store.OrUnknownID(err)
+	return id, store.OrUnknownID(err, "legal_document_acceptances_document_version_id_fkey")
 }
 
 // Publish implements Service. Freezing and publishing are the only two operations that share a

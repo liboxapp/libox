@@ -111,6 +111,8 @@ entra al venderlo todo: la base redondea los boletos hacia arriba.
 
 - Un sorteo que recauda demasiado para lo que vale el premio solo se rechaza al publicar. El techo es configuración que
   la aplicación no lee, y el borrador no se puede cambiar.
+- Unas bases de casi 32 KiB, llenas de acentos, no caben al publicar si quien llama escribe los acentos como `\u00f1`:
+  el cuerpo pasa de 64 KiB. En UTF-8 caben.
 - La fecha de fin no puede haber pasado, pero la ventana de 24 horas a 30 días es configuración que la aplicación no
   lee. La pantalla la avisa. Si la fecha no la cumple, el sorteo se queda sin publicar y no tiene arreglo.
 - Si se pierde la respuesta de un paso, sus datos no se recuperan. Repetir crear, valorar u ordenar los devuelve.
