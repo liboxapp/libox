@@ -260,7 +260,7 @@ type Published struct {
 	PublishedAt      time.Time
 	TotalTickets     int
 	TicketsSold      int
-	TicketsAvailable int // to reserve now: the total without the sold ones and the reserved ones
+	TicketsAvailable *int // to reserve now: the total without the sold ones and the reserved ones
 	MinimumTickets   *int
 	MinimumReached   *bool
 	Prize            *PublishedPrize
@@ -301,7 +301,8 @@ type Purchase struct {
 	TraceID          string // of the order, for its next steps
 	PaymentReference *string
 	PaymentStatus    *string
-	TicketNumbers    []int // the ones in force
+	TicketNumbers    []int // the ones in force, or the first of them
+	TicketsInForce   int
 }
 
 // Holding is what somebody has in a raffle. There may be more tickets of their Own than Tickets.

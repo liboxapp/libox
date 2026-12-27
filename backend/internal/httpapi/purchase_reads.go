@@ -58,7 +58,7 @@ func (s *server) getPublished(r *http.Request) (any, error) {
 		PublishedAt      time.Time           `json:"published_at"`
 		TotalTickets     int                 `json:"total_tickets"`
 		TicketsSold      int                 `json:"tickets_sold"`
-		TicketsAvailable int                 `json:"tickets_available"`
+		TicketsAvailable *int                `json:"tickets_available"`
 		MinimumTickets   *int                `json:"minimum_tickets"`
 		MinimumReached   *bool               `json:"minimum_reached"`
 		Prize            *publishedPrizeBody `json:"prize"`
@@ -95,6 +95,7 @@ type purchaseBody struct {
 	PaymentReference *string `json:"payment_reference"`
 	PaymentStatus    *string `json:"payment_status"`
 	TicketNumbers    []int   `json:"ticket_numbers"`
+	TicketsInForce   int     `json:"tickets_in_force"`
 }
 
 func (s *server) listPurchases(r *http.Request) (any, error) {
@@ -113,7 +114,7 @@ func (s *server) listPurchases(r *http.Request) (any, error) {
 	items := make([]purchaseBody, 0, len(found))
 	for _, p := range found {
 		items = append(items, purchaseBody{p.ID, p.RaffleID, p.Quantity, p.Status, p.State, amountIn(p.Currency, p.UnitPrice), amountIn(p.Currency, p.Cash),
-			p.ReservedUntil, p.CreatedAt, p.PaidAt, p.TraceID, p.PaymentReference, p.PaymentStatus, append([]int{}, p.TicketNumbers...)})
+			p.ReservedUntil, p.CreatedAt, p.PaidAt, p.TraceID, p.PaymentReference, p.PaymentStatus, append([]int{}, p.TicketNumbers...), p.TicketsInForce})
 	}
 	return pageBody[purchaseBody]{items, nextOf(found, page, func(p raffles.Purchase) string { return p.ID }), traceOf(r)}, nil
 }

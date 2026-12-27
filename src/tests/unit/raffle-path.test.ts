@@ -3,16 +3,22 @@ import { raffleStatusCopy } from '@/lib/organizers/copy';
 import { limaDateTime, limaTime, typedSoles } from '@/lib/organizers/raffle-draft';
 import {
   attemptAfter,
+  canAccept,
   currentStep,
   deadEnd,
   enoughPrices,
   forSale,
-  hasPurchase,
   isDone,
+  isLive,
+  isSelling,
+  outcomeOf,
   purchasePath,
   rafflePath,
+  takesPayment,
   whoseTurn,
-  type Purchase,
+  whyBlocked,
+  type Order,
+  type PendingDocument,
   type Raffle,
   type Reference,
   type RaffleStep,
@@ -160,25 +166,68 @@ describe('enoughPrices', () => {
 
 describe('forSale', () => {
   it('leaves out what a buyer may not know', () => {
-    const known = forSale({ ...DRAFT, ...PUBLISHED, terms: TERMS, minimum: { tickets: 63, amount: pen('62500') } });
-    expect(known).toEqual({
-      raffle_id: 'r1', raffle_code: 'LBX-202612-AB12C', client_id: 'c1', title: 'Sorteo de una bicicleta', status: 'ACTIVE',
-      prize_title: 'Bicicleta', ticket_price: pen('1000'), ends_at: '2027-01-05T23:00:00Z', terms: 'Bases',
+    expect(forSale({ ...DRAFT, ...PUBLISHED, terms: TERMS })).toEqual({
+      raffle_id: 'r1', client_id: 'c1', title: 'Sorteo de una bicicleta', status: 'ACTIVE',
     });
   });
 });
 
-describe('hasPurchase', () => {
-  const order = { order_id: 'o1', quantity: 1, cash_amount: pen('1000'), reserved_until: null, trace: 't' };
+const ORDER: Order = {
+  order_id: 'o1', quantity: 2, purchase_state: 'RESERVED', cash_amount: pen('2000'), reserved_until: '2026-12-27T20:00:00Z',
+  order_trace_id: 't', payment_reference: null, ticket_numbers: [], tickets_in_force: 0,
+};
+const RULES: PendingDocument = { document_code: 'RAFFLE_RULES', title: 'Reglamento', version_id: 'v1', body_hash: 'h1', reason: 'NO_ACEPTADA' };
 
-  it.each<[string, Purchase | undefined, boolean]>([
-    ['nothing', undefined, false],
-    ['only the rules', { rules: true, attempt: null }, false],
-    ['an order nobody knows about', { attempt: { key: 'k', trace: 't', quantity: '1' } }, true],
-    ['an order', { order }, true],
-    ['a purchase that ended', { order, settled: { applied: true, rejection_code: null, ticket_ids: ['b1'] } }, true],
-  ])('with %s', (_name, purchase, is) => {
-    expect(hasPurchase(purchase)).toBe(is);
+describe('isSelling', () => {
+  const now = new Date('2026-12-27T20:00:00Z');
+  const sells = (status: string, ends_at = '2027-01-05T23:00:00Z') => isSelling({ status, ends_at }, now);
+
+  it('goes on once the minimum is reached, and stops with the status or with the hour', () => {
+    expect(['ACTIVE', 'THRESHOLD_REACHED'].map((status) => sells(status))).toEqual([true, true]);
+    expect(['PAUSED', 'SOLD_OUT', 'ENDED_TIME', 'SUSPENDED_MARKET', 'CANCELLED'].some((status) => sells(status))).toBe(false);
+    expect(sells('ACTIVE', '2026-12-27T20:00:00Z')).toBe(false);
+  });
+});
+
+describe('takesPayment', () => {
+  it('lets a reservation be paid when the sale is over, and not when there would be no tickets for it', () => {
+    expect(['ACTIVE', 'THRESHOLD_REACHED', 'PAUSED', 'SOLD_OUT', 'ENDED_TIME', 'MILESTONE_REACHED'].every(takesPayment)).toBe(true);
+    expect(['SUSPENDED_MARKET', 'CANCELLED', 'THRESHOLD_FAILED', 'DRAW_EXECUTED', 'CLOSED'].some(takesPayment)).toBe(false);
+  });
+});
+
+describe('isLive', () => {
+  it('is an order that can still be paid', () => {
+    const live = ['RESERVED', 'PAYMENT_OPEN', 'CHARGED_WITHOUT_TICKETS', 'PAID', 'RESERVATION_EXPIRED', 'CLOSED']
+      .filter((purchase_state) => isLive({ ...ORDER, purchase_state }));
+    expect(live).toEqual(['RESERVED', 'PAYMENT_OPEN']);
+  });
+});
+
+describe('outcomeOf', () => {
+  it.each([
+    ['PAID', true, 'Pago recibido'],
+    ['CHARGED_WITHOUT_TICKETS', false, 'No pagues otra vez'],
+    ['RESERVATION_EXPIRED', false, 'no se cobró nada'],
+    ['CLOSED', false, 'cerrada'],
+    ['PAYMENT_OPEN', false, 'no se cobrará dos veces'],
+    ['RESERVED', false, 'no se cobrará dos veces'],
+  ])('says what the database has of an order that is %s', (purchase_state, ok, message) => {
+    expect(outcomeOf({ ...ORDER, purchase_state })).toMatchObject({ ok, message: expect.stringContaining(message) });
+  });
+});
+
+describe('a document that is missing', () => {
+  it.each<[string, Partial<PendingDocument>, string | null]>([
+    ['was never accepted', {}, null],
+    ['changed since', { reason: 'REACEPTACION_REQUERIDA' }, null],
+    ['has no version', { reason: 'SIN_VERSION_VIGENTE', version_id: null, body_hash: null }, 'versión vigente'],
+    ['was revoked', { reason: 'CONSENTIMIENTO_REVOCADO' }, 'Revocaste'],
+    ['is missing for a reason nobody told', { reason: 'OTRA' }, 'no se puede aceptar'],
+  ])('that %s', (_name, known, blocked) => {
+    const document = { ...RULES, ...known };
+    expect(canAccept(document)).toBe(blocked === null);
+    if (blocked) expect(whyBlocked(document)).toContain(blocked);
   });
 });
 
@@ -210,14 +259,14 @@ describe('whoseTurn', () => {
 });
 
 describe('purchasePath', () => {
-  it.each<[boolean, Purchase, string[]]>([
-    [false, {}, ['current', 'todo', 'todo', 'todo']],
-    [true, {}, ['done', 'current', 'todo', 'todo']],
-    [true, { rules: true }, ['done', 'done', 'current', 'todo']],
-    [true, { rules: true, order: { order_id: 'o1', quantity: 1, cash_amount: pen('1000'), reserved_until: null, trace: 't' } },
-      ['done', 'done', 'done', 'current']],
-  ])('with the identity verified %s and %o', (verified, purchase, states) => {
-    expect(purchasePath(verified, purchase).map(({ state }) => state)).toEqual(states);
+  it.each<[string, boolean, boolean, boolean, string[]]>([
+    ['nobody has proved who they are', false, false, false, ['current', 'todo', 'todo', 'todo']],
+    ['a document is missing', true, false, false, ['done', 'current', 'todo', 'todo']],
+    ['nothing is missing', true, true, false, ['done', 'done', 'current', 'todo']],
+    ['there is an order to pay', true, true, true, ['done', 'done', 'done', 'current']],
+    ['a document changed after reserving', true, false, true, ['done', 'done', 'done', 'current']],
+  ])('when %s', (_name, verified, accepted, reserved, states) => {
+    expect(purchasePath({ verified, accepted, reserved }).map(({ state }) => state)).toEqual(states);
   });
 });
 

@@ -28,6 +28,13 @@ export function AnswerTo({ answer, steps }: { answer: Answer | null; steps: stri
   );
 }
 
+/** Next leaves the page when it cannot read it again, and what was typed would go with it. */
+export const isWebThere = () =>
+  fetch(window.location.href, { method: 'HEAD' }).then(
+    ({ ok }) => ok,
+    () => false,
+  );
+
 /**
  * What had the focus goes away when another person takes over, or when a purchase starts again. The
  * focus goes on in the step that comes, not at the top. A form that is folded cannot take it.

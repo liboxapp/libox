@@ -13,19 +13,19 @@ todavía se recuerda en la pestaña: si se cierra, se pierde, y quien compra sol
 esa pestaña ya conocía. Diego aprobó el 2026-12-27 pedir las cuatro
 [consultas](../../equipo/mvp1-consultas-lectura.md) que lo resuelven: la 5, la 6, la 7 y el detalle de la 8.
 
-Las funciones las escribe la sesión de la base. **Las firmas están pendientes:** lo de abajo dice qué
-necesita cada pantalla, y se ajusta al contrato cuando llegue.
+Las funciones las escribe la sesión de la base. **Sus firmas son un borrador:** el código sigue el que
+entregó el 2026-12-27, y se vuelve a probar cuando las dé por cerradas.
 
 ## Rutas
 
 | Ruta | Qué devuelve | Quién |
 |---|---|---|
 | `GET /raffles/{id}` | El sorteo publicado, con sus bases y el mínimo en boletos | Cualquiera, sin sesión |
-| `GET /raffles/{id}/orders` | Las compras propias en ese sorteo, con su último pago | Quien compra |
-| `GET /tickets` | Los boletos propios, por sorteo | Su dueño |
-| `GET /legal/pending` | Los documentos que faltan para comprar, publicar o verificarse | Cada uno, lo suyo |
+| `GET /me/orders/{id}` | Las compras propias en ese sorteo, con su último pago | Quien compra |
+| `GET /me/tickets` | Los boletos propios, por sorteo | Su dueño |
+| `GET /legal/gate?action=…&raffle_id=…` | Los documentos que faltan para comprar, publicar o verificarse | Cada uno, lo suyo |
 
-- Las rutas y los nombres se cotejan con V22 al escribirlas. La lista de compras no existe en V22.
+- Los nombres salen de V22. La lista de compras no existe allí: `/me/orders/{id}` imita a `/me/tickets`.
 - **El servicio no calcula ni filtra,** igual que en las lecturas del sorteo.
 - **Lo ajeno y lo que no existe dan 404,** o una lista vacía.
 
@@ -33,19 +33,26 @@ necesita cada pantalla, y se ajusta al contrato cuando llegue.
 
 - **Página de compra.** Lee el sorteo por el detalle público y la compra por la suya. Ya no hace falta haber
   abierto el sorteo antes en esa pestaña.
-- **La compra que se retoma es la última que sigue viva:** la reserva en vigor, el cobro abierto o el cobro que
-  entró sin boletos. Si no hay ninguna, se empieza otra y las pagadas se ven debajo.
-- **Dinero sin boletos.** Se dice siempre, también al volver otro día: «no pagues otra vez».
+- **La compra que se retoma es la última que se puede pagar:** la reserva en vigor o el cobro abierto. Si no hay
+  ninguna, se enseña la última pagada o se empieza otra.
+- **Pagar vuelve a leer la compra.** El importe es el de la base, y un cobro abierto se sigue en vez de abrir
+  otro. Si la respuesta se pierde, la página lee qué pasó y lo dice.
+- **Con el sorteo cancelado o suspendido no se ofrece pagar** una reserva: entraría dinero sin boletos. Con la
+  venta terminada, agotada o en pausa sí, porque la base la admite.
+- **Dinero sin boletos.** Se dice siempre, también al volver otro día: «no pagues otra vez». No se ofrece otra
+  compra, pero sí seguir una reserva que ya estuviera hecha.
 - **Mis boletos.** Pantalla nueva: por sorteo, los números y el estado de cada uno. Un boleto anulado sale como
   anulado. Al terminar de pagar se enseñan los números.
-- **Documentos.** La página pide los que diga la base. Si uno no tiene versión en vigor, lo dice y no pide
+- **Documentos.** La página de compra y la declaración jurada piden la versión que diga la base. Si uno no tiene versión en vigor, lo dice y no pide
   aceptarlo. El texto sigue sin existir: se acepta un documento de ensayo `[LEGAL→ABOGADO]`.
 
 ## Qué queda en la pestaña
 
-Solo la clave del intento de compra, desde antes de enviarlo hasta tener respuesta. La base no la devuelve, y
-sin ella un reenvío haría otra compra. Si la pestaña se cierra justo ahí, la compra aparece en la lista: antes
-de ofrecer otra, la página enseña la que hay.
+La clave del intento de compra, desde antes de enviarlo hasta tener respuesta: sin ella un reenvío haría otra
+compra. La base no la devuelve, pero sí la traza con la que se envió, y con ella la página sabe si la compra
+existe. Si la pestaña se cierra justo ahí, la compra se ve al volver.
+
+También queda la lista de sorteos abiertos en la pestaña, mientras no haya catálogo.
 
 ## Decisiones
 

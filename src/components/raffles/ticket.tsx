@@ -45,6 +45,29 @@ export function StubLine({ label, testId, children }: { label: string; testId?: 
   );
 }
 
+/** The numbers somebody plays with. There can be a thousand. */
+export function TicketNumbers({ label, numbers }: { label: string; numbers: number[] }) {
+  if (numbers.length === 0) return null;
+  return (
+    <div className="grid gap-2">
+      <h3 className="text-sm font-medium text-muted-foreground">{label}</h3>
+      <ul
+        aria-label={label}
+        tabIndex={numbers.length > MANY ? 0 : undefined}
+        className="flex max-h-48 flex-wrap gap-2 overflow-y-auto rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        {numbers.map((number) => (
+          <li key={number} className="min-w-11 rounded-md bg-muted px-2.5 py-1.5 text-center font-heading font-bold tabular-nums">
+            {number}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+/** From here on the list may scroll, and the keyboard has to reach it. */
+const MANY = 12;
+
 /**
  * The accounts as the database worked them out. They are the ones of collecting what the organizer
  * asked for. The raffle can go on with less, and selling every ticket can bring more, as tickets

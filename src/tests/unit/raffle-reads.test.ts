@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fetchRaffle, fetchRaffles } from '@/lib/raffles/api';
+import { fetchHoldings, fetchMissing, fetchOrders, fetchPublished, fetchRaffle, fetchRaffles } from '@/lib/raffles/api';
 
 const fetchMock = vi.fn<typeof fetch>();
 const answer = (status: number, body: unknown) => fetchMock.mockResolvedValueOnce(Response.json(body, { status }));
@@ -60,5 +60,45 @@ describe('fetchRaffles', () => {
     await fetchRaffles('julia', 'c1', 'a+b/c');
 
     expect(asked()).toEqual([['/clients/c1/raffles', 'julia'], ['/clients/c1/raffles?cursor=a%2Bb%2Fc', 'julia']]);
+  });
+});
+
+describe('what a buyer reads', () => {
+  it('reads a published raffle as nobody in particular', async () => {
+    answer(200, { raffle_id: 'r1' });
+
+    expect(await fetchPublished('r1')).toMatchObject({ ok: true, data: { raffle_id: 'r1' } });
+    expect(asked()).toEqual([['/raffles/r1', null]]);
+  });
+
+  it('reads all the orders, for the one to go on with may be in a later page', async () => {
+    answer(200, { items: [{ order_id: 'o3' }, { order_id: 'o2' }], next_cursor: 'o2' });
+    answer(200, { items: [{ order_id: 'o1' }], next_cursor: null });
+
+    expect(await fetchOrders('elena', 'r1')).toEqual({ ok: true, data: [{ order_id: 'o3' }, { order_id: 'o2' }, { order_id: 'o1' }] });
+    expect(asked()).toEqual([['/me/orders/r1?limit=100', 'elena'], ['/me/orders/r1?limit=100&cursor=o2', 'elena']]);
+  });
+
+  it('does not pass a part of the orders for all of them', async () => {
+    answer(200, { items: [{ order_id: 'o3' }], next_cursor: 'o3' });
+    refuse(500, 'ERR_INTERNAL');
+
+    expect(await fetchOrders('elena', 'r1')).toMatchObject({ ok: false, status: 500 });
+  });
+
+  it('asks which documents are missing for something', async () => {
+    answer(200, { missing: [{ document_code: 'RAFFLE_RULES' }] });
+
+    expect(await fetchMissing('elena', 'PURCHASE', 'r1')).toEqual({ ok: true, data: [{ document_code: 'RAFFLE_RULES' }] });
+    expect(asked()).toEqual([['/legal/gate?action=PURCHASE&raffle_id=r1', 'elena']]);
+  });
+
+  it('reads the tickets by pages', async () => {
+    answer(200, { items: [], next_cursor: null });
+    answer(200, { items: [], next_cursor: null });
+
+    await fetchHoldings('elena');
+    await fetchHoldings('elena', 'r 1');
+    expect(asked()).toEqual([['/me/tickets', 'elena'], ['/me/tickets?cursor=r%201', 'elena']]);
   });
 });

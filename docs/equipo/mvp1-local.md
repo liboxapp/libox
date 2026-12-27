@@ -12,8 +12,9 @@ Un organizador se da de alta, lo activan, prepara su primer sorteo, se publica y
 boleto, todo desde la pantalla. Diseños:
 [organizador](../superpowers/specs/2026-12-26-mvp1-organizador-design.md),
 [sorteo](../superpowers/specs/2026-12-26-mvp1-sorteo-design.md),
-[pantallas del sorteo](../superpowers/specs/2026-12-27-mvp1-pantallas-sorteo-design.md) y
-[lecturas](../superpowers/specs/2026-12-27-mvp1-lecturas-sorteo-design.md).
+[pantallas del sorteo](../superpowers/specs/2026-12-27-mvp1-pantallas-sorteo-design.md), y lecturas
+[del sorteo](../superpowers/specs/2026-12-27-mvp1-lecturas-sorteo-design.md) y
+[de la compra](../superpowers/specs/2026-12-27-mvp1-lecturas-compra-design.md).
 
 ## Qué hace falta
 
@@ -51,12 +52,14 @@ cambias en una, las demás no hacen nada y te piden recargar cuando intentas alg
 5. **Lo que sigue lo hacen otros.** En cada paso la página dice a quién le toca y tiene un botón para
    actuar como esa persona: Patricia añade el precio de dos comercios, aprueba el valor y lo pasa a
    Legal; Hugo da por pasada la revisión, y Nadia publica.
-6. **Elena Rojas · Compradora:** en «Comprar boletos», registra la verificación, acepta el reglamento,
-   reserva y paga. El cobro es simulado.
+6. **Elena Rojas · Compradora:** en «Comprar boletos», registra la verificación, acepta el
+   documento que falta, reserva y paga. El cobro es simulado. Al acabar ves tus números, y en «Mis
+   boletos», los de todos tus sorteos.
 
 Para no quedarte a medias, usa un premio de hasta S/ 1,000 y precios parecidos al valor declarado.
-El sorteo se retoma desde la ficha de su organizador. **La compra solo se recuerda en su pestaña:** si la
-cierras, no podrás seguirla. Para comprar, abre antes el sorteo en esa pestaña como titular o personal.
+El sorteo se retoma desde la ficha de su organizador, y la compra, desde su dirección, aunque cierres la
+pestaña. Como no hay catálogo, quien compra encuentra el sorteo por esa dirección, por «Mis boletos» si ya
+tiene alguno, o en la lista de los que ya se abrieron en esa pestaña.
 
 «Sorteos Huamán» ya viene con el expediente presentado, para empezar en el paso 2. Ctrl-C lo para
 todo y **borra la base**: cada arranque empieza de cero.
@@ -76,8 +79,8 @@ todo y **borra la base**: cada arranque empieza de cero.
 
 ## El camino del sorteo
 
-Las trece rutas de los pasos están en el diseño del sorteo, y las tres que lo leen, en el de lecturas; `e2e/raffle.spec.ts` las recorre en
-orden y sirve de ejemplo. Además de los de arriba, actúan Julia Ccori y Tomás Vega (titulares), Patricia
+Las trece rutas de los pasos están en el diseño del sorteo, y las que leen, en los de lecturas; `e2e/raffle.spec.ts` recorre los
+pasos en orden y sirve de ejemplo. Además de los de arriba, actúan Julia Ccori y Tomás Vega (titulares), Patricia
 Rivas (Valoración), Hugo Salinas (Legal), Nadia Flores (Moderación) y Elena Rojas (compradora).
 
 `local/seed_market.sql` abre el mercado con lo mínimo: premios nuevos, ventas de uno a 30 días,

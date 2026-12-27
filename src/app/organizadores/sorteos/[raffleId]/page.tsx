@@ -10,7 +10,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { organizerRaffles, purchasePage, raffleStatusCopy } from '@/lib/organizers/copy';
 import { currentPerson } from '@/lib/organizers/local';
 import { fetchRaffle } from '@/lib/raffles/api';
-import { forSale } from '@/lib/raffles/raffle';
+import { forSale, isSelling } from '@/lib/raffles/raffle';
 import { cn } from '@/lib/utils';
 
 export const metadata: Metadata = { title: 'Sorteo' };
@@ -39,7 +39,7 @@ export default async function RafflePage({ params }: PageProps<'/organizadores/s
           {/* The key: what was said to one person is not for the next. */}
           <RafflePath key={person.id} raffle={raffle} person={person} people={people} />
           {raffle.published_at && <KeepForSale raffle={forSale(raffle)} />}
-          {raffle.status === 'ACTIVE' && (
+          {isSelling(raffle, new Date()) && (
             <Link
               href={purchasePage(raffle.raffle_id)}
               className={cn(buttonVariants(), 'w-full sm:ml-12 sm:w-auto sm:justify-self-start')}

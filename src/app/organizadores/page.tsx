@@ -5,7 +5,7 @@ import { TabRaffles } from '@/components/raffles/for-sale';
 import { StatusBadge } from '@/components/organizers/status-badge';
 import { buttonVariants } from '@/components/ui/button';
 import { fetchOrganizers, type Organizer } from '@/lib/organizers/api';
-import { clientStatusCopy, kybStatusCopy } from '@/lib/organizers/copy';
+import { clientStatusCopy, kybStatusCopy, ticketsPage } from '@/lib/organizers/copy';
 import { currentPerson, SECTION_PATH } from '@/lib/organizers/local';
 import { cn } from '@/lib/utils';
 
@@ -20,12 +20,20 @@ export default async function OrganizersPage() {
     <div className="grid gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-3xl font-extrabold">Organizadores</h1>
-        <Link
-          href={`${SECTION_PATH}/nuevo`}
-          className={cn(buttonVariants({ variant: 'default' }), 'w-full sm:w-auto')}
-        >
-          Dar de alta un organizador
-        </Link>
+        <div className="flex w-full flex-wrap gap-3 sm:w-auto">
+          {/* The staff buys nothing. */}
+          {!person.staff && (
+            <Link href={ticketsPage()} className={cn(buttonVariants({ variant: 'outline' }), 'w-full border-muted-foreground/40 bg-card sm:w-auto')}>
+              Mis boletos
+            </Link>
+          )}
+          <Link
+            href={`${SECTION_PATH}/nuevo`}
+            className={cn(buttonVariants({ variant: 'default' }), 'w-full sm:w-auto')}
+          >
+            Dar de alta un organizador
+          </Link>
+        </div>
       </div>
       {organizers.data.length > 0 ? (
         <ul className="divide-y divide-border rounded-lg bg-card shadow-(--shadow-card)">
@@ -36,7 +44,7 @@ export default async function OrganizersPage() {
       ) : (
         <EmptyList staff={person.staff} />
       )}
-      {!person.staff && <TabRaffles own={organizers.data.map(({ client_id }) => client_id)} />}
+      {!person.staff && <TabRaffles person={person.id} own={organizers.data.map(({ client_id }) => client_id)} />}
     </div>
   );
 }

@@ -3,9 +3,8 @@ import type { PathStep } from '@/lib/organizers/copy';
 import { centsOf } from '@/lib/organizers/raffle-draft';
 
 /*
- * A raffle as the service reads it, and what comes next. Orders, payments and tickets cannot be read
- * yet, so a purchase is what each answer said, kept by the tab. The database checks again everything
- * that goes back to it.
+ * A raffle and a purchase as the service reads them, and what comes next. The database checks again
+ * everything that goes back to it.
  */
 
 export type Minimum = { tickets: number; amount: Money };
@@ -65,17 +64,63 @@ export type RaffleSummary = {
   tickets_sold: number;
 };
 
-/** What a buyer may know of a raffle. */
-export type RaffleForSale = {
+/** A raffle as anybody may read it, once it is published. */
+export type PublishedRaffle = {
   raffle_id: string;
   raffle_code: string;
-  client_id: string;
   title: string;
   status: string;
-  prize_title: string;
   ticket_price: Money;
   ends_at: string;
-  terms: string | null;
+  prize: { title: string; description: string | null } | null;
+  terms: { content: string } | null;
+};
+
+/** What the way to buy a raffle needs, while there is no catalog. */
+export type RaffleForSale = {
+  raffle_id: string;
+  title: string;
+  status: string;
+  /** Its organizer. A buyer is not told. */
+  client_id?: string;
+};
+
+export type Order = {
+  order_id: string;
+  quantity: number;
+  /** Where the purchase is. `RESERVED` and `PAYMENT_OPEN` can still be paid. */
+  purchase_state: string;
+  cash_amount: Money;
+  reserved_until: string | null;
+  /** The one that was sent when reserving. */
+  order_trace_id: string;
+  /** Of the last payment, also when it was rejected: only the one of `PAYMENT_OPEN` can be charged. */
+  payment_reference: string | null;
+  /** Of the tickets in force, or of the first ones when there are too many. */
+  ticket_numbers: number[];
+  tickets_in_force: number;
+};
+
+/** A document that a person has to accept before doing something. */
+export type PendingDocument = {
+  document_code: string;
+  title: string;
+  version_id: string | null;
+  body_hash: string | null;
+  reason: string;
+};
+
+/** What a person has in one raffle. */
+export type Holding = {
+  raffle_id: string;
+  raffle_code: string;
+  title: string;
+  status: string;
+  ends_at: string;
+  own_tickets: number;
+  own_tickets_in_force: number;
+  /** The first ones, when there are too many. */
+  tickets: { ticket_id: string; ticket_number: number; status: string }[];
 };
 
 /** What waits to be done. The valuation takes two: approving the value and letting the raffle through. */
@@ -84,23 +129,13 @@ export type Stage = (typeof STAGES)[number];
 /** What a person sends. Within the valuation, a price or the decision. */
 export type RaffleStep = Exclude<Stage, 'valuation'> | 'reference' | 'decision';
 
-export type Purchase = {
-  rules?: boolean;
-  /** Kept before it is sent, and until there is an answer: the same key never makes two orders. */
-  attempt?: { key: string; trace: string; quantity: string } | null;
-  order?: { order_id: string; quantity: number; cash_amount: Money; reserved_until: string | null; trace: string };
-  /** Of the payment. Kept before charging it, for the same one to be sent again. */
-  reference?: string;
-  settled?: { applied: boolean; rejection_code: string | null; ticket_ids: string[] };
-};
+/** Kept before the order is sent, and until there is an answer: the same key never makes two orders. */
+export type Attempt = { key: string; trace: string; quantity: string };
 
 /** `lost`: nobody knows whether it was done. `unsent`: it never went out. Otherwise there is an answer. */
 export type Fate = 'lost' | 'unsent';
 
 export type StepResult = { ok: boolean; message: string; code?: string; fate?: Fate };
-
-/** `learned` goes over what was known, also when the step failed halfway. */
-export type PurchaseResult = StepResult & { learned?: Purchase };
 
 /** The attempt to keep once `now` was sent, when `before` was waiting for an answer. */
 export function attemptAfter<A, B>(fate: Fate | undefined, now: A, before: B): A | NonNullable<B> | null {
@@ -112,8 +147,6 @@ export function attemptAfter<A, B>(fate: Fate | undefined, now: A, before: B): A
 export const MAYBE_DONE = 'Algo falló, y puede que ya esté hecho. Vuelve a enviarlo: no se hará dos veces.';
 
 export const ALREADY_DONE = 'El paso ya consta como hecho.';
-
-export const NOT_CHARGED = 'Algo falló, y todavía no se cobró nada. Vuelve a intentarlo.';
 
 /** The database gives the same raffle back to the same request, and refuses another with its address. */
 export const MAYBE_CREATED =
@@ -221,9 +254,8 @@ export function whoseTurn(stage: Stage, people: Person[]): Person | undefined {
   return isForOwner(stage) ? undefined : people.find(({ role }) => role === ROLES[stage]);
 }
 
-export function forSale(raffle: Management): RaffleForSale {
-  const { raffle_id, raffle_code, client_id, title, status, prize, ticket_price, ends_at, terms } = raffle;
-  return { raffle_id, raffle_code, client_id, title, status, prize_title: prize.title, ticket_price, ends_at, terms: terms?.content ?? null };
+export function forSale({ raffle_id, client_id, title, status }: Management): RaffleForSale {
+  return { raffle_id, client_id, title, status };
 }
 
 function pathOf<Id extends string>(labels: [Id, string][], current: Id | null): PathStep<Id>[] {
@@ -261,24 +293,72 @@ export function rafflePath(raffle: Raffle): PathStep<RafflePathId>[] {
   return path.map((one) => (one.id === 'draft' ? one : { ...one, state: 'todo' }));
 }
 
-/** Whether there is something to go on with, also when the raffle sells no more. */
-export const hasPurchase = (purchase?: Purchase) => Boolean(purchase?.attempt || purchase?.order || purchase?.settled);
+const SELLING = ['ACTIVE', 'THRESHOLD_REACHED'];
+/** The sale is over or stops for a while, and what was reserved can still be paid. */
+const PAYABLE = [...SELLING, 'PAUSED', 'SOLD_OUT', 'ENDED_TIME', 'MILESTONE_REACHED'];
 
-export type PurchasePathId = 'identity' | 'rules' | 'reserve' | 'pay';
-/** Paying takes two: opening the payment, and charging it once its reference is kept. */
-export type PurchaseStep = Exclude<PurchasePathId, 'identity'> | 'open';
+/** The hour can come before the status changes. */
+export const isSelling = ({ status, ends_at }: { status: string; ends_at: string }, now: Date) =>
+  SELLING.includes(status) && new Date(ends_at) > now;
 
-export function purchasePath(verified: boolean, { rules, order, settled }: Purchase): PathStep<PurchasePathId>[] {
+/** Whether paying what was reserved would give its tickets. */
+export const takesPayment = (status: string) => PAYABLE.includes(status);
+export const NO_PAYMENTS = 'Este sorteo no admite pagos ahora. No se envió ninguno.';
+
+export const isLive = ({ purchase_state }: Order) => purchase_state === 'RESERVED' || purchase_state === 'PAYMENT_OPEN';
+export const isStuck = ({ purchase_state }: Order) => purchase_state === 'CHARGED_WITHOUT_TICKETS';
+
+export const RESERVED = 'Reservaste tus boletos.';
+export const PAID = 'Pago recibido. Ya participas en el sorteo.';
+export const STUCK = 'El pago entró, pero no se emitieron los boletos. No pagues otra vez.';
+
+/** What the database has of an order after trying to pay it. */
+export function outcomeOf({ purchase_state }: Order): StepResult {
+  switch (purchase_state) {
+    case 'PAID':
+      return { ok: true, message: PAID };
+    case 'CHARGED_WITHOUT_TICKETS':
+      return { ok: false, message: STUCK };
+    case 'RESERVATION_EXPIRED':
+      return { ok: false, message: 'Tu reserva venció, y no se cobró nada.' };
+    case 'CLOSED':
+      return { ok: false, message: 'Esta compra ya está cerrada.' };
+    default:
+      return { ok: false, message: 'Algo falló, y el pago todavía no consta. Vuelve a intentarlo: no se cobrará dos veces.' };
+  }
+}
+
+type Acceptable = PendingDocument & { version_id: string; body_hash: string };
+
+/** Accepting it is not always what is missing. */
+export const canAccept = (document: PendingDocument): document is Acceptable =>
+  ['NO_ACEPTADA', 'REACEPTACION_REQUERIDA'].includes(document.reason) && document.version_id !== null && document.body_hash !== null;
+
+export function whyBlocked({ reason, title }: PendingDocument): string {
+  switch (reason) {
+    case 'SIN_VERSION_VIGENTE':
+      return `«${title}» todavía no tiene una versión vigente. Hasta que la tenga no se puede seguir.`;
+    case 'CONSENTIMIENTO_REVOCADO':
+      return `Revocaste «${title}», y todavía no se puede volver a aceptar desde aquí.`;
+    default:
+      return `Falta «${title}», y desde aquí no se puede aceptar.`;
+  }
+}
+
+export type PurchasePathId = 'identity' | 'documents' | 'reserve' | 'pay';
+export type PurchaseStep = Exclude<PurchasePathId, 'identity'>;
+
+/** What was reserved can be paid whatever changed since. */
+export function purchasePath(known: { verified: boolean; accepted: boolean; reserved: boolean }): PathStep<PurchasePathId>[] {
   const step = () => {
-    if (!verified) return 'identity';
-    if (!rules) return 'rules';
-    if (!order) return 'reserve';
-    return settled ? null : 'pay';
+    if (known.reserved) return 'pay';
+    if (!known.verified) return 'identity';
+    return known.accepted ? 'reserve' : 'documents';
   };
   return pathOf(
     [
       ['identity', 'Identidad'],
-      ['rules', 'Reglamento'],
+      ['documents', 'Documentos'],
       ['reserve', 'Boletos'],
       ['pay', 'Pago'],
     ],

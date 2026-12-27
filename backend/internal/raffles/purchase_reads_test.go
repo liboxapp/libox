@@ -42,7 +42,7 @@ func TestOnlyAPublishedRaffleIsForAnybody(t *testing.T) {
 		t.Fatalf("published, it reads %+v", got)
 	}
 	want := Published{ID: s.created.RaffleID, Code: s.created.Code, Slug: s.draft.Slug, Title: s.draft.Title, Status: "ACTIVE", Currency: "PEN", TicketPrice: 1000,
-		EndsAt: got.EndsAt, PublishedAt: got.PublishedAt, TotalTickets: 100, TicketsAvailable: 100, MinimumTickets: new(63), MinimumReached: new(false),
+		EndsAt: got.EndsAt, PublishedAt: got.PublishedAt, TotalTickets: 100, TicketsAvailable: new(100), MinimumTickets: new(63), MinimumReached: new(false),
 		Prize: &PublishedPrize{Title: "Bicicleta", Category: "P_A", Currency: "PEN", ApprovedValue: new(Money(50000))},
 		Terms: &PublishedTerms{Version: 1, Content: terms, ContentHash: dbtest.SHA256(terms), FrozenAt: got.Terms.FrozenAt}}
 	if !reflect.DeepEqual(got, want) {
@@ -79,7 +79,7 @@ func TestAPurchaseIsFoundWhereItWasLeft(t *testing.T) {
 
 	must[Settlement](f)(f.ApprovePayment(t.Context(), f.uuid(), Notice{*got.PaymentReference, got.Cash, got.Currency}))
 	got = f.purchases(buyer, id)[0]
-	if got.State != "PAID" || got.Status != "PAID" || got.PaidAt == nil || len(got.TicketNumbers) != 2 {
+	if got.State != "PAID" || got.Status != "PAID" || got.PaidAt == nil || len(got.TicketNumbers) != 2 || got.TicketsInForce != 2 {
 		t.Errorf("paid, it reads %+v", got)
 	}
 }

@@ -13,11 +13,11 @@ quien lleve la base, y no trae SQL.
 
 **Decisión de Diego del 27/12/2026:** se leen con funciones, y se empieza por la 1, la 2 y la 4. Las
 tablas reservadas siguen cerradas. Ese mismo día aprobó seguir con la compra: la 5, la 6, la 7 y el detalle
-de la 8 ([diseño](../superpowers/specs/2026-12-27-mvp1-lecturas-compra-design.md)). Están pedidas a la sesión de la base.
+de la 8 ([diseño](../superpowers/specs/2026-12-27-mvp1-lecturas-compra-design.md)).
 
-**Estado:** el servicio y las pantallas ya usan esas tres ([diseño](../superpowers/specs/2026-12-27-mvp1-lecturas-sorteo-design.md)).
-La base las tiene escritas y verificadas, a falta de que Diego las confirme. La compra sigue solo en la pestaña, y no hay número de
-boleto ni «mis boletos».
+**Estado:** el servicio y las pantallas ya usan las siete ([diseño](../superpowers/specs/2026-12-27-mvp1-lecturas-sorteo-design.md)
+de las tres primeras). La base tiene verificadas las tres primeras, a falta de que Diego las confirme. Las
+cuatro de la compra son un borrador: le faltan su batería y su revisión, y pueden cambiar.
 
 Medido el 27/12/2026 sobre `esquema_mvp1_t2.sql`, antes de las funciones, en PostgreSQL 17. «V22» es el contrato OpenAPI, y
 «L3» y «PRD», la V27 y la V28 de rev12. Están fuera del repositorio.
@@ -154,6 +154,6 @@ Son `read_raffle_management`, `read_client_raffles` y `read_prize_valuation`. Si
 ## En qué orden
 
 1. **La 1, la 2 y la 4 (en uso):** el sorteo se retoma sin depender de la pestaña.
-2. **La 5, la 7 y el detalle de la 8:** lo mismo para la compra. Quien compra no es del organizador, así que
-   lee el sorteo por el detalle público.
-3. **La 3, la 6, el catálogo de la 8 y la 9:** pantallas nuevas y el fin de los datos de ejemplo.
+2. **La 5, la 6, la 7 y el detalle de la 8 (en uso, con la base en borrador):** lo mismo para la compra.
+   Quien compra no es del organizador, así que lee el sorteo por el detalle público.
+3. **La 3, el catálogo de la 8 y la 9:** pantallas nuevas y el fin de los datos de ejemplo.
