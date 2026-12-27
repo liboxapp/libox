@@ -14,10 +14,10 @@ para que lo use alguien de verdad.
 | Qué falta | Qué necesita | De quién depende |
 |---|---|---|
 | **Titular por el servicio.** La cuenta viene de la semilla; el servicio solo la hace titular al dar de alta | Una operación de alta de cuenta y su ruta | Diego: módulo de identidad |
-| **Consultas de la compra.** El sorteo ya se lee de la base, pero no las órdenes, los cobros ni los boletos: una compra solo se sigue en su pestaña, y no hay catálogo, número de boleto ni «mis boletos» | Las [seis consultas](mvp1-consultas-lectura.md) que faltan | Diego: base |
-| **Textos legales.** El reglamento, la declaración jurada y la plantilla de las bases son de ensayo: se aceptan sin leer un texto `[LEGAL→ABOGADO]` | El texto de cada uno y una operación que diga qué versión mostrar | El abogado y Diego |
+| **Catálogo y cola del personal.** Quien compra solo llega a un sorteo por su dirección, y el personal, por la ficha del organizador. Tampoco hay una lista de compras a medias de todos los sorteos | Las [consultas](mvp1-consultas-lectura.md) 3, 9 y el catálogo de la 8 | Diego: base |
+| **Textos legales.** El reglamento, la declaración jurada y la plantilla de las bases son de ensayo: se aceptan sin leer un texto `[LEGAL→ABOGADO]` | El texto de cada uno y dónde guardarlo | El abogado y Diego |
 | **Cobro.** El aviso del proveedor lo hace una ruta local | Contrato con el proveedor y su webhook autenticado | Diego |
-| **Dinero sin boleto.** Si entra un cobro con el mercado suspendido, consta el dinero y no se emite boleto. Queda como error en el registro del servicio | Quién lo mira y cómo se devuelve | Diego y Adrián |
+| **Dinero sin boleto.** Si entra un cobro con el mercado suspendido, consta el dinero y no se emite boleto. Queda como error en el registro del servicio, y quien compró lo ve en la página de su compra, sin el motivo | Quién lo mira y cómo se devuelve | Diego y Adrián |
 | **Premios de más de S/ 1.000.** La base los rechaza al aprobarlos | Las bandas siguientes de valoración | Diego: módulo de valoración |
 | **Verificación de identidad.** El resultado se elige en la pantalla | Proveedor contratado y su integración | Diego y el proveedor |
 | **Autenticación.** Quién actúa se elige en una lista | Integrar Supabase Auth en el servicio y en la web | Diego |
@@ -38,8 +38,9 @@ publicada es la 16.5.3.
 
 ## Lo que las pruebas no cubren
 
-- La respuesta perdida al abrir el cobro: su referencia no se recupera. La pantalla ofrece empezar otra
-  compra, y eso solo se prueba con el servicio simulado.
+- La página de compra con la venta agotada, terminada o cancelada, y con una reserva vencida: ninguna
+  prueba lleva la base ahí. Lo que enseña se prueba con datos preparados.
+- Boletos anulados o devueltos en «Mis boletos», y más de 1.000: ninguna operación de hoy los deja así.
 - Un aviso de cobro sobre un pago devuelto, cancelado o en disputa: ninguna operación de hoy lleva un pago
   a esos estados. Lo que queda en el registro se prueba con el rechazo simulado.
 - Una arista apagada de verdad: ninguna prueba apaga aristas. El registro del defecto se prueba con

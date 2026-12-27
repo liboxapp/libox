@@ -1,5 +1,15 @@
 import { request, type Failure, type Money, type Result } from '@/lib/organizers/api';
-import type { Management, Minimum, Raffle, RaffleSummary, Valuation } from './raffle';
+import type {
+  Holding,
+  Management,
+  Minimum,
+  Order,
+  PendingDocument,
+  PublishedRaffle,
+  Raffle,
+  RaffleSummary,
+  Valuation,
+} from './raffle';
 
 /* The service, from the terms of a raffle to its first paid ticket. Server only, as organizers/api.ts. */
 
@@ -36,6 +46,37 @@ export async function fetchRaffle(actor: string, raffle: string): Promise<Result
 export function fetchRaffles(actor: string, organizer: string, cursor?: string) {
   const page = cursor === undefined ? '' : `?cursor=${id(cursor)}`;
   return request<{ raffles: RaffleSummary[]; next_cursor: string | null }>(`/clients/${id(organizer)}/raffles${page}`, { actor });
+}
+
+/** Any raffle that was published. Nobody has to say who they are. */
+export function fetchPublished(raffle: string) {
+  return request<PublishedRaffle>(`/raffles/${id(raffle)}`, {});
+}
+
+/** Those of a person in a raffle, the last one first. All of them: the one to go on with can be behind others. */
+export async function fetchOrders(actor: string, raffle: string): Promise<Result<Order[]>> {
+  const orders: Order[] = [];
+  let cursor: string | null = null;
+  do {
+    const after: string = cursor === null ? '' : `&cursor=${id(cursor)}`;
+    const page: Result<{ items: Order[]; next_cursor: string | null }> = await request(`/me/orders/${id(raffle)}?limit=100${after}`, { actor });
+    if (!page.ok) return page;
+    orders.push(...page.data.items);
+    cursor = page.data.next_cursor;
+  } while (cursor !== null);
+  return { ok: true, data: orders };
+}
+
+/** The raffles where a person has tickets, or the page that a cursor leads to. */
+export function fetchHoldings(actor: string, cursor?: string) {
+  const page = cursor === undefined ? '' : `?cursor=${id(cursor)}`;
+  return request<{ items: Holding[]; next_cursor: string | null }>(`/me/tickets${page}`, { actor });
+}
+
+/** What a person has to accept before doing something with a raffle. */
+export async function fetchMissing(actor: string, action: 'PURCHASE' | 'PUBLISH_RAFFLE', raffle: string): Promise<Result<PendingDocument[]>> {
+  const gate = await request<{ missing: PendingDocument[] }>(`/legal/gate?action=${action}&raffle_id=${id(raffle)}`, { actor });
+  return gate.ok ? { ok: true, data: gate.data.missing } : gate;
 }
 
 export function sendTerms(caller: Caller, raffle: string, content: string, template: string) {
@@ -86,12 +127,7 @@ export function publishRaffle(caller: Caller, raffle: string, terms?: string, mi
 }
 
 export function createOrder(caller: Caller, key: string, raffle: string, quantity: number) {
-  return post<{ order_id: string; quantity: number; cash_amount: Money; reserved_until: string | null }>(
-    caller,
-    '/orders',
-    { raffle_id: raffle, quantity },
-    key,
-  );
+  return post<unknown>(caller, '/orders', { raffle_id: raffle, quantity }, key);
 }
 
 export function openPayment(caller: Caller, order: string) {
@@ -100,7 +136,7 @@ export function openPayment(caller: Caller, order: string) {
 
 /** Plays the provider, which does not exist in local. */
 export function approvePayment(caller: Caller, reference: string, amount: Money) {
-  return post<{ applied: boolean; rejection_code: string | null; ticket_ids: string[] }>(caller, '/local/payment-approvals', {
+  return post<{ applied: boolean; rejection_code: string | null }>(caller, '/local/payment-approvals', {
     provider_reference: reference,
     amount,
   });

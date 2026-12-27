@@ -106,7 +106,7 @@ func (p *Postgres) Published(ctx context.Context, raffleID string) (Published, e
 // Purchases implements Service.
 func (p *Postgres) Purchases(ctx context.Context, actor Actor, raffleID string, page Page) ([]Purchase, error) {
 	return list[Purchase](ctx, p, `SELECT order_id::text, raffle_id::text, quantity, status, purchase_state, currency, unit_price, cash_amount, reserved_until,
-	    created_at, paid_at, trace_id::text, payment_provider_reference, payment_status, ticket_numbers
+	    created_at, paid_at, trace_id::text, payment_provider_reference, payment_status, ticket_numbers, tickets_in_force
 	  FROM read_buyer_orders($1, $2, $3, $4)`, actor.ID, raffleID, page.After, page.Limit)
 }
 

@@ -70,6 +70,11 @@ export function purchasePage(id: string): string {
   return `${rafflePage(id)}/comprar`;
 }
 
+/** What the person who acts has bought, from the last raffle or from a cursor. */
+export function ticketsPage(cursor?: string): string {
+  return `${SECTION_PATH}/boletos${cursor ? `?desde=${encodeURIComponent(cursor)}` : ''}`;
+}
+
 /** The raffles in the page of their organizer, from the last one or from a cursor. */
 export function organizerRaffles(organizer: string, cursor?: string): string {
   const page = cursor ? `?sorteos=${encodeURIComponent(cursor)}` : '';

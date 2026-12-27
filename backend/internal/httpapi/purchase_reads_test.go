@@ -30,7 +30,7 @@ func TestAPublishedRaffleIsForAnybody(t *testing.T) {
 
 	api := newTestAPI()
 	published := raffles.Published{ID: raffleID, Code: "LBX-202612-AB12C", Slug: "sorteo", Title: "Sorteo", Status: "ACTIVE", Currency: "PEN", TicketPrice: 1000,
-		EndsAt: instant, PublishedAt: instant, TotalTickets: 100, TicketsSold: 3, TicketsAvailable: 90}
+		EndsAt: instant, PublishedAt: instant, TotalTickets: 100, TicketsSold: 3, TicketsAvailable: pointer(90)}
 	api.raffles.published = published
 	assertJSON(t, api.do("GET", publicURL, "", ""), http.StatusOK, start+`"prize": null, "terms": null, "minimum_tickets": null, "minimum_reached": null}`)
 	assertRaffleCalls(t, api, raffleCall{"Published", []any{raffleID}})
@@ -58,16 +58,16 @@ func TestTheOrdersOfWhoeverAsksAreListed(t *testing.T) {
 
 	api.raffles.purchases = []raffles.Purchase{
 		{ID: orderID, RaffleID: raffleID, Quantity: 2, Status: "PAID", State: "PAID", Currency: "PEN", UnitPrice: 1000, Cash: 2000, ReservedUntil: &instant, CreatedAt: instant,
-			PaidAt: &instant, TraceID: raffleTrace, PaymentReference: pointer("LOCAL-1"), PaymentStatus: pointer("APPROVED"), TicketNumbers: []int{4, 7}},
+			PaidAt: &instant, TraceID: raffleTrace, PaymentReference: pointer("LOCAL-1"), PaymentStatus: pointer("APPROVED"), TicketNumbers: []int{4, 7}, TicketsInForce: 2},
 		{ID: newID, RaffleID: raffleID, Quantity: 1, Status: "PENDING_PAYMENT", State: "RESERVED", Currency: "PEN", UnitPrice: 1000, Cash: 1000, CreatedAt: instant, TraceID: raffleTrace},
 	}
 	assertJSON(t, api.do("GET", ordersURL, ownerID, ""), http.StatusOK, `{"items": [
 		{"order_id": "`+orderID+`", "raffle_id": "`+raffleID+`", "quantity": 2, "status": "PAID", "purchase_state": "PAID", "unit_price": {"amount": "1000", "currency": "PEN"},
 		 "cash_amount": {"amount": "2000", "currency": "PEN"}, "reserved_until": "2099-01-05T12:00:00Z", "created_at": "2099-01-05T12:00:00Z", "paid_at": "2099-01-05T12:00:00Z",
-		 "order_trace_id": "`+raffleTrace+`", "payment_reference": "LOCAL-1", "payment_status": "APPROVED", "ticket_numbers": [4, 7]},
+		 "order_trace_id": "`+raffleTrace+`", "payment_reference": "LOCAL-1", "payment_status": "APPROVED", "ticket_numbers": [4, 7], "tickets_in_force": 2},
 		{"order_id": "`+newID+`", "raffle_id": "`+raffleID+`", "quantity": 1, "status": "PENDING_PAYMENT", "purchase_state": "RESERVED", "unit_price": {"amount": "1000", "currency": "PEN"},
 		 "cash_amount": {"amount": "1000", "currency": "PEN"}, "reserved_until": null, "created_at": "2099-01-05T12:00:00Z", "paid_at": null,
-		 "order_trace_id": "`+raffleTrace+`", "payment_reference": null, "payment_status": null, "ticket_numbers": []}],
+		 "order_trace_id": "`+raffleTrace+`", "payment_reference": null, "payment_status": null, "ticket_numbers": [], "tickets_in_force": 0}],
 		"next_cursor": null, "trace_id": "`+traceID+`"}`)
 }
 

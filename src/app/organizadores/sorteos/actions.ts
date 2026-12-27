@@ -1,6 +1,5 @@
 'use server';
 
-import { createHash } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { notFound } from 'next/navigation';
 import type { Failure, Result } from '@/lib/organizers/api';
@@ -13,6 +12,9 @@ import {
   approveValue,
   createOrder,
   fetchManagement,
+  fetchMissing,
+  fetchOrders,
+  fetchPublished,
   fetchRaffle,
   maybeDone,
   openPayment,
@@ -26,14 +28,23 @@ import {
 import {
   ALREADY_DONE,
   BAND_APPROVABLE,
+  canAccept,
   isDone,
+  isLive,
   MAYBE_DONE,
-  NOT_CHARGED,
+  NO_PAYMENTS,
+  outcomeOf,
   OVER_THE_LIMIT,
+  PAID,
+  RESERVED,
+  STUCK,
+  takesPayment,
   termsOf,
+  whyBlocked,
   whyNotApproved,
-  type Purchase,
-  type PurchaseResult,
+  type Attempt,
+  type Order,
+  type PendingDocument,
   type PurchaseStep,
   type Raffle,
   type RaffleStep,
@@ -44,21 +55,20 @@ import {
 /*
  * Each action takes one step. What the browser sends back is not trusted here: the database compares
  * the terms and the minimum, and checks who acts. A step of a raffle goes with what its page showed,
- * and then the page is read again. A purchase says what it learned, for the tab to keep.
+ * and then the page is read again.
  */
 
-/** The trial documents of local/seed_market.sql. [LEGAL→ABOGADO] They have no text yet. */
-const RAFFLE_RULES = 'a3000000-0000-4000-8000-000000000003';
-const TITLE_AFFIDAVIT = 'a3000000-0000-4000-8000-000000000004';
+/** The trial template of local/seed_market.sql. [LEGAL→ABOGADO] It has no text yet. */
 const TERMS_TEMPLATE = 'a3000000-0000-4000-8000-000000000005';
-
-/** What the seed gives each trial document as the hash of its text. */
-const evidenceOf = (document: string) => ({
-  document_version_id: document,
-  evidence_hash: createHash('sha256').update(document).digest('hex'),
-});
+const TITLE_AFFIDAVIT = 'TITLE_AFFIDAVIT';
 
 const TICK_THE_BOX = 'Marca la casilla para aceptarlo.';
+
+/** There is no text to show yet, so what is accepted is the hash of the version. */
+const evidenceOf = ({ version_id, body_hash }: { version_id: string; body_hash: string }) => ({
+  document_version_id: version_id,
+  evidence_hash: body_hash,
+});
 
 const unsent = (message: string, code?: string) => ({ ok: false, message, code, fate: 'unsent' }) as const;
 
@@ -139,7 +149,12 @@ const STEPS: Record<RaffleStep, Take> = {
   },
   async affidavit(caller, { client_id, raffle_id }, formData) {
     if (!formData.has('accepted')) return unsent(TICK_THE_BOX);
-    const document = { ...evidenceOf(TITLE_AFFIDAVIT), client_id, scope_raffle_id: raffle_id };
+    const missing = await fetchMissing(caller.actor, 'PUBLISH_RAFFLE', raffle_id);
+    if (!missing.ok) return missing;
+    const affidavit = missing.data.find(({ document_code }) => document_code === TITLE_AFFIDAVIT);
+    if (!affidavit) return { ok: true, message: ALREADY_DONE };
+    if (!canAccept(affidavit)) return { ok: false, message: whyBlocked(affidavit) };
+    const document = { ...evidenceOf(affidavit), client_id, scope_raffle_id: raffle_id };
     return send(acceptDocument(caller, document), 'Aceptaste la declaración jurada.');
   },
   /** Sending it closes the terms. */
@@ -186,77 +201,103 @@ export async function takeRaffleStep(step: RaffleStep, raffle: Raffle, formData:
   return taken;
 }
 
-function refused(failure: Failure): PurchaseResult {
-  const { code, message } = failure;
-  return maybeDone(failure) ? { ok: false, code, message: MAYBE_DONE, fate: 'lost' } : { ok: false, code, message };
+/** What the page showed when a step of the purchase was sent. */
+type Shown = { raffle_id: string; documents?: PendingDocument[]; attempt?: Attempt; order_id?: string };
+type Buy = (actor: string, shown: Shown, formData: FormData) => Promise<StepResult>;
+
+/**
+ * Its answer was lost, or it was refused: the orders of the database say which. Without them the page
+ * is left alone, for reading it again would take it away.
+ */
+async function ordersAfter(actor: string, raffle: string): Promise<Order[] | null> {
+  const now = await fetchOrders(actor, raffle);
+  if (!now.ok) return null;
+  readAgain();
+  return now.data;
 }
 
-type OfRaffle = { raffle_id: string };
-type Buy = (actor: string, raffle: OfRaffle, purchase: Purchase, formData: FormData) => Promise<PurchaseResult>;
-
 const PURCHASE_STEPS: Record<PurchaseStep, Buy> = {
-  async rules(actor, _raffle, _purchase, formData) {
-    if (!formData.has('accepted')) return unsent(TICK_THE_BOX);
-    const result = await acceptDocument({ actor }, evidenceOf(RAFFLE_RULES));
-    if (!result.ok && result.code !== 'ERR_LEGAL_ALREADY_ACCEPTED') return refused(result);
-    return { ok: true, message: 'Aceptaste el reglamento.', learned: { rules: true } };
+  async documents(actor, { documents = [] }, formData) {
+    const missing = documents.filter(canAccept);
+    if (!missing.every(({ version_id }) => formData.has(version_id))) {
+      return unsent(missing.length === 1 ? TICK_THE_BOX : 'Marca todas las casillas para aceptarlos.');
+    }
+    for (const document of missing) {
+      const result = await acceptDocument({ actor }, evidenceOf(document));
+      if (result.ok || result.code === 'ERR_LEGAL_ALREADY_ACCEPTED') continue;
+      const { code, message } = result;
+      if (maybeDone(result)) return { ok: false, code, message: MAYBE_DONE, fate: 'lost' };
+      readAgain();
+      return { ok: false, code, message };
+    }
+    readAgain();
+    return { ok: true, message: missing.length === 1 ? 'Aceptaste el documento.' : 'Aceptaste los documentos.' };
   },
 
-  async reserve(actor, raffle, { attempt }) {
+  async reserve(actor, { raffle_id, attempt }) {
     if (!attempt) notFound();
     const { key, trace, quantity } = attempt;
     if (!/^[1-9]\d{0,5}$/.test(quantity)) {
       return unsent('Escribe cuántos boletos quieres, con un número entero.');
     }
-    const result = await createOrder({ actor, trace }, key, raffle.raffle_id, Number(quantity));
-    if (!result.ok) {
-      const refusal = refused(result);
-      return refusal.fate === 'lost'
-        ? { ...refusal, message: 'Algo falló, y puede que la reserva ya exista. Vuelve a enviar la misma compra: no se hará dos veces.' }
-        : refusal;
+    const result = await createOrder({ actor, trace }, key, raffle_id, Number(quantity));
+    if (result.ok || !maybeDone(result)) {
+      readAgain();
+      return result.ok ? { ok: true, message: RESERVED } : { ok: false, code: result.code, message: result.message };
     }
-    const { order_id, cash_amount, reserved_until } = result.data;
-    const order = { order_id, quantity: result.data.quantity, cash_amount, reserved_until, trace };
-    return { ok: true, message: 'Reservaste tus boletos.', learned: { order } };
+    const orders = await ordersAfter(actor, raffle_id);
+    if (orders?.some(({ order_trace_id }) => order_trace_id === trace)) return { ok: true, message: RESERVED };
+    const message = 'Algo falló, y puede que la reserva ya exista. Vuelve a enviar la misma compra: no se hará dos veces.';
+    return { ok: false, code: result.code, message, fate: 'lost' };
   },
 
-  /** Charges nothing yet: the tab keeps the reference first. */
-  async open(actor, _raffle, { order }) {
+  /** Goes on with the payment that is open, if there is one. The same notice can be given again: it is applied once. */
+  async pay(actor, { raffle_id, order_id }) {
+    const [orders, raffle] = await Promise.all([fetchOrders(actor, raffle_id), fetchPublished(raffle_id)]);
+    if (!orders.ok) return unsent(orders.message);
+    if (!raffle.ok) return unsent(raffle.message);
+    const order = orders.data.find((one) => one.order_id === order_id);
     if (!order) notFound();
-    const result = await openPayment({ actor, trace: order.trace }, order.order_id);
-    if (result.ok) return { ok: true, message: 'Se abrió el cobro.', learned: { reference: result.data.provider_reference } };
-    const refusal = refused(result);
-    if (refusal.fate === 'lost') return { ...refusal, message: NOT_CHARGED };
-    return result.code === 'ERR_ORDER_PAYMENT_PENDING'
-      ? { ...refusal, message: 'Esta compra ya tiene un cobro abierto, y esta pestaña no puede seguirlo. Empieza otra compra.' }
-      : refusal;
-  },
+    if (!isLive(order)) {
+      readAgain();
+      return outcomeOf(order);
+    }
+    if (!takesPayment(raffle.data.status)) {
+      readAgain();
+      return { ok: false, message: NO_PAYMENTS };
+    }
 
-  /** The same notice can be given again: it is applied once. */
-  async pay(actor, _raffle, { order, reference }) {
-    if (!order || !reference) notFound();
-    const result = await approvePayment({ actor, trace: order.trace }, reference, order.cash_amount);
-    if (!result.ok) return refused(result);
-    const { applied, rejection_code, ticket_ids } = result.data;
-    return {
-      ok: applied,
-      message: applied
-        ? 'Pago recibido.'
-        : 'El pago entró, pero no se emitieron los boletos. No pagues otra vez.',
-      learned: { settled: { applied, rejection_code, ticket_ids } },
-    };
+    const caller = { actor, trace: order.order_trace_id };
+    const charged = await charge(caller, order);
+    if (charged.ok) {
+      readAgain();
+      const { applied, rejection_code } = charged.data;
+      return applied ? { ok: true, message: PAID } : { ok: false, code: rejection_code ?? undefined, message: STUCK };
+    }
+    const { code, message } = charged;
+    const isLost = maybeDone(charged);
+    const now = (await ordersAfter(actor, raffle_id))?.find((one) => one.order_id === order_id);
+    if (!now) return isLost ? { ok: false, code, message: MAYBE_DONE, fate: 'lost' } : { ok: false, code, message };
+    // Somebody else opening the payment is not a reason not to charge it.
+    const isRefused = isLive(now) && !isLost && code !== 'ERR_ORDER_PAYMENT_PENDING';
+    return isRefused ? { ok: false, code, message } : { code, ...outcomeOf(now) };
   },
 };
 
-export async function takePurchaseStep(
-  step: PurchaseStep,
-  raffle: OfRaffle,
-  purchase: Purchase,
-  formData: FormData,
-): Promise<PurchaseResult> {
+async function charge(caller: Caller, { order_id, purchase_state, payment_reference, cash_amount }: Order) {
+  let reference = purchase_state === 'PAYMENT_OPEN' ? payment_reference : null;
+  if (reference === null) {
+    const opened = await openPayment(caller, order_id);
+    if (!opened.ok) return opened;
+    reference = opened.data.provider_reference;
+  }
+  return approvePayment(caller, reference, cash_amount);
+}
+
+export async function takePurchaseStep(step: PurchaseStep, shown: Shown, formData: FormData): Promise<StepResult> {
   const acting = await actingPerson(formData);
   if (!Object.hasOwn(PURCHASE_STEPS, step)) notFound();
   if (!acting.ok) return unsent(acting.message);
 
-  return PURCHASE_STEPS[step](acting.person.id, raffle, purchase, formData);
+  return PURCHASE_STEPS[step](acting.person.id, shown, formData);
 }

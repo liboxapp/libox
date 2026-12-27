@@ -26,7 +26,7 @@ import {
   type Stage,
   type StepResult,
 } from '@/lib/raffles/raffle';
-import { AnswerTo, Checkbox, Details, OwnersTurn, StepForm, TermsText, TurnOf, type Answer } from './step-parts';
+import { AnswerTo, Checkbox, Details, isWebThere, OwnersTurn, StepForm, TermsText, TurnOf, type Answer } from './step-parts';
 
 /** The names of what is sent within each step of the path. */
 const ANSWERS: Record<RafflePathId, string[]> = {
@@ -42,13 +42,6 @@ const ANSWERS: Record<RafflePathId, string[]> = {
 function fieldsOf(formData: FormData) {
   return Object.fromEntries([...formData].filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
 }
-
-/** Next leaves the page when it cannot read it again, and what was typed would go with it. */
-const isWebThere = () =>
-  fetch(window.location.href, { method: 'HEAD' }).then(
-    ({ ok }) => ok,
-    () => false,
-  );
 
 type Sending = { step: RaffleStep; formData: FormData; shown: Raffle };
 
