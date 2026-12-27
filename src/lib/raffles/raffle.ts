@@ -354,6 +354,10 @@ const CLOSED: Record<string, string> = {
   CHARGEBACK: 'se cerró, porque el cobro se revirtió',
 };
 
+/** A dispute that was won leaves the order closed and the money in. */
+const closing = ({ status, payment_status }: Order): string | undefined =>
+  payment_status === 'CHARGEBACK_REVERSED' ? 'se cerró tras una disputa del cobro, y ya no tiene boletos' : CLOSED[status];
+
 /** What the database has of an order after trying to pay it. */
 export function outcomeOf(order: Order): StepResult {
   switch (order.purchase_state) {
@@ -364,7 +368,7 @@ export function outcomeOf(order: Order): StepResult {
     case 'RESERVATION_EXPIRED':
       return { ok: false, message: wasGivenBack(order) ? 'Tu reserva venció, y lo que pagaste se devolvió.' : 'Tu reserva venció, y no se cobró nada.' };
     case 'CLOSED':
-      return { ok: false, message: `Tu compra ${CLOSED[order.status] ?? 'ya está cerrada'}.` };
+      return { ok: false, message: `Tu compra ${closing(order) ?? 'ya está cerrada'}.` };
     default:
       return { ok: false, message: 'Algo falló, y el pago todavía no consta. Vuelve a intentarlo: no se cobrará dos veces.' };
   }
@@ -373,7 +377,7 @@ export function outcomeOf(order: Order): StepResult {
 /** How a purchase ended, when it left no tickets and there is nothing else to do with it. */
 export function howItEnded(order: Order): string | null {
   const tickets = ticketsText(order.quantity);
-  if (order.purchase_state === 'CLOSED') return `Tu compra de ${tickets} ${CLOSED[order.status] ?? 'se cerró'}.`;
+  if (order.purchase_state === 'CLOSED') return `Tu compra de ${tickets} ${closing(order) ?? 'se cerró'}.`;
   if (order.purchase_state !== 'RESERVATION_EXPIRED') return null;
   return wasGivenBack(order)
     ? `Tu reserva de ${tickets} venció, y lo que pagaste se devolvió.`

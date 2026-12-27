@@ -13,9 +13,8 @@ todavía se recuerda en la pestaña: si se cierra, se pierde, y quien compra sol
 esa pestaña ya conocía. Diego aprobó el 2026-12-27 pedir las cuatro
 [consultas](../../equipo/mvp1-consultas-lectura.md) que lo resuelven: la 5, la 6, la 7 y el detalle de la 8.
 
-Las funciones las escribe la sesión de la base. El código sigue la segunda
-versión de su contrato, del 2026-12-27. **Siguen en verificación** y sin la confirmación de Diego: se vuelve
-a probar cuando las dé por cerradas.
+Las funciones las escribe la sesión de la base, que las dio por verificadas el 2026-12-27. El código sigue
+ese contrato. **Falta la confirmación de Diego.**
 
 ## Rutas
 
