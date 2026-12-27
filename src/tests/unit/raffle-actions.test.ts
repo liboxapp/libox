@@ -203,6 +203,20 @@ describe('an answer that is lost', () => {
     },
   );
 
+  it.each(['ERR_MARKET_SUSPENDED', 'ERR_RAFFLE_ORGANIZER_NOT_ACTIVE'])(
+    'leaves the terms in doubt when sending them again is refused with %s', async (code) => {
+      // It refuses before looking at the text: the first time may have got through.
+      const content = { content: 'Bases' };
+      answers(rejection(409, code));
+      expect(await takeRaffleStep('terms', { ...RAFFLE, attempt: { step: 'terms', fields: content } }, form(content)))
+        .toMatchObject({ ok: false, fate: 'lost', message: 'No se puede.' });
+
+      fetchMock.mockReset();
+      answers(rejection(409, code));
+      expect((await takeRaffleStep('terms', RAFFLE, form(content))).fate).toBeUndefined();
+    },
+  );
+
   it('does not tell to write the terms of a raffle that was already sent', async () => {
     answers(rejection(409, 'ERR_OPER_STATE'));
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { startTransition, useActionState } from 'react';
+import { startTransition, useActionState, useState } from 'react';
 import { registerIdentityResult } from '@/app/organizadores/actions';
 import { takePurchaseStep } from '@/app/organizadores/sorteos/actions';
 import { Notice, TextField } from '@/components/organizers/form-parts';
@@ -84,8 +84,13 @@ export function PurchasePath({ raffle, person }: { raffle: TabRaffle; person: Pe
     null,
   );
 
+  /** What is being sent had been sent before: the page goes on showing it. */
+  const [isAgain, setIsAgain] = useState(false);
   const form = (step: PurchaseStep) => ({
-    send: (formData: FormData) => startTransition(() => dispatch({ step, formData })),
+    send: (formData: FormData) => {
+      setIsAgain(Boolean(purchase.attempt));
+      startTransition(() => dispatch({ step, formData }));
+    },
     sending: pending,
     blocked: pending,
   });
@@ -96,7 +101,7 @@ export function PurchasePath({ raffle, person }: { raffle: TabRaffle; person: Pe
   const { attempt, order, reference } = purchase;
   const path = purchasePath(person.verified, purchase);
   const step = path.find(({ state }) => state === 'current')?.id;
-  const isLost = Boolean(attempt) && !pending;
+  const isLost = Boolean(attempt) && (!pending || isAgain);
 
   return (
     <StepList
