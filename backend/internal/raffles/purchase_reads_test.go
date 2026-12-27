@@ -43,9 +43,10 @@ func TestOnlyAPublishedRaffleIsForAnybody(t *testing.T) {
 	}
 	want := Published{ID: s.created.RaffleID, Code: s.created.Code, Slug: s.draft.Slug, Title: s.draft.Title, Status: "ACTIVE", Currency: "PEN", TicketPrice: 1000,
 		EndsAt: got.EndsAt, PublishedAt: got.PublishedAt, TotalTickets: 100, TicketsAvailable: new(100), MinimumTickets: new(63), MinimumReached: new(false),
+		ClaimDays: got.ClaimDays, DeliveryDays: got.DeliveryDays, UnclaimedRoute: s.draft.UnclaimedRoute, ShippingPaidBy: "WINNER",
 		Prize: &PublishedPrize{Title: "Bicicleta", Category: "P_A", Currency: "PEN", ApprovedValue: new(Money(50000))},
 		Terms: &PublishedTerms{Version: 1, Content: terms, ContentHash: dbtest.SHA256(terms), FrozenAt: got.Terms.FrozenAt}}
-	if !reflect.DeepEqual(got, want) {
+	if got.ClaimDays <= 0 || got.DeliveryDays <= 0 || !reflect.DeepEqual(got, want) {
 		t.Errorf("published, it reads\n%+v, want\n%+v", got, want)
 	}
 }

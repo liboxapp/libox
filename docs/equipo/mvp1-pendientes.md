@@ -18,6 +18,8 @@ para que lo use alguien de verdad.
 | **Textos legales.** El reglamento, la declaración jurada y la plantilla de las bases son de ensayo: se aceptan sin leer un texto `[LEGAL→ABOGADO]` | El texto de cada uno y dónde guardarlo | El abogado y Diego |
 | **Cobro.** El aviso del proveedor lo hace una ruta local | Contrato con el proveedor y su webhook autenticado | Diego |
 | **Dinero sin boleto.** Si entra un cobro con el mercado suspendido, consta el dinero y no se emite boleto. Queda como error en el registro del servicio, y quien compró lo ve en la página de su compra, sin el motivo | Quién lo mira y cómo se devuelve | Diego y Adrián |
+| **Coste del envío.** Lo paga quien gana, y la página dice que no se informa cuánto cuesta. El PRD (RN-18) pide enseñar el rango por zona antes de comprar | Que crear o publicar el sorteo guarde los rangos | Diego: base |
+| **Probabilidad.** El PRD (PU-03) la pide junto al precio y los boletos. La página da los vendidos y el total, sin calcularla | Cómo se expresa mientras se siguen vendiendo | Adrián |
 | **Premios de más de S/ 1.000.** La base los rechaza al aprobarlos | Las bandas siguientes de valoración | Diego: módulo de valoración |
 | **Verificación de identidad.** El resultado se elige en la pantalla | Proveedor contratado y su integración | Diego y el proveedor |
 | **Autenticación.** Quién actúa se elige en una lista | Integrar Supabase Auth en el servicio y en la web | Diego |
@@ -40,6 +42,8 @@ publicada es la 16.5.3.
 
 - La página de compra con la venta agotada, terminada o cancelada, y con una reserva vencida: ninguna
   prueba lleva la base ahí. Lo que enseña se prueba con datos preparados.
+- Dos reservas vivas a la vez: la página evita la segunda, y lo que enseñaría se prueba con datos preparados.
+  Si dos pestañas envían en el mismo instante, la base hace las dos.
 - Boletos anulados o devueltos en «Mis boletos», y más de 1.000: ninguna operación de hoy los deja así.
 - Un aviso de cobro sobre un pago devuelto, cancelado o en disputa: ninguna operación de hoy lleva un pago
   a esos estados. Lo que queda en el registro se prueba con el rechazo simulado.

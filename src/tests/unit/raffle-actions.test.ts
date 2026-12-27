@@ -155,7 +155,7 @@ describe('taking a step', () => {
 
     fetchMock.mockReset();
     answers(gate({ ...AFFIDAVIT, document_code: 'ANOTHER', version_id: 'v1' }, AFFIDAVIT), [201, { acceptance_id: 'x' }]);
-    expect(await takeRaffleStep('affidavit', RAFFLE, form({ accepted: 'on' }))).toMatchObject({ ok: true });
+    expect(await takeRaffleStep('affidavit', RAFFLE, form({ accepted: 'on', version_id: 'v7' }))).toMatchObject({ ok: true });
     expect(sent()).toMatchObject([
       { path: '/legal/gate?action=PUBLISH_RAFFLE&raffle_id=r1', actor: JULIA },
       {
@@ -163,6 +163,13 @@ describe('taking a step', () => {
         body: { client_id: 'c1', document_version_id: 'v7', evidence_hash: 'h7', scope_raffle_id: 'r1' },
       },
     ]);
+  });
+
+  it('does not sign a version of the affidavit that the page did not show', async () => {
+    answers(gate(AFFIDAVIT));
+    expect(await takeRaffleStep('affidavit', RAFFLE, form({ accepted: 'on', version_id: 'v6' }))).toMatchObject({ ok: false, message: expect.stringContaining('cambió') });
+    expect(sent()).toHaveLength(1);
+    expect(page()).toHaveLength(1);
   });
 
   it('signs no affidavit that is not missing, nor one that has no version', async () => {
@@ -396,8 +403,8 @@ describe('a price without an answer', () => {
 describe('buying', () => {
   const attempt = { key: 'key-1', trace: 'trace-of-the-purchase', quantity: '2' };
   const order: Order = {
-    order_id: 'o1', quantity: 2, purchase_state: 'RESERVED', cash_amount: pen('2000'), reserved_until: '2026-12-27T20:00:00Z',
-    order_trace_id: 'trace-of-the-order', payment_reference: null, ticket_numbers: [], tickets_in_force: 0,
+    order_id: 'o1', quantity: 2, status: 'PENDING_PAYMENT', purchase_state: 'RESERVED', cash_amount: pen('2000'), reserved_until: '2099-12-27T20:00:00Z',
+    order_trace_id: 'trace-of-the-order', payment_reference: null, payment_status: null, ticket_numbers: [], tickets_in_force: 0,
   };
   const raffle_id = 'r1';
   const page = () => revalidatePath.mock.calls;
@@ -441,10 +448,10 @@ describe('buying', () => {
     const reserve = (quantity = '2') => takePurchaseStep('reserve', { raffle_id, attempt: { ...attempt, quantity } }, form());
 
     it('goes with the key and the trace of the attempt', async () => {
-      answers([201, { order_id: 'o1' }]);
+      answers(orders(), [201, { order_id: 'o1' }]);
 
       expect(await reserve()).toMatchObject({ ok: true });
-      expect(sent()).toEqual([{
+      expect(sent().slice(1)).toEqual([{
         path: '/orders', body: { raffle_id: 'r1', quantity: 2 }, actor: JULIA, trace: 'trace-of-the-purchase', key: 'key-1',
       }]);
       expect(page()).toHaveLength(1);
@@ -457,7 +464,7 @@ describe('buying', () => {
     });
 
     it('finds the order whose answer was lost, by its trace', async () => {
-      answers();
+      answers(orders());
       noAnswer();
       then(orders(order, { ...order, order_id: 'o2', order_trace_id: attempt.trace }));
 
@@ -466,14 +473,14 @@ describe('buying', () => {
     });
 
     it('keeps the attempt while nobody knows whether the order exists', async () => {
-      answers();
+      answers(orders());
       noAnswer();
-      then(orders(order));
+      then(orders());
       expect(await reserve()).toMatchObject({ ok: false, message: expect.stringContaining('misma compra'), fate: 'lost' });
 
       fetchMock.mockReset();
       revalidatePath.mockReset();
-      answers();
+      answers(orders());
       noAnswer();
       noAnswer();
       expect(await reserve()).toMatchObject({ ok: false, fate: 'lost' });
@@ -481,8 +488,34 @@ describe('buying', () => {
       expect(page()).toEqual([]);
     });
 
+    it.each(['RESERVED', 'PAYMENT_OPEN', 'CHARGED_WITHOUT_TICKETS'])('makes no other purchase from an old page next to one that is %s', async (purchase_state) => {
+      answers(orders({ ...order, purchase_state }));
+      const refused = await reserve();
+      expect(refused).toMatchObject({ ok: false, message: expect.stringContaining('Ya tienes otra compra') });
+      expect(refused.fate).toBeUndefined();
+      expect(sent()).toHaveLength(1);
+      expect(page()).toHaveLength(1);
+    });
+
+    it('finds what an earlier try reserved, and says it if it expired since', async () => {
+      const mine = { ...order, order_trace_id: attempt.trace };
+      answers(orders(mine));
+      expect(await reserve()).toMatchObject({ ok: true, message: expect.stringContaining('Reservaste') });
+      expect(sent()).toHaveLength(1);
+
+      fetchMock.mockReset();
+      answers(orders({ ...mine, purchase_state: 'RESERVATION_EXPIRED' }));
+      expect(await reserve()).toMatchObject({ ok: false, message: expect.stringContaining('venció') });
+    });
+
+    it('sends nothing while the purchases cannot be read, and keeps what an earlier try left', async () => {
+      answers(rejection(500, 'ERR_INTERNAL'));
+      expect(await reserve()).toMatchObject({ ok: false, fate: 'unsent' });
+      expect(sent()).toHaveLength(1);
+    });
+
     it.each([[409, 'ERR_ORDER_INSUFFICIENT_INVENTORY'], [503, 'ERR_MARKET_SUSPENDED']])('lets the attempt go with a refusal, %i %s', async (status, code) => {
-      answers(rejection(status, code));
+      answers(orders(), rejection(status, code));
       const refused = await reserve();
       expect(refused).toMatchObject({ ok: false, message: 'No se puede.' });
       expect(refused.fate).toBeUndefined();
@@ -490,7 +523,7 @@ describe('buying', () => {
   });
 
   describe('paying', () => {
-    const onSale: [number, unknown] = [200, { status: 'ACTIVE' }];
+    const onSale: [number, unknown] = [200, { status: 'ACTIVE', ends_at: '2099-12-27T20:00:00Z', tickets_available: 90 }];
     const settled = { applied: true, rejection_code: null, ticket_ids: ['b1', 'b2'] };
     const opened: Order = { ...order, purchase_state: 'PAYMENT_OPEN', payment_reference: 'LOCAL-1' };
     const pay = () => takePurchaseStep('pay', { raffle_id, order_id: 'o1' }, form());
@@ -527,9 +560,15 @@ describe('buying', () => {
     });
 
     it.each([order, opened])('charges nothing when the raffle would give no tickets', async (pending) => {
-      answers(orders(pending), [200, { status: 'CANCELLED' }]);
+      answers(orders(pending), [200, { status: 'CANCELLED', ends_at: '2099-12-27T20:00:00Z', tickets_available: 90 }]);
 
-      expect(await pay()).toMatchObject({ ok: false, message: expect.stringContaining('no admite pagos') });
+      expect(await pay()).toMatchObject({ ok: false, message: expect.stringContaining('no daría los boletos') });
+      expect(written()).toEqual([]);
+    });
+
+    it('charges nothing that would come too late for its tickets', async () => {
+      answers(orders({ ...opened, reserved_until: '2026-01-01T00:00:00Z' }), [200, { status: 'ENDED_TIME', ends_at: '2026-01-01T00:00:00Z', tickets_available: 90 }]);
+      expect(await pay()).toMatchObject({ ok: false, message: expect.stringContaining('no daría los boletos') });
       expect(written()).toEqual([]);
     });
 

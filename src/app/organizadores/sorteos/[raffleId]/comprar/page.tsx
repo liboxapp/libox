@@ -57,7 +57,7 @@ async function Purchase({ raffleId, person }: { raffleId: string; person: Person
   }
   if (!orders.ok) return <ServiceFailure message={orders.message} />;
   const { title, status } = raffle.data;
-  const isOnSale = isSelling(raffle.data, new Date());
+  const now = new Date();
 
   return (
     <div className="grid max-w-2xl gap-8">
@@ -65,7 +65,7 @@ async function Purchase({ raffleId, person }: { raffleId: string; person: Person
         <BackToList />
         <h1 className="text-3xl font-extrabold">Comprar boletos</h1>
         <p className="wrap-anywhere text-muted-foreground">{title}</p>
-        {!isOnSale && <p className="text-muted-foreground">{NOT_ON_SALE}</p>}
+        {!isSelling(raffle.data, now) && <p className="text-muted-foreground">{NOT_ON_SALE}</p>}
       </div>
       <KeepForSale raffle={{ raffle_id: raffleId, title, status }} buyer={person.id} />
       <PurchasePath
@@ -73,7 +73,7 @@ async function Purchase({ raffleId, person }: { raffleId: string; person: Person
         person={person}
         orders={orders.data}
         documents={missing.ok ? missing.data : missing.message}
-        isOnSale={isOnSale}
+        now={now.toISOString()}
       />
     </div>
   );

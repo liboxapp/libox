@@ -31,6 +31,8 @@ import {
   canAccept,
   isDone,
   isLive,
+  isQuantity,
+  isStuck,
   MAYBE_DONE,
   NO_PAYMENTS,
   outcomeOf,
@@ -40,6 +42,7 @@ import {
   STUCK,
   takesPayment,
   termsOf,
+  TITLE_AFFIDAVIT,
   whyBlocked,
   whyNotApproved,
   type Attempt,
@@ -60,7 +63,6 @@ import {
 
 /** The trial template of local/seed_market.sql. [LEGAL→ABOGADO] It has no text yet. */
 const TERMS_TEMPLATE = 'a3000000-0000-4000-8000-000000000005';
-const TITLE_AFFIDAVIT = 'TITLE_AFFIDAVIT';
 
 const TICK_THE_BOX = 'Marca la casilla para aceptarlo.';
 
@@ -154,6 +156,10 @@ const STEPS: Record<RaffleStep, Take> = {
     const affidavit = missing.data.find(({ document_code }) => document_code === TITLE_AFFIDAVIT);
     if (!affidavit) return { ok: true, message: ALREADY_DONE };
     if (!canAccept(affidavit)) return { ok: false, message: whyBlocked(affidavit) };
+    // What is signed is what the page showed.
+    if (affidavit.version_id !== text(formData, 'version_id')) {
+      return { ok: false, message: 'La declaración jurada cambió mientras tenías esta página abierta, y no se aceptó. Vuelve a leerla.' };
+    }
     const document = { ...evidenceOf(affidavit), client_id, scope_raffle_id: raffle_id };
     return send(acceptDocument(caller, document), 'Aceptaste la declaración jurada.');
   },
@@ -237,16 +243,31 @@ const PURCHASE_STEPS: Record<PurchaseStep, Buy> = {
   async reserve(actor, { raffle_id, attempt }) {
     if (!attempt) notFound();
     const { key, trace, quantity } = attempt;
-    if (!/^[1-9]\d{0,5}$/.test(quantity)) {
+    const isMine = ({ order_trace_id }: Order) => order_trace_id === trace;
+    if (!isQuantity(quantity)) {
       return unsent('Escribe cuántos boletos quieres, con un número entero.');
     }
+    // The database takes two purchases of a person at once. A page that is not up to date would make the second unwanted.
+    const before = await fetchOrders(actor, raffle_id);
+    if (!before.ok) return unsent(before.message);
+    const reserved = (order: Order): StepResult => (isLive(order) ? { ok: true, message: RESERVED } : outcomeOf(order));
+    const earlier = before.data.find(isMine);
+    if (earlier) {
+      readAgain();
+      return reserved(earlier);
+    }
+    if (before.data.some((order) => isLive(order) || isStuck(order))) {
+      readAgain();
+      return { ok: false, message: 'Ya tienes otra compra en este sorteo, y no se hizo una nueva.' };
+    }
+
     const result = await createOrder({ actor, trace }, key, raffle_id, Number(quantity));
     if (result.ok || !maybeDone(result)) {
       readAgain();
       return result.ok ? { ok: true, message: RESERVED } : { ok: false, code: result.code, message: result.message };
     }
-    const orders = await ordersAfter(actor, raffle_id);
-    if (orders?.some(({ order_trace_id }) => order_trace_id === trace)) return { ok: true, message: RESERVED };
+    const made = (await ordersAfter(actor, raffle_id))?.find(isMine);
+    if (made) return reserved(made);
     const message = 'Algo falló, y puede que la reserva ya exista. Vuelve a enviar la misma compra: no se hará dos veces.';
     return { ok: false, code: result.code, message, fate: 'lost' };
   },
@@ -262,7 +283,7 @@ const PURCHASE_STEPS: Record<PurchaseStep, Buy> = {
       readAgain();
       return outcomeOf(order);
     }
-    if (!takesPayment(raffle.data.status)) {
+    if (!takesPayment(raffle.data, order, new Date())) {
       readAgain();
       return { ok: false, message: NO_PAYMENTS };
     }

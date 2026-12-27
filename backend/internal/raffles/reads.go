@@ -84,12 +84,12 @@ func (p *Postgres) Published(ctx context.Context, raffleID string) (Published, e
 	)
 	err := p.call(ctx, `SELECT raffle_id::text, raffle_code, slug, title, status, currency, ticket_price, end_at, published_at, total_tickets, tickets_sold,
 	    tickets_available, viability_tickets, viability_reached, prize_title, prize_description, prize_category, prize_currency, prize_approved_value,
-	    terms_version, terms_content, terms_content_hash, terms_frozen_at
+	    terms_version, terms_content, terms_content_hash, terms_frozen_at, claim_sla_days, delivery_sla_days, unclaimed_route, shipping_paid_by
 	  FROM read_public_raffle($1)`,
 		[]any{raffleID},
 		&r.ID, &r.Code, &r.Slug, &r.Title, &r.Status, &r.Currency, &r.TicketPrice, &r.EndsAt, &r.PublishedAt, &r.TotalTickets, &r.TicketsSold,
 		&r.TicketsAvailable, &r.MinimumTickets, &r.MinimumReached, &title, &prize.Description, &category, &currency, &prize.ApprovedValue,
-		&version, &content, &hash, &frozenAt)
+		&version, &content, &hash, &frozenAt, &r.ClaimDays, &r.DeliveryDays, &r.UnclaimedRoute, &r.ShippingPaidBy)
 	if err != nil {
 		return Published{}, store.OrNotFound(err)
 	}

@@ -263,6 +263,10 @@ type Published struct {
 	TicketsAvailable *int // to reserve now: the total without the sold ones and the reserved ones
 	MinimumTickets   *int
 	MinimumReached   *bool
+	ClaimDays        int    // to claim the prize
+	DeliveryDays     int    // to deliver it
+	UnclaimedRoute   string // when nobody claims it
+	ShippingPaidBy   string // WINNER or CLIENT
 	Prize            *PublishedPrize
 	Terms            *PublishedTerms
 }

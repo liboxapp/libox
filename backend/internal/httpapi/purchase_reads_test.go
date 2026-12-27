@@ -26,11 +26,13 @@ func assertRaffleCalls(t *testing.T, api *testAPI, want ...raffleCall) {
 func TestAPublishedRaffleIsForAnybody(t *testing.T) {
 	const start = `{"raffle_id": "` + raffleID + `", "raffle_code": "LBX-202612-AB12C", "slug": "sorteo", "title": "Sorteo", "status": "ACTIVE",
 		"ticket_price": {"amount": "1000", "currency": "PEN"}, "ends_at": "2099-01-05T12:00:00Z", "published_at": "2099-01-05T12:00:00Z",
-		"total_tickets": 100, "tickets_sold": 3, "tickets_available": 90, "trace_id": "` + traceID + `", `
+		"total_tickets": 100, "tickets_sold": 3, "tickets_available": 90, "claim_sla_days": 7, "delivery_sla_days": 30,
+		"unclaimed_route": "CANCEL", "shipping_paid_by": "WINNER", "trace_id": "` + traceID + `", `
 
 	api := newTestAPI()
 	published := raffles.Published{ID: raffleID, Code: "LBX-202612-AB12C", Slug: "sorteo", Title: "Sorteo", Status: "ACTIVE", Currency: "PEN", TicketPrice: 1000,
-		EndsAt: instant, PublishedAt: instant, TotalTickets: 100, TicketsSold: 3, TicketsAvailable: pointer(90)}
+		EndsAt: instant, PublishedAt: instant, TotalTickets: 100, TicketsSold: 3, TicketsAvailable: pointer(90),
+		ClaimDays: 7, DeliveryDays: 30, UnclaimedRoute: "CANCEL", ShippingPaidBy: "WINNER"}
 	api.raffles.published = published
 	assertJSON(t, api.do("GET", publicURL, "", ""), http.StatusOK, start+`"prize": null, "terms": null, "minimum_tickets": null, "minimum_reached": null}`)
 	assertRaffleCalls(t, api, raffleCall{"Published", []any{raffleID}})

@@ -74,6 +74,16 @@ export type PublishedRaffle = {
   ends_at: string;
   prize: { title: string; description: string | null } | null;
   terms: { content: string } | null;
+  total_tickets: number;
+  tickets_sold: number;
+  /** To reserve now. `null` when its tickets are not paid for. */
+  tickets_available: number | null;
+  claim_sla_days: number;
+  delivery_sla_days: number;
+  /** When nobody claims the prize: `REDRAW` or `CANCEL`. */
+  unclaimed_route: string;
+  /** `WINNER` or `CLIENT`, the organizer. */
+  shipping_paid_by: string;
 };
 
 /** What the way to buy a raffle needs, while there is no catalog. */
@@ -88,6 +98,7 @@ export type RaffleForSale = {
 export type Order = {
   order_id: string;
   quantity: number;
+  status: string;
   /** Where the purchase is. `RESERVED` and `PAYMENT_OPEN` can still be paid. */
   purchase_state: string;
   cash_amount: Money;
@@ -96,6 +107,7 @@ export type Order = {
   order_trace_id: string;
   /** Of the last payment, also when it was rejected: only the one of `PAYMENT_OPEN` can be charged. */
   payment_reference: string | null;
+  payment_status: string | null;
   /** Of the tickets in force, or of the first ones when there are too many. */
   ticket_numbers: number[];
   tickets_in_force: number;
@@ -136,6 +148,9 @@ export type Attempt = { key: string; trace: string; quantity: string };
 export type Fate = 'lost' | 'unsent';
 
 export type StepResult = { ok: boolean; message: string; code?: string; fate?: Fate };
+
+/** The most that the box takes. Whether there are so many is for the database to say. */
+export const isQuantity = (typed: string) => /^[1-9]\d{0,5}$/.test(typed);
 
 /** The attempt to keep once `now` was sent, when `before` was waiting for an answer. */
 export function attemptAfter<A, B>(fate: Fate | undefined, now: A, before: B): A | NonNullable<B> | null {
@@ -294,16 +309,30 @@ export function rafflePath(raffle: Raffle): PathStep<RafflePathId>[] {
 }
 
 const SELLING = ['ACTIVE', 'THRESHOLD_REACHED'];
-/** The sale is over or stops for a while, and what was reserved can still be paid. */
-const PAYABLE = [...SELLING, 'PAUSED', 'SOLD_OUT', 'ENDED_TIME', 'MILESTONE_REACHED'];
+/** The sale is over, and what is reserved in time can still be paid. */
+const OVER = ['SOLD_OUT', 'ENDED_TIME', 'MILESTONE_REACHED'];
 
 /** The hour can come before the status changes. */
 export const isSelling = ({ status, ends_at }: { status: string; ends_at: string }, now: Date) =>
   SELLING.includes(status) && new Date(ends_at) > now;
 
-/** Whether paying what was reserved would give its tickets. */
-export const takesPayment = (status: string) => PAYABLE.includes(status);
-export const NO_PAYMENTS = 'Este sorteo no admite pagos ahora. No se envió ninguno.';
+type Sale = Pick<PublishedRaffle, 'status' | 'ends_at' | 'tickets_available'>;
+
+/**
+ * Whether a payment would give its tickets, as far as can be known before trying: the database decides.
+ * One that comes too late is charged all the same, so it is not offered.
+ */
+export function takesPayment({ status, ends_at, tickets_available }: Sale, order: Order, now: Date): boolean {
+  const isLetGo = order.status === 'EXPIRED';
+  if (order.status !== 'PENDING_PAYMENT' && !isLetGo) return false;
+  if (![...SELLING, ...OVER, 'PAUSED'].includes(status)) return false;
+  if (OVER.includes(status) || new Date(ends_at) <= now) {
+    return !isLetGo && order.reserved_until !== null && new Date(order.reserved_until) > now;
+  }
+  return !isLetGo || tickets_available === null || order.quantity <= tickets_available;
+}
+
+export const NO_PAYMENTS = 'Pagar ahora no daría los boletos. No se envió nada.';
 
 export const isLive = ({ purchase_state }: Order) => purchase_state === 'RESERVED' || purchase_state === 'PAYMENT_OPEN';
 export const isStuck = ({ purchase_state }: Order) => purchase_state === 'CHARGED_WITHOUT_TICKETS';
@@ -312,21 +341,43 @@ export const RESERVED = 'Reservaste tus boletos.';
 export const PAID = 'Pago recibido. Ya participas en el sorteo.';
 export const STUCK = 'El pago entró, pero no se emitieron los boletos. No pagues otra vez.';
 
+export const ticketsText = (quantity: number | string) => `${quantity} ${Number(quantity) === 1 ? 'boleto' : 'boletos'}`;
+
+const wasGivenBack = ({ payment_status }: Order) => payment_status === 'REFUNDED' || payment_status === 'CHARGEBACK';
+
 /** What the database has of an order after trying to pay it. */
-export function outcomeOf({ purchase_state }: Order): StepResult {
-  switch (purchase_state) {
+export function outcomeOf(order: Order): StepResult {
+  switch (order.purchase_state) {
     case 'PAID':
       return { ok: true, message: PAID };
     case 'CHARGED_WITHOUT_TICKETS':
       return { ok: false, message: STUCK };
     case 'RESERVATION_EXPIRED':
-      return { ok: false, message: 'Tu reserva venció, y no se cobró nada.' };
+      return { ok: false, message: wasGivenBack(order) ? 'Tu reserva venció, y lo que pagaste se devolvió.' : 'Tu reserva venció, y no se cobró nada.' };
     case 'CLOSED':
       return { ok: false, message: 'Esta compra ya está cerrada.' };
     default:
       return { ok: false, message: 'Algo falló, y el pago todavía no consta. Vuelve a intentarlo: no se cobrará dos veces.' };
   }
 }
+
+const CLOSED: Record<string, string> = {
+  CANCELLED: 'se canceló',
+  REFUNDED: 'se devolvió',
+  CHARGEBACK: 'se cerró, porque el cobro se revirtió',
+};
+
+/** How a purchase ended, when it left no tickets and there is nothing else to do with it. */
+export function howItEnded(order: Order): string | null {
+  const tickets = ticketsText(order.quantity);
+  if (order.purchase_state === 'CLOSED') return `Tu compra de ${tickets} ${CLOSED[order.status] ?? 'se cerró'}.`;
+  if (order.purchase_state !== 'RESERVATION_EXPIRED') return null;
+  return wasGivenBack(order)
+    ? `Tu reserva de ${tickets} venció, y lo que pagaste se devolvió.`
+    : `Tu reserva de ${tickets} venció sin pagarse, y no se cobró nada.`;
+}
+
+export const TITLE_AFFIDAVIT = 'TITLE_AFFIDAVIT';
 
 type Acceptable = PendingDocument & { version_id: string; body_hash: string };
 

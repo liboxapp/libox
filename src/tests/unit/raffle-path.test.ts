@@ -173,8 +173,8 @@ describe('forSale', () => {
 });
 
 const ORDER: Order = {
-  order_id: 'o1', quantity: 2, purchase_state: 'RESERVED', cash_amount: pen('2000'), reserved_until: '2026-12-27T20:00:00Z',
-  order_trace_id: 't', payment_reference: null, ticket_numbers: [], tickets_in_force: 0,
+  order_id: 'o1', quantity: 2, status: 'PENDING_PAYMENT', purchase_state: 'RESERVED', cash_amount: pen('2000'), reserved_until: '2026-12-27T20:00:00Z',
+  order_trace_id: 't', payment_reference: null, payment_status: null, ticket_numbers: [], tickets_in_force: 0,
 };
 const RULES: PendingDocument = { document_code: 'RAFFLE_RULES', title: 'Reglamento', version_id: 'v1', body_hash: 'h1', reason: 'NO_ACEPTADA' };
 
@@ -190,9 +190,29 @@ describe('isSelling', () => {
 });
 
 describe('takesPayment', () => {
-  it('lets a reservation be paid when the sale is over, and not when there would be no tickets for it', () => {
-    expect(['ACTIVE', 'THRESHOLD_REACHED', 'PAUSED', 'SOLD_OUT', 'ENDED_TIME', 'MILESTONE_REACHED'].every(takesPayment)).toBe(true);
-    expect(['SUSPENDED_MARKET', 'CANCELLED', 'THRESHOLD_FAILED', 'DRAW_EXECUTED', 'CLOSED'].some(takesPayment)).toBe(false);
+  const now = new Date('2026-12-27T19:00:00Z');
+  const raffle = { status: 'ACTIVE', ends_at: '2027-01-05T23:00:00Z', tickets_available: 2 as number | null };
+  const late = { reserved_until: '2026-12-27T18:00:00Z' };
+  const over = { ends_at: '2026-12-27T19:00:00Z' };
+  it.each<[string, Partial<typeof raffle>, Partial<Order>, boolean]>([
+    ['a raffle that sells', {}, {}, true],
+    ['its minimum reached', { status: 'THRESHOLD_REACHED' }, {}, true],
+    ['a pause', { status: 'PAUSED' }, late, true],
+    ['the sale over and the reservation in time', { status: 'ENDED_TIME' }, {}, true],
+    ['the hour gone and the reservation in time', over, {}, true],
+    ['the sale over and the reservation late', { status: 'SOLD_OUT' }, late, false],
+    ['the hour gone and the reservation late', over, late, false],
+    ['the hour gone in a pause', { status: 'PAUSED', ...over }, late, false],
+    ['the sale over and a reservation without an end', { status: 'ENDED_TIME' }, { reserved_until: null }, false],
+    ['a reservation that is late but was not let go', { tickets_available: 0 }, late, true],
+    ['a reservation let go, and room for it', {}, { status: 'EXPIRED', ...late }, true],
+    ['a reservation let go, and no room for it', { tickets_available: 1 }, { status: 'EXPIRED', ...late }, false],
+    ['an order that was cancelled', {}, { status: 'CANCELLED' }, false],
+    ['the market suspended', { status: 'SUSPENDED_MARKET' }, {}, false],
+    ['the raffle cancelled', { status: 'CANCELLED' }, {}, false],
+    ['the raffle drawn', { status: 'DRAW_EXECUTED' }, {}, false],
+  ])('knows whether there would be tickets with %s', (_name, known, order, takes) => {
+    expect(takesPayment({ ...raffle, ...known }, { ...ORDER, ...order }, now)).toBe(takes);
   });
 });
 
@@ -214,6 +234,10 @@ describe('outcomeOf', () => {
     ['RESERVED', false, 'no se cobrará dos veces'],
   ])('says what the database has of an order that is %s', (purchase_state, ok, message) => {
     expect(outcomeOf({ ...ORDER, purchase_state })).toMatchObject({ ok, message: expect.stringContaining(message) });
+  });
+
+  it.each(['REFUNDED', 'CHARGEBACK'])('does not say that nothing was charged when the money was given back: %s', (payment_status) => {
+    expect(outcomeOf({ ...ORDER, purchase_state: 'RESERVATION_EXPIRED', payment_status }).message).toContain('se devolvió');
   });
 });
 
