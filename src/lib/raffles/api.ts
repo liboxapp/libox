@@ -22,15 +22,14 @@ export function fetchManagement(actor: string, raffle: string) {
   return request<Management>(`/raffles/${id(raffle)}/management`, { actor });
 }
 
-/** The raffle with its valuation, which fewer people may read. */
+/** The raffle with its valuation. Whoever may not read the valuation is not told which one it is. */
 export async function fetchRaffle(actor: string, raffle: string): Promise<Result<Raffle>> {
   const managed = await fetchManagement(actor, raffle);
   if (!managed.ok) return managed;
   const { valuation_id } = managed.data;
   if (!valuation_id) return { ok: true, data: { ...managed.data, valuation: null } };
   const valuation = await request<Valuation>(`/valuations/${id(valuation_id)}`, { actor });
-  if (!valuation.ok && valuation.status !== 403) return valuation;
-  return { ok: true, data: { ...managed.data, valuation: valuation.ok ? valuation.data : null } };
+  return valuation.ok ? { ok: true, data: { ...managed.data, valuation: valuation.data } } : valuation;
 }
 
 /** The last ones, or the page that a cursor leads to. */

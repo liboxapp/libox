@@ -19,7 +19,7 @@ export function RaffleRows<Of extends Row>({
       {raffles.map((raffle) => (
         <li
           key={raffle.raffle_id}
-          className="relative flex flex-wrap items-center justify-between gap-x-6 gap-y-2 p-4 transition-colors first:rounded-t-lg last:rounded-b-lg hover:bg-muted/60 has-focus-visible:bg-muted/60 sm:px-6"
+          className="relative flex flex-wrap items-center justify-between gap-x-6 gap-y-2 p-4 sm:flex-nowrap transition-colors first:rounded-t-lg last:rounded-b-lg hover:bg-muted/60 has-focus-visible:bg-muted/60 sm:px-6"
         >
           <div className="grid gap-0.5">
             <Link

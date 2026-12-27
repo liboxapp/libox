@@ -4,7 +4,10 @@ import { buttonVariants } from '@/components/ui/button';
 import { organizerRaffles, rafflePage } from '@/lib/organizers/copy';
 import { fetchRaffles } from '@/lib/raffles/api';
 import type { RaffleSummary } from '@/lib/raffles/raffle';
+import { cn } from '@/lib/utils';
 import { RaffleRows } from './raffle-rows';
+
+const pageLink = cn(buttonVariants({ variant: 'outline' }), 'w-full border-muted-foreground/40 bg-card sm:w-auto');
 
 /** The raffles of an organizer, the last ones first. A cursor leads to the ones before. */
 export async function OrganizerRaffles({ actor, organizer, cursor }: { actor: string; organizer: string; cursor?: string }) {
@@ -21,12 +24,12 @@ export async function OrganizerRaffles({ actor, organizer, cursor }: { actor: st
       {(cursor || next) && (
         <nav aria-label="Páginas de sorteos" className="flex flex-wrap gap-3">
           {cursor && (
-            <Link href={organizerRaffles(organizer)} className={buttonVariants({ variant: 'outline' })}>
+            <Link href={organizerRaffles(organizer)} className={pageLink}>
               Ver los más recientes
             </Link>
           )}
           {next && (
-            <Link href={organizerRaffles(organizer, next)} className={buttonVariants({ variant: 'outline' })}>
+            <Link href={organizerRaffles(organizer, next)} className={pageLink}>
               Ver los anteriores
             </Link>
           )}

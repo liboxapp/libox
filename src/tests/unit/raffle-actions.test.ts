@@ -32,7 +32,7 @@ const RAFFLE: Raffle = {
   ends_at: '2027-01-05T23:00:00Z', published_at: null, status: 'DRAFT', affidavit_accepted: false, terms: null, minimum: null,
   prize: { prize_id: 'p1', title: 'Bicicleta', declared_value: pen('50000') }, valuation_id: null, valuation: null,
 };
-const VALUATION: Valuation = { valuation_id: 'v1', band: 'V1', outcome: 'PENDING', deviation_bp: null, references: [] };
+const VALUATION: Valuation = { valuation_id: 'v1', band: 'V1', outcome: 'PENDING', deviation_bp: null, approved_value: null, references: [] };
 
 /** What the service reads of a raffle: its valuation is another read. */
 const read = ({ valuation, ...management }: Raffle): [number, unknown][] =>
@@ -289,6 +289,36 @@ describe('the valuation', () => {
     answers();
     expect(await takeRaffleStep('decision', valued, form({ ...DECISION, approved_value: '40', confirm_lower: '400' }))).toMatchObject({ ok: false, code: 'CONFIRM_LOWER' });
     expect(sent()).toEqual([]);
+  });
+});
+
+describe('a decision that was already made', () => {
+  const valued = { ...RAFFLE, status: 'PENDING_VALUATION', valuation: VALUATION };
+  const approved = { ...valued, valuation: { ...VALUATION, outcome: 'APPROVED', deviation_bp: 0, approved_value: pen('50000') } };
+  const decision = (approved_value: string) => form({ approved_value, confirm_lower: approved_value, reason: 'Precio contrastado en dos comercios' });
+
+  it('is not the one that was refused, when it was for another amount', async () => {
+    answers(rejection(409, 'ERR_PRIZE_VALUATION_FROZEN'), ...read(approved));
+    expect(await takeRaffleStep('decision', valued, decision('400'))).toEqual({ ok: false, code: 'ERR_PRIZE_VALUATION_FROZEN', message: 'No se puede.' });
+  });
+
+  it('is the same one when the amount is the same', async () => {
+    answers(rejection(409, 'ERR_PRIZE_VALUATION_FROZEN'), ...read(approved));
+    expect(await takeRaffleStep('decision', valued, decision('500'))).toMatchObject({ ok: true, message: expect.stringContaining('ya consta como hecho') });
+  });
+});
+
+describe('a price without an answer', () => {
+  it('is added when it is in the list', async () => {
+    const sent = { source_name: 'Comercio uno', source_url: 'https://uno.test/bici', captured_on: '2026-12-27' };
+    const valued = { ...RAFFLE, status: 'PENDING_VALUATION', valuation: VALUATION };
+    answers();
+    fetchMock.mockRejectedValueOnce(new Error('timeout'));
+    const references = [{ ...sent, reference_id: 'x1', price: pen('50000'), author_party: 'LIBOX' }];
+    for (const [status, body] of read({ ...valued, valuation: { ...VALUATION, references } })) {
+      fetchMock.mockResolvedValueOnce(Response.json(body, { status }));
+    }
+    expect(await takeRaffleStep('reference', valued, form({ ...sent, price: '500' }))).toMatchObject({ ok: true });
   });
 });
 

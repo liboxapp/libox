@@ -6,11 +6,13 @@ import { takeRaffleStep } from '@/app/organizadores/sorteos/actions';
 import { MoneyField, Notice, ReasonField, TextField } from '@/components/organizers/form-parts';
 import { StepList } from '@/components/organizers/step-list';
 import type { Person } from '@/lib/organizers/api';
+import { dateLabel } from '@/lib/organizers/copy';
 import { limaToday, solesOf, typedSoles } from '@/lib/organizers/raffle-draft';
 import {
   ALREADY_DONE,
   currentStep,
   deadEnd,
+  enoughPrices,
   isDone,
   isForOwner,
   MAYBE_DONE,
@@ -24,9 +26,6 @@ import {
   type StepResult,
 } from '@/lib/raffles/raffle';
 import { AnswerTo, Checkbox, Details, OwnersTurn, StepForm, TermsText, TurnOf, type Answer } from './step-parts';
-
-/** Two shops at least: the database asks for them. */
-const ENOUGH_PRICES = 2;
 
 /** The names of what is sent within each step of the path. */
 const ANSWERS: Record<RafflePathId, string[]> = {
@@ -82,6 +81,7 @@ export function RafflePath({ raffle, person, people }: { raffle: Raffle; person:
   const said = (...steps: string[]) => <AnswerTo answer={answer} steps={steps} />;
   const typedIn = (step: RaffleStep, field: string) => (answer?.step === step && !answer.ok ? answer.fields?.[field] : undefined);
   const terms = raffle.terms?.content;
+  const approved = raffle.valuation?.approved_value;
   const forms: Record<Stage, () => ReactNode> = {
     terms: () => (
       <TermsForm {...form('terms')} submit="Guardar bases" defaultValue={typedIn('terms', 'content')}>
@@ -122,7 +122,7 @@ export function RafflePath({ raffle, person, people }: { raffle: Raffle; person:
         <>
           {references.length > 0 && <Prices references={references} />}
           {wasAdded && said('reference')}
-          {references.length < ENOUGH_PRICES ? (
+          {!enoughPrices(references) ? (
             priceForm
           ) : (
             <>
@@ -154,7 +154,7 @@ export function RafflePath({ raffle, person, people }: { raffle: Raffle; person:
         <StepForm
           {...form('valuation_gate')}
           name="Pasar a revisión legal"
-          hint="El valor está aprobado. Falta dejar pasar el sorteo."
+          hint={`El valor está aprobado${approved ? ` en ${solesOf(approved)}` : ''}. Falta dejar pasar el sorteo.`}
           submit="Pasar a revisión legal"
         >
           {said('valuation_gate')}
@@ -198,7 +198,16 @@ export function RafflePath({ raffle, person, people }: { raffle: Raffle; person:
           <TermsText>{terms}</TermsText>
         </Details>
       )),
-    valuation: <MinimumLine raffle={raffle} />,
+    valuation: (
+      <>
+        {approved && (
+          <p className="text-sm text-muted-foreground">
+            Valor aprobado: <span className="font-medium text-foreground tabular-nums">{solesOf(approved)}</span>.
+          </p>
+        )}
+        <MinimumLine raffle={raffle} />
+      </>
+    ),
   };
 
   const path = rafflePath(raffle);
@@ -258,9 +267,15 @@ function PriceForm({ children, ...form }: FormProps) {
 function Prices({ references }: { references: Reference[] }) {
   return (
     <ul aria-label="Precios encontrados" className="divide-y divide-border rounded-lg bg-card px-5 shadow-(--shadow-card) sm:px-6">
-      {references.map(({ reference_id, source_name, price }) => (
+      {references.map(({ reference_id, source_name, price, captured_on, author_party }) => (
         <li key={reference_id} className="flex items-baseline justify-between gap-4 py-3">
-          <span className="wrap-anywhere">{source_name}</span>
+          <span className="wrap-anywhere">
+            {source_name}
+            <span className="block text-sm text-muted-foreground">
+              Visto el {dateLabel(captured_on)}
+              {author_party !== 'LIBOX' && '. Lo aportó el organizador y no cuenta para aprobar'}
+            </span>
+          </span>
           <span className="font-medium whitespace-nowrap tabular-nums">{solesOf(price)}</span>
         </li>
       ))}

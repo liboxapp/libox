@@ -36,6 +36,7 @@ import {
   type PurchaseStep,
   type Raffle,
   type RaffleStep,
+  type Sent,
   type StepResult,
 } from '@/lib/raffles/raffle';
 
@@ -142,16 +143,9 @@ async function afterFailure(step: RaffleStep, actor: string, raffle: Raffle, fai
     return isLost ? { ok: false, code, message: MAYBE_DONE, fate: 'lost' } : { ok: false, code, message };
   }
   readAgain();
-  if (isDone(step, now.data, { content: text(formData, 'content') })) return { ok: true, message: ALREADY_DONE };
+  if (isDone(step, now.data, Object.fromEntries(formData) as Sent)) return { ok: true, message: ALREADY_DONE };
   if (!isLost) return { ok: false, code, message };
-  return {
-    ok: false,
-    code,
-    message:
-      step === 'reference'
-        ? 'Algo falló. Si el precio no está en la lista, vuelve a enviarlo.'
-        : 'Algo falló, y el paso no consta como hecho. Vuelve a enviarlo.',
-  };
+  return { ok: false, code, message: 'Algo falló, y el paso no consta como hecho. Vuelve a enviarlo.' };
 }
 
 export async function takeRaffleStep(step: RaffleStep, raffle: Raffle, formData: FormData): Promise<StepResult> {

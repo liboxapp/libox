@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { BackToList } from '@/components/organizers/page-parts';
 import type { Person } from '@/lib/organizers/api';
 import { purchasePage } from '@/lib/organizers/copy';
-import type { RaffleForSale } from '@/lib/raffles/raffle';
+import { hasPurchase, type RaffleForSale } from '@/lib/raffles/raffle';
 import { keepForSale, useTabRaffles } from '@/lib/raffles/tab';
 import { PurchasePath } from './purchase-path';
 import { RaffleRows } from './raffle-rows';
@@ -33,14 +33,16 @@ export function TabPurchase({ id, person }: { id: string; person: Person }) {
     );
   }
   const isOnSale = raffle.status === 'ACTIVE';
+  const isShown = isOnSale || hasPurchase(raffle.purchases?.[person.id]);
   return (
     <div className="grid max-w-2xl gap-8">
       <div className="grid gap-2">
         <BackToList />
         <h1 className="text-3xl font-extrabold">Comprar boletos</h1>
-        <p className="wrap-anywhere text-muted-foreground">{isOnSale ? raffle.title : 'Este sorteo no vende boletos ahora.'}</p>
+        {isShown && <p className="wrap-anywhere text-muted-foreground">{raffle.title}</p>}
+        {!isOnSale && <p className="text-muted-foreground">Este sorteo no vende boletos ahora.</p>}
       </div>
-      {isOnSale && (
+      {isShown && (
         <>
           <PurchasePath raffle={raffle} person={person} />
           <p className="text-sm text-muted-foreground">
@@ -52,9 +54,9 @@ export function TabPurchase({ id, person }: { id: string; person: Person }) {
   );
 }
 
-/** The way of a buyer to the raffles: there is no catalog yet. */
-export function TabRaffles() {
-  const raffles = useTabRaffles();
+/** The way of a buyer to the raffles: there is no catalog yet. Nobody buys from their own organizers. */
+export function TabRaffles({ own }: { own: string[] }) {
+  const raffles = useTabRaffles()?.filter(({ client_id }) => !own.includes(client_id));
   if (!raffles?.length) return null;
   return (
     <section className="grid gap-3">
