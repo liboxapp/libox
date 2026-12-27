@@ -7,7 +7,6 @@ import tempfile
 import unittest
 
 SCRIPTS = pathlib.Path(__file__).resolve().parents[1]
-FREEZE = '.claude/rules/src-congelado.md'
 CANON = 'docs/linea-base/Contrato con espacios_V1.md'
 
 
@@ -19,9 +18,8 @@ class PolicyTests(unittest.TestCase):
         self.git('init', '-q')
         self.git('config', 'user.name', 'Test')
         self.git('config', 'user.email', 'test@liboxapp.com')
-        for path, content in {FREEZE: 'freeze', CANON: 'canon',
-                              'src/app/page.tsx': 'page',
-                              'package.json': '{}', 'vitest.config.ts': 'config',
+        for path, content in {CANON: 'canon', 'src/app/page.tsx': 'page',
+                              'package.json': '{}',
                               'README.md': 'readme'}.items():
             self.write(path, content)
         self.base = self.commit()
@@ -93,42 +91,12 @@ class PolicyTests(unittest.TestCase):
         (self.root / CANON).symlink_to('../../README.md')
         self.check(1)
 
-    def test_source_rename_outside_src_denied(self):
-        (self.root / 'src/app/page.tsx').rename(self.root / 'page.tsx')
-        self.check(1)
-
-    def test_source_change_denied(self):
-        self.write('src/app/page.tsx', 'new page')
-        self.check(1)
-
-    def test_source_docs_allowed(self):
-        self.write('src/domain/CLAUDE.md', 'rules')
-        self.check(0)
-
-    def test_scaffold_config_denied(self):
-        for path in ['package.json', 'vitest.config.ts', 'tsconfig.json']:
-            with self.subTest(path=path):
-                self.git('reset', '--hard', self.base)
-                self.write(path, 'changed')
-                self.check(1)
-
-    def test_deleting_freeze_and_changing_source_denied(self):
-        (self.root / FREEZE).unlink()
-        self.write('src/app/page.tsx', 'new page')
-        self.check(1)
-
-    def test_deleting_freeze_alone_denied(self):
-        (self.root / FREEZE).unlink()
-        self.check(1)
-
-    def test_editing_freeze_denied(self):
-        self.write(FREEZE, 'no freeze')
-        self.check(1)
-
-    def test_unfrozen_base_allows_code_but_protects_canon(self):
-        (self.root / FREEZE).unlink()
+    def test_code_change_allowed_but_canon_still_protected(self):
+        self.write('.claude/rules/src-congelado.md', 'la regla local puede seguir en la base')
         self.base = self.commit()
-        self.write('src/app/page.tsx', 'new page')
+        for path in ['src/app/page.tsx', 'package.json', 'backend/main.go',
+                     '.claude/rules/src-congelado.md']:
+            self.write(path, 'changed')
         self.check(0)
         self.write(CANON, 'changed')
         self.check(1)

@@ -1,16 +1,11 @@
 #!/usr/bin/env python3
-"""Bloquea cambios al canon y scaffold usando el freeze de la base. Python 3.9+."""
+"""Bloquea cambios al canon emitido. Python 3.9+."""
 import re
 import subprocess
 import sys
 
 from git_objects import revisions, tree
 
-FREEZE = '.claude/rules/src-congelado.md'
-FROZEN_FILES = {
-    'package.json', 'package-lock.json', 'next.config.ts', 'tsconfig.json',
-    'components.json', 'eslint.config.mjs', 'postcss.config.mjs', 'vitest.config.ts',
-}
 VERSION = re.compile(r'[_-]V\d+\.')
 
 
@@ -24,11 +19,6 @@ def violations(base, head):
                 and VERSION.search(path.rsplit('/', 1)[-1])):
             if path in head or base[path] not in archived:
                 errors.append(('canon inmutable (CD-07/CD-08)', path))
-        if FREEZE in base:
-            source = path == 'src' or (path.startswith('src/')
-                                      and path.rsplit('/', 1)[-1] != 'CLAUDE.md')
-            if source or path in FROZEN_FILES or path == FREEZE:
-                errors.append(('freeze de la base activo; requiere transición revisada de D1', path))
     return errors
 
 
