@@ -14,7 +14,7 @@ para que lo use alguien de verdad.
 | Qué falta | Qué necesita | De quién depende |
 |---|---|---|
 | **Titular por el servicio.** La cuenta viene de la semilla; el servicio solo la hace titular al dar de alta | Una operación de alta de cuenta y su ruta | Diego: módulo de identidad |
-| **Consultas del sorteo.** La aplicación no puede leer sorteos, premios, valoraciones, órdenes, cobros ni boletos: no hay lista, número de boleto ni «mis boletos». La pantalla sigue un sorteo solo en la pestaña que lo creó | Las [nueve consultas](mvp1-consultas-lectura.md) y que Diego abra esas tablas | Diego: base |
+| **Consultas de la compra.** El sorteo ya se lee de la base, pero no las órdenes, los cobros ni los boletos: una compra solo se sigue en su pestaña, y no hay catálogo, número de boleto ni «mis boletos» | Las [seis consultas](mvp1-consultas-lectura.md) que faltan | Diego: base |
 | **Textos legales.** El reglamento, la declaración jurada y la plantilla de las bases son de ensayo: se aceptan sin leer un texto `[LEGAL→ABOGADO]` | El texto de cada uno y una operación que diga qué versión mostrar | El abogado y Diego |
 | **Cobro.** El aviso del proveedor lo hace una ruta local | Contrato con el proveedor y su webhook autenticado | Diego |
 | **Dinero sin boleto.** Si entra un cobro con el mercado suspendido, consta el dinero y no se emite boleto. Queda como error en el registro del servicio | Quién lo mira y cómo se devuelve | Diego y Adrián |

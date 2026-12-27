@@ -8,6 +8,9 @@ description: Qué pantallas recorren el sorteo después de crearlo, dónde se gu
 
 # MVP1: pantallas del sorteo
 
+> **Cambió el mismo día:** el sorteo ya se lee de la base y no de la pestaña. Donde difieran, manda el
+> [diseño de las lecturas](2026-12-27-mvp1-lecturas-sorteo-design.md). Lo de la compra sigue igual.
+
 El servicio ya hace los trece pasos ([diseño del sorteo](2026-12-26-mvp1-sorteo-design.md)), pero la
 pantalla se queda en crear el borrador. Este tramo añade el resto, hasta el primer boleto pagado.
 Las hace esta sesión: Diego decidió el 2026-12-27 que Adrián se encarga solo de documentos.

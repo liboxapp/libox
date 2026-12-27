@@ -24,18 +24,21 @@ base: se cierra la pestaña y se sigue donde estaba.
 - **Lo ajeno y lo que no existe dan 404.** En la lista, cero filas: la base no distingue los dos casos.
 - **Un subrol que no lee eso da 403.**
 - **El servicio no calcula ni filtra.** Pasa quién actúa, y la base decide qué ve.
-- **El cursor es opaco:** fecha con microsegundos e identificador, en base64. Uno mal formado da 400.
+- **El cursor es el último sorteo de la página.** Uno mal formado, o que no es de ese organizador, da 400.
 - `raffle_trace_id` es la traza del sorteo, con la que se envían sus pasos. `trace_id` sigue siendo la de
   la petición, como en las demás rutas.
 - El filtro por estado de la función no se expone: ninguna pantalla lo usa todavía.
 
 ## Pantallas
 
-- **Página del sorteo.** El servidor lee el sorteo y, si tiene, la valoración. Si quien mira no puede leer la
-  valoración (Cumplimiento), la página sale sin ella.
+- **Página del sorteo.** El servidor lee el sorteo y, si tiene, la valoración. A quien no puede leer la
+  valoración (Cumplimiento) la base no le dice cuál es, y la página sale sin ella.
 - **Ficha del organizador.** Lista sus sorteos, de veinte en veinte.
 - **Tras cada paso se vuelve a leer la página,** también si el paso se rechaza. Sustituye a guardar lo
-  enviado en la pestaña: si se pierde la respuesta, la página enseña lo que tiene la base.
+  enviado en la pestaña: si se pierde la respuesta, la página enseña lo que tiene la base. Un paso solo
+  consta como hecho si es el mismo que se envió: las mismas bases, el mismo valor aprobado, el mismo precio.
+- **Los precios del organizador se distinguen,** y no cuentan para ofrecer la aprobación. Si los de Libox
+  son de comercios distintos y recientes lo decide la base.
 - **Publicar envía las bases y el mínimo que se vieron en la página,** no los que haya en ese momento. Así
   nadie publica un texto que no ha leído.
 - **A quién le toca.** La base no dice quién es el titular. Si quien mira no es personal y puede leer el
@@ -43,7 +46,9 @@ base: se cierra la pestaña y se sigue donde estaba.
   el botón para actuar como él.
 - **Quien compra no puede leer el sorteo,** porque no es del organizador: en su página recibe un 404. La
   compra sigue en la pestaña. Al abrir el sorteo, o su página de compra, el titular o el personal, la
-  pestaña guarda solo lo que quien compra puede ver: título, premio, precio, fin de la venta, código y bases.
+  pestaña guarda solo lo que quien compra puede ver: título, premio, precio, fin de la venta, código y bases,
+  y de qué organizador es, para no ofrecérselo a sus miembros. Si el sorteo deja de vender, la compra se
+  sigue viendo.
 
 ## Descartado
 
