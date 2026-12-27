@@ -27,7 +27,7 @@ export function RaffleProgress({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-label={`${percent}% de tickets vendidos`}
-        className="h-2 overflow-hidden rounded-full bg-pool-track"
+        className="h-2 overflow-hidden rounded-full bg-pool-track forced-color-adjust-none"
       >
         <div
           className="h-full origin-left rounded-full bg-primary transition-transform"

@@ -37,7 +37,7 @@ export function RaffleCard({ raffle }: { raffle: Raffle }) {
           </div>
         </div>
         <div className="space-y-3 p-4">
-          <h3 className="line-clamp-1 text-h3">{raffle.title}</h3>
+          <h3 className="line-clamp-2 text-h3">{raffle.title}</h3>
           <div className="flex items-baseline justify-between">
             <p className="text-caption text-muted-foreground">Precio por ticket</p>
             <p className="text-money tabular-nums text-primary">
