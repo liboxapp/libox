@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { compile } from 'tailwindcss';
 import { describe, expect, it } from 'vitest';
 import { cn } from '@/lib/utils';
 
@@ -13,6 +14,26 @@ const versionOf = (name: string) => Number(/^libox-design-tokens-L4-V(\d+)\.json
 const latest = readdirSync(CANON).sort((a, b) => versionOf(b) - versionOf(a))[0];
 const L4 = JSON.parse(readFileSync(path.join(CANON, latest), 'utf8'));
 const CSS = readFileSync(path.join(ROOT, 'src/app/globals.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+
+/* Tailwind itself, with our stylesheet: the only one that knows which classes paint something. */
+const SHEETS: Record<string, string> = {
+  tailwindcss: 'tailwindcss/index.css',
+  'tw-animate-css': 'tw-animate-css/dist/tw-animate.css',
+  'shadcn/tailwind.css': 'shadcn/dist/tailwind.css',
+};
+const tailwind = await compile(readFileSync(path.join(ROOT, 'src/app/globals.css'), 'utf8'), {
+  loadStylesheet: async (id, base) => ({
+    path: id,
+    base,
+    content: readFileSync(path.join(ROOT, 'node_modules', SHEETS[id]), 'utf8'),
+  }),
+});
+const known = new Map<string, boolean>();
+/** Whether a class paints something: asking for it makes the stylesheet grow. */
+function exists(name: string) {
+  if (!known.has(name)) known.set(name, tailwind.build([]) !== tailwind.build([name]));
+  return known.get(name) === true;
+}
 
 /** What a property is declared as, the nth time. The desktop scale is the second time of each size. */
 const declared = (name: string, nth = 0) =>
@@ -113,6 +134,47 @@ describe('the colors are the ones of the design system', () => {
   });
 });
 
+describe('the stylesheet says nothing else', () => {
+  const scale = Object.keys(L4.typography.scale).map((name) => `--text-${kebab(name)}`);
+  const declarations = [...CSS.matchAll(/(?<![\w-])([\w-]+):\s*([^;{}]+);/g)].map(([, name, value]) => ({ name, value }));
+
+  it.each<[string, string[]]>([
+    ['text', scale.map((name) => name.replace('--text-', ''))],
+    ['shadow', ['card', 'hover', 'decision']],
+    ['radius', ['sm', 'md', 'lg', 'xl']],
+    ['font-weight', ['normal', 'medium', 'semibold', 'bold']],
+  ])('has the names of L4 for «%s», and not the ones of Tailwind', (family, names) => {
+    const found = [...CSS.matchAll(new RegExp(`--${family}-([\\w-]+?)(?:--[\\w-]+)?:`, 'g'))].map(([, name]) => name);
+    expect([...new Set(found)].sort()).toEqual([...names].sort());
+    expect(declared(`--${family}-\\*`)).toBe('initial');
+  });
+
+  it.each(['font', 'drop-shadow', 'inset-shadow', 'text-shadow'])('has none of the ones of Tailwind for «%s»', (family) => {
+    expect(declared(`--${family}-\\*`)).toBe('initial');
+  });
+
+  /* The checks of this file read one declaration of each. A second one would win on the screen without being seen. */
+  it('says each value once, except what changes with the zone or the screen', () => {
+    const times = new Map<string, number>();
+    for (const { name } of declarations) if (name.startsWith('--')) times.set(name, (times.get(name) ?? 0) + 1);
+    const again = [...times].filter(([, count]) => count > 1).map(([name, count]) => `${name} ×${count}`);
+    const expected = [
+      ...['--background', '--muted-foreground', ...scale, ...scale.map((name) => `${name}--line-height`)].map((name) => `${name} ×2`),
+      '--motion-hover ×3',
+    ];
+    expect(again.sort()).toEqual(expected.sort());
+  });
+
+  it('paints only with those values', () => {
+    const byHand = declarations.filter(({ name, value }) => !name.startsWith('--') && !/^var\(--[\w-]+\)$/.test(value));
+    expect(byHand.map(({ name, value }) => `${name}: ${value}`)).toEqual([
+      'outline: 2px solid var(--ring)',
+      'outline-offset: 2px',
+      'scroll-padding-top: 5rem',
+    ]);
+  });
+});
+
 describe('text can be read on what it is written on', () => {
   /* What the screens put together, by the names the screens use. */
   const pairs: [string, string][] = [
@@ -156,7 +218,8 @@ describe('text can be read on what it is written on', () => {
 describe('the two zones', () => {
   const attraction = rule(/\[data-zone='attraction'\]/);
 
-  it('the attraction zone has its own background, and the rest is the canvas', () => {
+  it('the attraction zone is the home, with its own background, and the rest is the canvas', () => {
+    expect(readFileSync(path.join(ROOT, 'src/app/page.tsx'), 'utf8')).toContain('data-zone="attraction"');
     expect(within(attraction, '--background')?.toLowerCase()).toBe(L4.surface.attraction.toLowerCase());
     expect(resolved('--background').toLowerCase()).toBe(L4.surface.canvas.toLowerCase());
   });
@@ -181,6 +244,13 @@ describe('the focus', () => {
     const focus = rule(/(?<![\w-])(?<!\S):focus-visible/);
     expect(within(focus, 'outline')).toBe(`${width}px ${style} var(--ring)`);
     expect(within(focus, 'outline-offset')).toBe(`${offset}px`);
+  });
+});
+
+describe('the sticky header', () => {
+  it('leaves room for what is reached under it, only where there is one', () => {
+    expect(readFileSync(path.join(ROOT, 'src/components/site-header.tsx'), 'utf8')).toMatch(/<header data-sticky-header className="sticky /);
+    expect(within(rule(/html:has\(\[data-sticky-header\]\)/), 'scroll-padding-top')).toBe('5rem');
   });
 });
 
@@ -215,89 +285,97 @@ describe('type, shape and depth', () => {
 });
 
 describe('the screens only use the design system', () => {
-  const files = ['src/app', 'src/components'].flatMap((folder) =>
+  const files = ['src/app', 'src/components', 'src/lib'].flatMap((folder) =>
     readdirSync(path.join(ROOT, folder), { recursive: true, encoding: 'utf8' })
-      .filter((name) => name.endsWith('.tsx'))
+      .filter((name) => /\.tsx?$/.test(name))
       .map((name) => path.join(folder, name)),
   );
+  const LOGO = 'src/components/libox-logo.tsx';
   /** Every match, with its file, for the failure to say where to look. */
   const found = (pattern: RegExp, except: string[] = []) =>
     files
       .filter((file) => !except.includes(file))
       .flatMap((file) => [...readFileSync(path.join(ROOT, file), 'utf8').matchAll(pattern)].map(([text]) => `${file}: ${text}`));
 
-  it('looks at every screen', () => {
-    expect(files.length).toBeGreaterThan(30);
-  });
-
-  /*
-   * The classes that carry a color, a size, a radius or a shadow. What follows the prefix has to be a name of the
-   * stylesheet or one of these words, which say how and not which.
-   */
-  const words = new Set(
-    ('transparent current inherit none left center right justify start end wrap nowrap balance pretty ellipsis clip ' +
-      'clip-padding origin-border cover contain fixed solid dashed dotted collapse separate full t b l r x y s e').split(' '),
-  );
-  const namesOf = (family: string) =>
-    [...CSS.matchAll(new RegExp(`--${family}-([\\w-]+?)(?:--[\\w-]+)?:`, 'g'))].map(([, name]) => name);
-  const colors = namesOf('color');
-  const others: Record<string, string[]> = { text: namesOf('text'), shadow: namesOf('shadow'), rounded: namesOf('radius') };
-  const painted = /^(text|bg|border|divide|fill|stroke|from|via|to|ring|outline|shadow|accent|caret|decoration|placeholder|rounded)-(.+)$/;
-
-  /** A class without its variants, its `!` and its opacity. */
-  const bare = (name: string) => name.replace(/^(?:(?:\[[^\]]*\]|[^:[\]])+:)+/, '').replace(/^[!-]|!$/g, '').replace(/\/\d+$/, '');
+  /* What may be a class: every word, without the comments and without the attributes that carry something else. */
   const classes = files.flatMap((file) =>
     readFileSync(path.join(ROOT, file), 'utf8')
-      .replace(/\/\*[\s\S]*?\*\/|(?<=\s)\/\/.*$/gm, '')
+      .replace(/(?<![\w-])(?!\w*class(?:Name)?=)[\w-]+="[^"]*"/gi, '')
+      .replace(/(?<!\w)\/\*[\s\S]*?\*\/|(?<=\s)\/\/.*$/gm, '')
       .split('\n')
       .flatMap((line) => line.split(/[\s'"`]+/).map((name) => ({ file, line, name }))),
   );
-  const isNamed = (name: string) => {
-    const [, prefix, value] = painted.exec(bare(name)) ?? [];
-    if (!prefix) return true;
+  type Class = (typeof classes)[number];
+  const report = (some: Class[]) => some.map(({ file, name }) => `${file}: ${name}`);
+
+  /** A class without its variants, its sign and its opacity. */
+  const bare = (name: string) =>
+    name.replace(/^(?:(?:\[[^\]]*\]|[^:[\]])+:)+/, '').replace(/^[!-]|!$/g, '').replace(/\/(?:\d+|\[[^\]]*\])$/, '');
+
+  /* The ones that carry a color, a size, a weight, a radius or a shadow. */
+  const painted =
+    /^(?:text|bg|border|divide|fill|stroke|from|via|to|ring|inset-ring|outline|shadow|drop-shadow|inset-shadow|accent|caret|decoration|placeholder|rounded|font)-/;
+
+  /** Whether it paints something, which only Tailwind knows, and with a value of the stylesheet. */
+  const isOurs = (name: string) => {
     // Only for the fingers: below 16px, iOS zooms the page when a field takes the focus.
     if (name === 'pointer-coarse:text-[1rem]') return true;
-    const side = value.replace(/^[tblrxyse]-/, '');
-    const names = [...(prefix === 'rounded' ? [] : colors), ...(others[prefix] ?? [])];
-    return words.has(value) || /^\d+$/.test(side) || /^offset-\d+$/.test(value) || names.includes(value) || names.includes(side);
+    const property = /^\[([\w-]+):.+\]$/.exec(bare(name))?.[1];
+    if (property) return property.startsWith('--') && declared(property) === undefined;
+    return !painted.test(bare(name)) || (!/[[(]/.test(bare(name)) && exists(name));
   };
 
-  it('reads the classes', () => {
+  it('looks at every screen', () => {
+    expect(files.length).toBeGreaterThan(30);
     expect(classes.filter(({ name }) => painted.test(bare(name))).length).toBeGreaterThan(200);
-    expect(['text-body', 'hover:text-primary/80', '-outline-offset-2', 'border-t', 'border-l-primary'].filter((name) => !isNamed(name))).toEqual([]);
-    const strangers = ['text-sm', 'text-gray-400', 'hover:bg-red-500/20', 'text-[13px]', 'bg-[rgb(255,0,0)]', 'text-(--brand-green)', 'shadow-2xl', 'shadow-lg', 'rounded-3xl', 'rounded-card'];
-    expect(strangers.filter(isNamed)).toEqual([]);
   });
 
-  it('has no color, size, radius or shadow outside the stylesheet', () => {
-    expect(classes.filter(({ name }) => !isNamed(name)).map(({ file, name }) => `${file}: ${name}`)).toEqual([]);
+  it.each([
+    'text-body hover:text-primary/80 bg-primary/[0.08] font-medium border-t border-t-transparent border-l-primary',
+    'rounded-tl-lg rounded-t-none ring-inset bg-no-repeat bg-clip-text decoration-wavy -outline-offset-2 text-center',
+  ])('takes for ours: %s', (names) => {
+    expect(names.split(' ').filter((name) => !isOurs(name))).toEqual([]);
+  });
+
+  it.each([
+    'text-sm text-gray-400 hover:bg-red-500/20 text-[13px] bg-[rgb(255,0,0)] text-(--brand-green) font-extrabold font-[800]',
+    'font-mono shadow-2xl shadow-lg drop-shadow-2xl inset-shadow-sm text-shadow-lg rounded-3xl rounded-card',
+    '[color:red] hover:[outline:none] [--primary:red]',
+  ])('does not take for ours: %s', (names) => {
+    expect(names.split(' ').filter(isOurs)).toEqual([]);
+  });
+
+  it('has no color, size, weight, radius or shadow outside the stylesheet', () => {
+    expect(report(classes.filter(({ name }) => !isOurs(name)))).toEqual([]);
   });
 
   it('has no color written by hand, except in the logo', () => {
     const byHand = /#[0-9a-f]{6}\b|#[0-9a-f]{3}\b(?=['";])|(?<![\w-])(?:rgba?|hsla?|hwb|oklch|oklab|lch|lab|color)\(/gi;
-    expect(found(byHand, ['src/components/libox-logo.tsx'])).toEqual([]);
+    expect(found(byHand, [LOGO])).toEqual([]);
+    expect(found(/(?<![\w-])(?:fill|stroke|color|stopColor)="(?!none"|currentColor")[^"]*"/g, [LOGO])).toEqual([]);
   });
 
-  it('keeps ExtraBold for the wordmark, which is a drawing', () => {
-    expect(found(/(?<![\w-])font-(?!normal\b|medium\b|semibold\b|bold\b|sans\b)[\w[(-]+/g)).toEqual([]);
+  it('has no inline style, except the advance of a bar and the art of a prize', () => {
+    expect(found(/(?<![\w-])style=\{(?!\{ transform: `scaleX\([^`]*` \}\}|\{ background: art\.ramp \}\}).*/g)).toEqual([]);
   });
 
   it('does not thin a state color, which was measured as it is', () => {
     const states = `(?:${[...Object.keys(L4.state), 'destructive'].join('|')})`;
-    expect(found(new RegExp(`(?<![\\w-])(?:text|bg)-${states}(?:-bg)?/\\d+`, 'g'))).toEqual([]);
+    expect(found(new RegExp(`(?<![\\w-])(?:text|bg)-${states}(?:-bg)?/[\\d[(]+`, 'g'))).toEqual([]);
   });
 
   it('has no focus of its own, and takes the common one away only to draw it bigger', () => {
+    const isCommon = ({ name, line }: Class) =>
+      /^outline-(?:2|offset-2|ring)$/.test(bare(name)) ||
+      (name === 'focus-visible:outline-none' && line.includes('focus-visible:after:outline-2'));
+    expect(report(classes.filter((one) => /^outline-/.test(bare(one.name)) && !isCommon(one)))).toEqual([]);
     expect(found(/focus[a-z-]*:(?:after:)?ring-[^\s'"]*/g)).toEqual([]);
-    const without = classes.filter(({ name }) => /^outline-(none|hidden|0)$/.test(bare(name)));
-    expect(without.filter(({ line }) => !line.includes('focus-visible:after:outline-2')).map(({ file, name }) => `${file}: ${name}`)).toEqual([]);
   });
 
   /* Only what is written together. A gray box with muted text inside is for a check on the painted page. */
   it('has no muted text on gray', () => {
     const isGray = (line: string) => /(?<![\w:-])bg-(muted|secondary|accent|held-bg)(?![\w/-])/.test(line);
-    const muted = classes.filter(({ name, line }) => bare(name) === 'text-muted-foreground' && isGray(line));
-    expect(muted.map(({ file, name }) => `${file}: ${name}`)).toEqual([]);
+    expect(report(classes.filter(({ name, line }) => bare(name) === 'text-muted-foreground' && isGray(line)))).toEqual([]);
   });
 });
 

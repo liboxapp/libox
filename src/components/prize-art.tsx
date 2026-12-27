@@ -39,7 +39,7 @@ export function PrizeArt({
       role="img"
       aria-label={`Ilustración de la categoría ${CATEGORY_LABELS[category]}`}
       className={cn(
-        'relative flex items-center justify-center overflow-hidden',
+        'relative flex items-center justify-center overflow-hidden forced-color-adjust-none',
         size === 'card' ? 'aspect-[16/10]' : 'aspect-[16/9] rounded-xl',
         className,
       )}
@@ -60,7 +60,7 @@ export function PrizeArt({
       >
         <path
           d="M78 -12 A62 62 0 0 1 78 112"
-          stroke="white"
+          className="stroke-white"
           strokeOpacity="0.08"
           strokeWidth="16"
         />

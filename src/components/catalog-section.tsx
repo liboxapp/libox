@@ -26,7 +26,8 @@ export function CatalogSection({ raffles }: { raffles: Raffle[] }) {
             onClick={() => setFilter(option.value)}
             className={cn(
               'inline-flex min-h-11 items-center rounded-full border px-5 text-caption font-medium transition-[scale,opacity]',
-              'hover:opacity-90 active:scale-95',
+              // In high contrast every pill would look the same: the chosen one keeps its color.
+              'hover:opacity-90 active:scale-95 aria-pressed:forced-color-adjust-none',
               filter === option.value
                 ? 'border-transparent bg-primary text-primary-foreground'
                 : 'border-border bg-card text-foreground',

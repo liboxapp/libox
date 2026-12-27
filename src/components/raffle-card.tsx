@@ -22,10 +22,10 @@ export function RaffleCard({ raffle }: { raffle: Raffle }) {
   return (
     <Link
       href={`/rifas/${raffle.slug}`}
-      className="group block rounded-lg"
+      className="group block h-full rounded-lg"
     >
       <article
-        className="overflow-hidden rounded-lg border border-border bg-card shadow-card transition group-hover:-translate-y-1 group-hover:shadow-hover group-active:translate-y-0"
+        className="flex h-full flex-col overflow-hidden rounded-lg border border-border bg-card shadow-card transition group-hover:-translate-y-1 group-hover:shadow-hover group-active:translate-y-0"
       >
         <div className="relative">
           <PrizeArt category={raffle.category} size="card" />
@@ -36,9 +36,9 @@ export function RaffleCard({ raffle }: { raffle: Raffle }) {
             </Badge>
           </div>
         </div>
-        <div className="space-y-3 p-4">
+        <div className="flex grow flex-col gap-3 p-4">
           <h3 className="line-clamp-2 text-h3">{raffle.title}</h3>
-          <div className="flex items-baseline justify-between">
+          <div className="mt-auto flex items-baseline justify-between">
             <p className="text-caption text-muted-foreground">Precio por ticket</p>
             <p className="text-money tabular-nums text-primary">
               {formatPEN(raffle.ticketPriceCents)}
