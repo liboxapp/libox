@@ -317,12 +317,22 @@ func TestANoticeIsNeverLostForItsForm(t *testing.T) {
 		t.Errorf("calls %+v\nwant  %+v", api.raffles.calls, want)
 	}
 
-	for _, amount := range []string{`{"amount": "10.00", "currency": "PEN"}`, `{"amount": "1000", "currency": "soles"}`} {
+	for _, body := range []string{
+		`{"provider_reference": "LOCAL-1", "amount": {"amount": "10.00", "currency": "PEN"}}`,
+		`{"provider_reference": "LOCAL-1", "amount": {"amount": "1000", "currency": "soles"}}`,
+		`{"provider_reference": "LOCAL-1", "amount": 1000}`,
+		`{"status": "approved", "provider_reference": "LOCAL-1", "amount": {"amount": "1000", "currency": "PEN"}}`,
+		`{"provider_reference": "LOCAL-1", "amount": {"amount": "10`,
+		`{"provider_reference": "LOCAL-1", "note": "` + strings.Repeat("x", maxBodyBytes) + `"}`,
+	} {
 		api := newTestAPI()
-		assertError(t, api.do("POST", "/api/v2/local/payment-approvals", ownerID, `{"provider_reference": "LOCAL-1", "amount": `+amount+`}`),
-			http.StatusBadRequest, codeInvalidRequest)
-		if log := api.log.String(); !strings.Contains(log, `"level":"ERROR"`) || !strings.Contains(log, "LOCAL-1") {
-			t.Errorf("%s leaves %s", amount, log)
+		assertError(t, api.do("POST", "/api/v2/local/payment-approvals", ownerID, body), http.StatusBadRequest, codeInvalidRequest)
+		log := api.log.String()
+		if !strings.Contains(log, `"level":"ERROR"`) || !strings.Contains(log, "LOCAL-1") {
+			t.Errorf("%.120s leaves %.400s", body, log)
+		}
+		if len(log) > 4*maxLoggedNotice {
+			t.Errorf("a notice of %d bytes leaves %d in the log", len(body), len(log))
 		}
 	}
 }

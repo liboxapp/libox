@@ -78,8 +78,9 @@ test('an active organizer creates a raffle and sees its accounts', async ({ page
   const code = await page.getByTestId('raffle-code').textContent();
   expect(code).toMatch(/^LBX-\d{6}-[A-Z0-9]{5}$/);
   await expect(page.getByTestId('raffle-accounts')).toHaveText(
-    'Hay que recaudarS/ 1,000.00Comisión de LiboxS/ 200.00Te quedanS/ 800.00',
+    'Recaudación que hace faltaS/ 1,000.00Comisión de LiboxS/ 200.00Con esa recaudación recibesS/ 800.00',
   );
+  await expect(page.getByText('Si se vende menos, recibes menos.')).toBeVisible();
   // 34 tickets of S/ 30 are more than the S/ 1,000 it takes: the accounts are not those of selling them all.
   await expect(page.getByTestId('raffle-tickets')).toHaveText('34');
   await expect(page.getByText('todos los boletos')).toHaveCount(0);

@@ -85,11 +85,11 @@ func OrNotFound(err error) error {
 	return err
 }
 
-// OrUnknownID translates an operation that was given the id of something that does not exist. Only
-// for the operations where that id comes from the caller: elsewhere it is a defect.
-func OrUnknownID(err error) error {
+// OrUnknownID translates an operation that was given the id of something that does not exist. The
+// foreign key is the one over the id that comes from the caller: breaking another is a defect.
+func OrUnknownID(err error, foreignKey string) error {
 	var raised *pgconn.PgError
-	if errors.As(err, &raised) && raised.Code == sqlStateNoRow {
+	if errors.As(err, &raised) && raised.Code == sqlStateNoRow && raised.ConstraintName == foreignKey {
 		return &Error{Code: CodeNotFound, Cause: err}
 	}
 	return err

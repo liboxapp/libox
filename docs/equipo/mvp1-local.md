@@ -44,7 +44,7 @@ cambias en una, las demás no hacen nada y te piden recargar cuando intentas alg
    «Aprobar expediente».
 3. **Jorge Paredes · Riesgo:** lo mismo con «Activar organizador». El estado pasa a «Activo».
 4. **Rosa, otra vez:** en la ficha aparece «Crear sorteo». Rellena el premio, el título, lo que quiere
-   recibir y el precio del boleto. Al crearlo ve lo que hay que recaudar, la comisión, lo que le queda,
+   recibir y el precio del boleto. Al crearlo ve la recaudación que hace falta, la comisión, lo que recibiría,
    los boletos y el código público. Anótalo: esa página no se puede volver a abrir.
 
 «Sorteos Huamán» ya viene con el expediente presentado, para empezar en el paso 2. Ctrl-C lo para

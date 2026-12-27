@@ -81,7 +81,7 @@ export function RaffleForm({ organizer, saleEnd }: { organizer: string; saleEnd:
         <Money
           name="target_net"
           label="Lo que quieres recibir"
-          hint="Al menos, el valor del premio. La comisión de Libox se suma aparte."
+          hint="Al menos, el valor del premio. Si es mucho más, no se podrá publicar. La comisión de Libox se suma aparte."
           defaultValue={typed.target_net}
         />
         <Money name="ticket_price" label="Precio del boleto" defaultValue={typed.ticket_price} />
@@ -182,7 +182,8 @@ function Choice({ label, hint, options, defaultValue, name }: ControlProps & { o
 
 /**
  * The accounts as the database worked them out, on a ticket: the stub has what identifies it. They
- * are what the raffle has to collect. Selling every ticket can bring more, as tickets are rounded up.
+ * are the ones of collecting what the organizer asked for. The raffle can go on with less, and
+ * selling every ticket can bring more, as tickets are rounded up.
  */
 function RaffleAccounts({ raffle }: { raffle: CreatedRaffle }) {
   return (
@@ -195,12 +196,13 @@ function RaffleAccounts({ raffle }: { raffle: CreatedRaffle }) {
         <div className="grid content-start gap-5 p-5 sm:p-6">
           <h2 className="text-xl font-bold wrap-anywhere">{raffle.title}</h2>
           <dl data-testid="raffle-accounts" className="grid gap-3">
-            <Amount label="Hay que recaudar">{solesOf(raffle.gross_required)}</Amount>
+            <Amount label="Recaudación que hace falta">{solesOf(raffle.gross_required)}</Amount>
             <Amount label="Comisión de Libox">{solesOf(raffle.libox_fee)}</Amount>
-            <Amount label="Te quedan" strong>
+            <Amount label="Con esa recaudación recibes" strong>
               {solesOf(raffle.client_net)}
             </Amount>
           </dl>
+          <p className="text-sm text-muted-foreground">Si se vende menos, recibes menos.</p>
         </div>
         <dl className="grid content-start gap-5 border-t-2 border-dashed border-border p-5 sm:border-t-0 sm:border-l-2 sm:p-6">
           <div className="grid gap-1">

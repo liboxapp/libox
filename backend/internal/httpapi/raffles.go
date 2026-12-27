@@ -529,6 +529,9 @@ func (s *server) registerPayment(r *http.Request) (any, error) {
 	}{payment.ID, orderID, payment.Provider, payment.Reference, traceOf(r)}, nil
 }
 
+// maxLoggedNotice is how much of a notice that is not understood goes to the log, in bytes.
+const maxLoggedNotice = 1000
+
 // approvePayment plays the notice of the provider, which does not exist in local.
 func (s *server) approvePayment(r *http.Request) (any, error) {
 	if _, err := s.actorOf(r); err != nil {
@@ -538,17 +541,20 @@ func (s *server) approvePayment(r *http.Request) (any, error) {
 		Reference string    `json:"provider_reference"`
 		Amount    moneyBody `json:"amount"`
 	}
-	if err := decode(r, &input); err != nil {
-		return nil, err
+	raw, err := io.ReadAll(r.Body)
+	if err == nil {
+		err = decodeFrom(bytes.NewReader(raw), &input)
+	} else {
+		err = &invalidRequest{unreadableMessage, err}
 	}
-	var f form
+	f := form{err: err}
 	notice := raffles.Notice{Reference: f.line(input.Reference, maxReferenceRunes, "la referencia del cobro"),
 		Amount: f.cents(input.Amount.Amount, "el importe cobrado"), Currency: input.Amount.Currency}
 	f.require(currencyPattern.MatchString(notice.Currency), "Revisa la moneda del cobro.")
 	if f.err != nil {
 		// The provider charged, whatever it wrote: somebody has to look at it.
 		s.logger.Error("payment notice not understood", "trace_id", traceOf(r), "reference", input.Reference,
-			"amount", input.Amount.Amount, "currency", input.Amount.Currency)
+			"notice", string(raw[:min(len(raw), maxLoggedNotice)]))
 		return nil, f.err
 	}
 	settled, err := s.raffles.ApprovePayment(r.Context(), traceOf(r), notice)

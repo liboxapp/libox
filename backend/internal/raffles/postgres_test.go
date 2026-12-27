@@ -429,6 +429,9 @@ func TestAnApprovedPaymentIssuesTheTicketOnce(t *testing.T) {
 		t.Errorf("a notice that is not recorded has to be in the log with its reference: %s", log)
 	}
 
+	_, err = f.ApprovePayment(t.Context(), f.uuid(), Notice{Reference: payment.Reference, Amount: order.Cash, Currency: "USD"})
+	f.wantCode(err, "ERR_PAYMENT_AMOUNT_MISMATCH")
+
 	notice.Amount = order.Cash
 	settled := must[Settlement](f)(f.ApprovePayment(t.Context(), f.uuid(), notice))
 	if !settled.Applied || !settled.Created || settled.RejectionCode != nil || settled.OrderID != order.ID || settled.PaymentID != payment.ID ||
