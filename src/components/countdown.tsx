@@ -24,8 +24,8 @@ export function Countdown({
   }, []);
 
   const base = cn(
-    'font-[family-name:var(--font-manrope)] font-bold tabular-nums',
-    variant === 'large' ? 'text-2xl' : 'text-sm',
+    'text-secondary-foreground tabular-nums',
+    variant === 'large' ? 'text-h3' : 'text-caption font-semibold',
     className,
   );
 
@@ -34,7 +34,7 @@ export function Countdown({
   }
 
   if (isClosed(target, now)) {
-    return <span className={cn(base, 'text-muted-foreground')}>Cerrada</span>;
+    return <span className={base}>Cerrada</span>;
   }
 
   const countdownText = formatCountdown(getCountdownParts(target, now));

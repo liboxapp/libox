@@ -28,8 +28,8 @@ export default async function NewRafflePage({ params }: PageProps<'/organizadore
     <div className="grid max-w-2xl gap-6">
       <div className="grid gap-2">
         <BackLink href={`${SECTION_PATH}/${organizer.client_id}`}>{organizer.display_name}</BackLink>
-        <h1 className="text-3xl font-extrabold">Crear sorteo</h1>
-        {refusal && <p className="text-muted-foreground">{refusal}</p>}
+        <h1 className="text-h1">Crear sorteo</h1>
+        {refusal && <p className="text-secondary-foreground">{refusal}</p>}
       </div>
       {!refusal && <RaffleForm organizer={organizer.client_id} saleEnd={defaultSaleEnd(new Date())} />}
     </div>

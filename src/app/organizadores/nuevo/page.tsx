@@ -19,8 +19,8 @@ export default async function NewOrganizerPage() {
     <div className="grid max-w-xl gap-6">
       <div className="grid gap-2">
         <BackToList />
-        <h1 className="text-3xl font-extrabold">Dar de alta un organizador</h1>
-        <p className="text-muted-foreground">{intro}</p>
+        <h1 className="text-h1">Dar de alta un organizador</h1>
+        <p className="text-secondary-foreground">{intro}</p>
       </div>
       {!person.staff && <SignUpSteps verified={person.verified} />}
     </div>

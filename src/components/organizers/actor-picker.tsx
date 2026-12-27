@@ -37,14 +37,14 @@ export function ActorPicker({ people, current }: { people: Person[]; current: Pe
 
   return (
     <div className="flex w-full items-center gap-3 sm:w-auto">
-      <label htmlFor={id} className="shrink-0 text-sm text-muted-foreground">
+      <label htmlFor={id} className="shrink-0 text-caption text-secondary-foreground">
         Quién actúa
       </label>
-      <div className="relative flex h-11 min-w-0 flex-1 items-center gap-2 rounded-lg border border-muted-foreground/70 bg-card pr-3 pl-3.5 transition-colors hover:border-foreground has-focus-visible:border-ring has-focus-visible:ring-3 has-focus-visible:ring-ring/50">
+      <div className="relative flex h-11 min-w-0 flex-1 items-center gap-2 rounded-lg border border-input bg-card pr-3 pl-3.5 transition-colors hover:border-foreground has-focus-visible:border-ring has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring">
         <span
           aria-hidden="true"
           data-testid="current-actor"
-          className={cn('truncate text-sm font-medium transition-opacity', pending && 'opacity-50')}
+          className={cn('truncate font-medium transition-opacity', pending && 'opacity-50')}
         >
           {personLabel(current)}
         </span>
@@ -54,7 +54,7 @@ export function ActorPicker({ people, current }: { people: Person[]; current: Pe
           value={chosen}
           disabled={!hydrated}
           onChange={(event) => choose(event.target.value)}
-          className="absolute -inset-px size-[calc(100%+2px)] cursor-pointer text-base opacity-0"
+          className="absolute -inset-px size-[calc(100%+2px)] cursor-pointer text-body opacity-0 pointer-coarse:text-[1rem]"
         >
           {people.map((person) => (
             <option key={person.id} value={person.id}>

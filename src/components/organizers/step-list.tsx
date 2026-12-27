@@ -31,7 +31,7 @@ export function StepList<Id extends string>({
             <span
               aria-hidden="true"
               className={cn(
-                'grid size-8 shrink-0 place-items-center rounded-full border-2 text-sm font-semibold tabular-nums',
+                'grid size-8 shrink-0 place-items-center rounded-full border-2 text-caption font-semibold tabular-nums',
                 step.state === 'done' && 'border-primary bg-primary text-primary-foreground',
                 step.state === 'current' && 'border-primary bg-card text-primary',
                 step.state === 'todo' && 'border-border bg-card text-muted-foreground',
@@ -46,10 +46,7 @@ export function StepList<Id extends string>({
           </div>
           <div className="grid content-start gap-3 pb-8 group-last:pb-0">
             <h2
-              className={cn(
-                'pt-0.5 text-lg leading-7',
-                step.state === 'todo' ? 'font-semibold text-muted-foreground' : 'font-bold',
-              )}
+              className={cn('pt-1 text-h3', step.state === 'todo' && 'text-muted-foreground')}
             >
               {step.label}
               <span className="sr-only">. {STATE_TEXT[step.state]}</span>

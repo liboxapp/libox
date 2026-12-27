@@ -65,16 +65,16 @@ export default async function RafflePage({ params }: { params: Promise<Params> }
 
           <div className="space-y-5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
             <Badge variant="secondary">{CATEGORY_LABELS[raffle.category]}</Badge>
-            <h1 className="text-3xl font-extrabold tracking-tight">{raffle.title}</h1>
-            <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+            <h1 className="text-h1">{raffle.title}</h1>
+            <p className="flex items-center gap-1.5 text-caption text-muted-foreground">
               <BadgeCheck aria-hidden="true" className="h-4 w-4 text-success" />
               {raffle.organizer.name} · RUC verificado {raffle.organizer.ruc}
             </p>
-            <p className="text-muted-foreground">{raffle.description}</p>
+            <p className="text-secondary-foreground">{raffle.description}</p>
 
             <div className="flex items-baseline justify-between rounded-lg bg-secondary px-4 py-3">
-              <span className="text-sm text-muted-foreground">Precio por ticket</span>
-              <span className="font-[family-name:var(--font-manrope)] text-2xl font-extrabold tabular-nums text-primary">
+              <span className="text-caption text-secondary-foreground">Precio por ticket</span>
+              <span className="text-money tabular-nums text-primary">
                 {formatPEN(raffle.ticketPriceCents)}
               </span>
             </div>
@@ -83,13 +83,12 @@ export default async function RafflePage({ params }: { params: Promise<Params> }
 
             {finished ? (
               <div
-                className="rounded-lg border border-border bg-card p-5 text-center"
-                style={{ boxShadow: 'var(--shadow-card)' }}
+                className="rounded-lg border border-border bg-card p-5 text-center shadow-decision"
               >
                 <PartyPopper aria-hidden="true" className="mx-auto h-8 w-8 text-primary" />
-                <h2 className="mt-2 text-lg font-bold">Sorteo finalizado</h2>
+                <h2 className="mt-2 text-h2">Sorteo finalizado</h2>
                 {raffle.winner && (
-                  <p className="mt-1 text-muted-foreground">
+                  <p className="mt-1 text-secondary-foreground">
                     Ganadora: <strong>{raffle.winner.name}</strong> con el ticket{' '}
                     <strong className="tabular-nums">
                       #{String(raffle.winner.ticketNumber).padStart(4, '0')}
@@ -100,8 +99,8 @@ export default async function RafflePage({ params }: { params: Promise<Params> }
             ) : (
               <>
                 <div className="flex items-center justify-between rounded-lg bg-secondary px-4 py-3">
-                  <span className="text-sm text-muted-foreground">Cierra en</span>
-                  <Countdown endsAt={raffle.endsAt} variant="large" className="text-primary" />
+                  <span className="text-caption text-secondary-foreground">Cierra en</span>
+                  <Countdown endsAt={raffle.endsAt} variant="large" />
                 </div>
                 <TicketSelector
                   ticketPriceCents={raffle.ticketPriceCents}
@@ -115,19 +114,18 @@ export default async function RafflePage({ params }: { params: Promise<Params> }
             aria-label="Cómo funciona"
             className="lg:col-start-1 lg:row-start-2"
           >
-            <h2 className="text-xl font-bold">Cómo funciona</h2>
+            <h2 className="text-h2">Cómo funciona</h2>
             <ol className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
               {HOW_IT_WORKS.map((step, index) => (
                 <li
                   key={step.title}
-                  className="rounded-lg border border-border bg-card p-4"
-                  style={{ boxShadow: 'var(--shadow-card)' }}
+                  className="rounded-lg border border-border bg-card p-4 shadow-decision"
                 >
                   <step.icon aria-hidden="true" className="h-6 w-6 text-primary" />
-                  <h3 className="mt-2 text-sm font-bold">
+                  <h3 className="mt-2 text-h3">
                     {index + 1}. {step.title}
                   </h3>
-                  <p className="mt-1 text-sm text-muted-foreground">{step.text}</p>
+                  <p className="mt-1 text-caption text-secondary-foreground">{step.text}</p>
                 </li>
               ))}
             </ol>

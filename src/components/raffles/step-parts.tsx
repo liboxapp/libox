@@ -84,13 +84,13 @@ export function StepForm({
         event.preventDefault();
         if (!sending && !blocked) send(new FormData(event.currentTarget));
       }}
-      className="grid gap-5 rounded-lg bg-card p-5 shadow-(--shadow-card) sm:p-6"
+      className="grid gap-5 rounded-lg bg-card p-5 shadow-decision sm:p-6"
     >
       <ShownActorField />
       <p
         ref={takeDueFocus}
         tabIndex={-1}
-        className="rounded-sm text-sm text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="rounded-sm text-secondary-foreground"
       >
         {hint}
       </p>
@@ -105,13 +105,13 @@ export function StepForm({
 export function Checkbox({ name, value, children }: { name: string; value?: string; children: ReactNode }) {
   const id = useId();
   return (
-    <label htmlFor={id} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md py-2 text-sm font-medium">
+    <label htmlFor={id} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md py-2 font-medium">
       <input
         id={id}
         name={name}
         value={value}
         type="checkbox"
-        className="mt-px size-5 shrink-0 cursor-pointer accent-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="mt-0.5 size-5 shrink-0 cursor-pointer"
       />
       {children}
     </label>
@@ -119,14 +119,14 @@ export function Checkbox({ name, value, children }: { name: string; value?: stri
 }
 
 export function ChangedSince() {
-  return <span className="block font-normal text-muted-foreground">Cambió desde que se aceptó.</span>;
+  return <span className="block font-normal text-secondary-foreground">Cambió desde que se aceptó.</span>;
 }
 
 const turnClass = 'rounded-lg border-2 border-dashed border-border p-5';
 
 /** The staff is not told who the owner is. */
 export function OwnersTurn() {
-  return <p className={cn(turnClass, 'text-sm text-muted-foreground')}>Le toca al titular del sorteo.</p>;
+  return <p className={cn(turnClass, 'text-secondary-foreground')}>Le toca al titular del sorteo.</p>;
 }
 
 /** The step is for somebody else. In local anybody can act as anybody. */
@@ -135,7 +135,7 @@ export function TurnOf({ person, isValuing }: { person?: Person; isValuing?: boo
   if (!person) return null;
   return (
     <div className={cn(turnClass, 'grid gap-3 sm:flex sm:items-center sm:justify-between sm:gap-6')}>
-      <p className="text-sm text-muted-foreground">
+      <p className="text-secondary-foreground">
         {isValuing ? 'La valoración la lleva' : 'Le toca a'} <span className="font-medium text-foreground">{personLabel(person)}</span>.
       </p>
       <Button
@@ -157,8 +157,8 @@ export function TurnOf({ person, isValuing }: { person?: Person; isValuing?: boo
 }
 
 const summaryClass =
-  'min-h-11 cursor-pointer content-center rounded-md text-sm font-medium text-muted-foreground outline-none ' +
-  'transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:text-primary';
+  'min-h-11 cursor-pointer content-center rounded-md text-caption font-medium text-secondary-foreground ' +
+  'transition-colors hover:text-foreground active:text-primary';
 
 /** `open` is only how it starts: then it is up to whoever reads. */
 export function Details({ summary, open, children }: { summary: string; open?: boolean; children: ReactNode }) {
@@ -178,7 +178,7 @@ export function TermsText({ children }: { children: string }) {
       role="region"
       aria-label="Bases del sorteo"
       tabIndex={0}
-      className="max-h-80 overflow-y-auto rounded-md bg-muted px-4 py-3 text-sm leading-6 whitespace-pre-wrap wrap-anywhere outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="max-h-80 overflow-y-auto rounded-md bg-muted px-4 py-3 whitespace-pre-wrap wrap-anywhere"
     >
       {children}
     </div>

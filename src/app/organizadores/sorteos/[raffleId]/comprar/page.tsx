@@ -35,8 +35,8 @@ export default async function PurchasePage({ params }: PageProps<'/organizadores
     <div className="grid max-w-2xl gap-8">
       <div className="grid gap-2">
         <BackLink href={rafflePage(raffleId)}>{raffle.title}</BackLink>
-        <h1 className="text-3xl font-extrabold">Comprar boletos</h1>
-        <p className="text-muted-foreground">{isOnSale ? refusal : NOT_ON_SALE}</p>
+        <h1 className="text-h1">Comprar boletos</h1>
+        <p className="text-secondary-foreground">{isOnSale ? refusal : NOT_ON_SALE}</p>
       </div>
       {raffle.published_at && <KeepForSale raffle={forSale(raffle)} />}
       {isOnSale && <TurnOf person={people.find(({ role }) => role === 'Compradora')} />}
@@ -63,9 +63,9 @@ async function Purchase({ raffleId, person }: { raffleId: string; person: Person
     <div className="grid max-w-2xl gap-8">
       <div className="grid gap-2">
         <BackToList />
-        <h1 className="text-3xl font-extrabold">Comprar boletos</h1>
-        <p className="wrap-anywhere text-muted-foreground">{title}</p>
-        {!isSelling(raffle.data, now) && <p className="text-muted-foreground">{NOT_ON_SALE}</p>}
+        <h1 className="text-h1">Comprar boletos</h1>
+        <p className="wrap-anywhere text-secondary-foreground">{title}</p>
+        {!isSelling(raffle.data, now) && <p className="text-secondary-foreground">{NOT_ON_SALE}</p>}
       </div>
       <KeepForSale raffle={{ raffle_id: raffleId, title, status }} buyer={person.id} />
       <PurchasePath

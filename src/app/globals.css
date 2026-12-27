@@ -3,58 +3,178 @@
 @import 'shadcn/tailwind.css';
 
 /*
- * Libox design tokens — derived from the frozen brand standard
- * src/assets/LIBOX_Visual_Identity_Engineering_Standard_v1_0.pdf (VIES v1.0).
- * Palette: VIES §6.1-6.2 · Gradient: §6.4 · Shape echoes isotype radii §3.3.
- * Neutrals are navy-tinted derivations of Light Gray #E5E7EB → Trust Navy
- * #0B1020 (never default Tailwind grays). Shadows are navy-tinted.
+ * The design system of Libox (L4), as the screens use it. The values are not decided here: they come
+ * from docs/linea-base/ARTEFACTOS/libox-design-tokens-L4-V*.json, and design-tokens.test.ts fails
+ * when they drift apart or when a text stops being readable on its background.
+ *
+ * Three layers, from the canon to the screens:
+ *   1. the values, by the name L4 gives them (--brand-…, --ink-…, --surface-…, --state-…);
+ *   2. the roles shadcn/ui asks for (--primary, --muted-foreground…), which only point at the first;
+ *   3. the utilities of Tailwind, which only point at the other two.
  */
 
 /*
- * Light mode only in this slice. The `dark` variant stays scoped to an
- * explicit `.dark` ancestor (never applied) so the `dark:` utilities baked
- * into the shadcn components stay inert. Without this line Tailwind v4 falls
- * back to `prefers-color-scheme`, and those utilities would fire on any
- * OS-level dark preference.
+ * Light mode only. The `dark` variant stays scoped to an explicit `.dark` ancestor (never applied)
+ * so the `dark:` utilities baked into the shadcn components stay inert. Without this line Tailwind v4
+ * falls back to `prefers-color-scheme`, and those utilities would fire on any OS-level dark preference.
  */
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  /* VIES frozen palette */
-  --libox-purple: #6d28d9;   /* VIES: LIBOX Purple */
-  --signal-violet: #8b5cf6;  /* VIES: Signal Violet */
-  --trust-navy: #0b1020;     /* VIES: Trust Navy */
-  --success-green: #10b981;  /* VIES: Success Green */
+  /* Brand (L4 §2.1). Violet and green are never text. */
+  --brand-purple: #6d28d9;
+  --brand-navy: #0b1020;
+  --brand-violet: #8b5cf6;
+  --brand-green: #10b981;
+  --brand-gray: #e5e7eb;
+  --brand-white: #ffffff;
 
-  /* Semantic tokens (light mode only in this slice) */
-  --background: #f7f7fb;
-  --foreground: #0b1020;
-  --card: #ffffff;
-  --card-foreground: #0b1020;
-  --popover: #ffffff;
-  --popover-foreground: #0b1020;
-  --primary: #6d28d9;
-  --primary-foreground: #ffffff;
-  --secondary: #eeedf6;
-  --secondary-foreground: #0b1020;
-  --muted: #eeedf6;
-  --muted-foreground: #545a73; /* navy-tinted gray */
-  --accent: #8b5cf6;
-  --accent-foreground: #ffffff;
-  --success: #10b981;
-  --success-foreground: #ffffff;
-  --destructive: #b3261e;
-  --border: #e2e2ee;
-  --input: #e2e2ee;
-  --ring: #8b5cf6;
-  --radius: 1rem; /* generous rounding echoing the isotype corner radius */
+  /* Text (§2.2). Muted is for metadata, and does not reach 4.5:1 on the attraction surface. */
+  --ink-primary: #0b1020;
+  --ink-secondary: #3e4661;
+  --ink-muted: #667085;
+  --ink-on-dark: #ffffff;
 
-  /* Brand gradient (VIES §6.4: Purple → Signal Violet only) */
-  --gradient-brand: linear-gradient(135deg, #6d28d9 0%, #8b5cf6 100%);
+  --surface-canvas: #f7f8fa;
+  --surface-attraction: #f6f1fe;
+  --surface-card: #ffffff;
+  --surface-border: #e5e7eb;
 
-  /* Layered navy-tinted shadows (never pure black) */
-  --shadow-card: 0 1px 2px rgb(11 16 32 / 0.05), 0 4px 14px rgb(11 16 32 / 0.07);
-  --shadow-card-hover: 0 2px 4px rgb(11 16 32 / 0.06), 0 10px 28px rgb(11 16 32 / 0.12);
+  /* States: a text and the background it was measured on. */
+  --state-success-text: #047857;
+  --state-success-bg: #d1fae5;
+  --state-warning-text: #b45309;
+  --state-warning-bg: #fef3c7;
+  --state-danger-text: #b91c1c;
+  --state-danger-bg: #fee2e2;
+  --state-info-text: #1d4ed8;
+  --state-info-bg: #dbeafe;
+  --state-held-text: #3e4661;
+  --state-held-bg: #e9ecf3;
+  --state-brand-text: #5b21b6;
+  --state-brand-bg: #ede9fe;
+
+  --pool-track: #ddd3f7;
+  --gradient-brand: linear-gradient(135deg, #6d28d9, #8b5cf6);
+  --gradient-hero: linear-gradient(135deg, #4c1d95, #6d28d9);
+
+  /* Roles of shadcn/ui. */
+  --background: var(--surface-canvas);
+  --foreground: var(--ink-primary);
+  --card: var(--surface-card);
+  --card-foreground: var(--ink-primary);
+  --popover: var(--surface-card);
+  --popover-foreground: var(--ink-primary);
+  --primary: var(--brand-purple);
+  --primary-foreground: var(--ink-on-dark);
+  --secondary: var(--state-held-bg);
+  --secondary-foreground: var(--ink-secondary);
+  --muted: var(--state-held-bg);
+  --muted-foreground: var(--ink-muted);
+  --accent: var(--state-held-bg);
+  --accent-foreground: var(--ink-primary);
+  --destructive: var(--state-danger-text);
+  --border: var(--surface-border);
+  /* The outline of a control has to reach 3:1 (WCAG 1.4.11), and the gray of the borders does not. */
+  --input: var(--ink-muted);
+  --ring: #6d28d9;
+
+  /* Decision zone (§1.1, §3.1): the calm profile is the default. */
+  --motion-hover: 120ms;
+}
+
+/* Attraction zone: home and catalogue. Everything else decides, and stays on the canvas. */
+[data-zone='attraction'] {
+  --background: var(--surface-attraction);
+  --motion-hover: 160ms;
+}
+
+/* §3.5: no transition here carries information, so none is needed to understand what changed. */
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  [data-zone='attraction'] {
+    --motion-hover: 0ms;
+  }
+}
+
+/*
+ * Type (§2.3), phone first. The sizes and weights of Tailwind are taken out: a class that is not in
+ * the scale does nothing. A new size also goes in lib/utils.ts, for `cn` to know it is not a color.
+ */
+@theme {
+  --text-*: initial;
+  --text-display: 1.75rem;
+  --text-display--line-height: 2.125rem;
+  --text-display--font-weight: 700;
+  --text-h1: 1.5rem;
+  --text-h1--line-height: 1.875rem;
+  --text-h1--font-weight: 700;
+  --text-h2: 1.25rem;
+  --text-h2--line-height: 1.625rem;
+  --text-h2--font-weight: 600;
+  --text-h3: 1.0625rem;
+  --text-h3--line-height: 1.4375rem;
+  --text-h3--font-weight: 600;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5rem;
+  --text-body--font-weight: 400;
+  --text-body-strong: 1rem;
+  --text-body-strong--line-height: 1.5rem;
+  --text-body-strong--font-weight: 600;
+  --text-caption: 0.875rem;
+  --text-caption--line-height: 1.25rem;
+  --text-caption--font-weight: 400;
+  --text-micro: 0.75rem;
+  --text-micro--line-height: 1rem;
+  --text-micro--font-weight: 600;
+  --text-money: 1.5rem;
+  --text-money--line-height: 1.875rem;
+  --text-money--font-weight: 700;
+  --text-probability: 1rem;
+  --text-probability--line-height: 1.5rem;
+  --text-probability--font-weight: 700;
+
+  --font-weight-*: initial;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
+
+  /* `decision` is the most a decision surface may rise (§2.4). */
+  --shadow-card: 0 1px 3px rgba(11, 16, 32, 0.08);
+  --shadow-hover: 0 4px 12px rgba(11, 16, 32, 0.12);
+  --shadow-decision: 0 1px 2px rgba(11, 16, 32, 0.10);
+}
+
+/* The desktop scale. The body is smaller here than on a phone, on purpose (§2.3). */
+@media (width >= 64rem) {
+  :root {
+    --text-display: 2.5rem;
+    --text-display--line-height: 2.875rem;
+    --text-h1: 2rem;
+    --text-h1--line-height: 2.375rem;
+    --text-h2: 1.5rem;
+    --text-h2--line-height: 1.875rem;
+    --text-h3: 1.125rem;
+    --text-h3--line-height: 1.5rem;
+    --text-body: 0.9375rem;
+    --text-body--line-height: 1.4375rem;
+    --text-body-strong: 0.9375rem;
+    --text-body-strong--line-height: 1.4375rem;
+    --text-caption: 0.8125rem;
+    --text-caption--line-height: 1.125rem;
+    --text-micro: 0.6875rem;
+    --text-micro--line-height: 0.9375rem;
+    --text-money: 1.75rem;
+    --text-money--line-height: 2rem;
+    --text-probability: 0.9375rem;
+    --text-probability--line-height: 1.4375rem;
+  }
 }
 
 @theme inline {
@@ -72,19 +192,31 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
-  --color-success: var(--success);
-  --color-success-foreground: var(--success-foreground);
   --color-destructive: var(--destructive);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-navy: var(--trust-navy);
-  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
-  --font-heading: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
-  --radius-sm: calc(var(--radius) - 8px);
-  --radius-md: calc(var(--radius) - 4px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 8px);
+  --color-navy: var(--brand-navy);
+  --color-pool-track: var(--pool-track);
+
+  --color-success: var(--state-success-text);
+  --color-success-bg: var(--state-success-bg);
+  --color-warning: var(--state-warning-text);
+  --color-warning-bg: var(--state-warning-bg);
+  --color-danger: var(--state-danger-text);
+  --color-danger-bg: var(--state-danger-bg);
+  --color-info: var(--state-info-text);
+  --color-info-bg: var(--state-info-bg);
+  --color-held: var(--state-held-text);
+  --color-held-bg: var(--state-held-bg);
+  --color-brand: var(--state-brand-text);
+  --color-brand-bg: var(--state-brand-bg);
+
+  --font-sans: var(--font-manrope), system-ui, sans-serif;
+
+  /* Inline, for each zone to read its own. */
+  --default-transition-duration: var(--motion-hover);
+  --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 
 @layer base {
@@ -94,20 +226,30 @@
    * `--border` token.
    */
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
   }
-}
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-sans);
-}
+  /* AC-02: one ring for everything, never taken away. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
 
-h1, h2, h3, h4 {
-  font-family: var(--font-heading);
-}
+  html {
+    accent-color: var(--primary);
+    /* Clears the sticky header: what takes the focus is never left underneath (WCAG 2.4.11). */
+    scroll-padding-top: 5rem;
+  }
 
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+  }
+
+  ::selection {
+    background: var(--state-brand-bg);
+    color: var(--ink-primary);
+  }
 }

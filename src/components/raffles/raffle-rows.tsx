@@ -15,7 +15,7 @@ export function RaffleRows<Of extends Row>({
   detailOf?: (raffle: Of) => ReactNode;
 }) {
   return (
-    <ul className="divide-y divide-border rounded-lg bg-card shadow-(--shadow-card)">
+    <ul className="divide-y divide-border rounded-lg bg-card shadow-decision">
       {raffles.map((raffle) => (
         <li
           key={raffle.raffle_id}
@@ -24,7 +24,7 @@ export function RaffleRows<Of extends Row>({
           <div className="grid gap-0.5">
             <Link
               href={hrefOf(raffle.raffle_id)}
-              className="font-heading font-bold wrap-anywhere outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-3 focus-visible:after:ring-ring/50 active:text-primary"
+              className="text-h3 wrap-anywhere after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring active:text-primary"
             >
               {raffle.title}
             </Link>

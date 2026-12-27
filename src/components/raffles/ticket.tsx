@@ -19,7 +19,7 @@ export function Ticket({
   return (
     <section
       aria-label={label}
-      className={cn('grid rounded-lg bg-card shadow-(--shadow-card)', !stacked && 'sm:grid-cols-[minmax(0,1fr)_15rem]')}
+      className={cn('grid rounded-lg bg-card shadow-decision', !stacked && 'sm:grid-cols-[minmax(0,1fr)_15rem]')}
     >
       <div className="grid content-start gap-5 p-5 sm:p-6">{children}</div>
       <dl
@@ -37,8 +37,8 @@ export function Ticket({
 export function StubLine({ label, testId, children }: { label: string; testId?: string; children: ReactNode }) {
   return (
     <div className="grid gap-1">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd data-testid={testId} className="text-lg font-bold tabular-nums">
+      <dt className="text-caption text-muted-foreground">{label}</dt>
+      <dd data-testid={testId} className="text-h3 tabular-nums">
         {children}
       </dd>
     </div>
@@ -50,14 +50,14 @@ export function TicketNumbers({ label, numbers }: { label: string; numbers: numb
   if (numbers.length === 0) return null;
   return (
     <div className="grid gap-2">
-      <h3 className="text-sm font-medium text-muted-foreground">{label}</h3>
+      <h3 className="text-caption font-medium text-muted-foreground">{label}</h3>
       <ul
         aria-label={label}
         tabIndex={numbers.length > MANY ? 0 : undefined}
-        className="flex max-h-48 flex-wrap gap-2 overflow-y-auto rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="flex max-h-48 flex-wrap gap-2 overflow-y-auto rounded-md"
       >
         {numbers.map((number) => (
-          <li key={number} className="min-w-11 rounded-md bg-muted px-2.5 py-1.5 text-center font-heading font-bold tabular-nums">
+          <li key={number} className="min-w-11 rounded-md bg-muted px-2.5 py-1.5 text-center font-bold tabular-nums">
             {number}
           </li>
         ))}
@@ -96,7 +96,7 @@ export function RaffleAccounts({ raffle }: { raffle: Raffle }) {
           {solesOf(raffle.client_net)}
         </Amount>
       </dl>
-      <p className="text-sm text-muted-foreground">Si se vende menos, recibe menos.</p>
+      <p className="text-caption text-secondary-foreground">Si se vende menos, recibe menos.</p>
     </Ticket>
   );
 }
@@ -104,7 +104,7 @@ export function RaffleAccounts({ raffle }: { raffle: Raffle }) {
 function Amount({ label, strong = false, children }: { label: string; strong?: boolean; children: ReactNode }) {
   return (
     <div className={cn('flex items-baseline justify-between gap-4', strong && 'border-t border-border pt-3 font-bold')}>
-      <dt className={cn(!strong && 'text-muted-foreground')}>{label}</dt>
+      <dt className={cn(!strong && 'text-secondary-foreground')}>{label}</dt>
       <dd className="text-right whitespace-nowrap tabular-nums">{children}</dd>
     </div>
   );

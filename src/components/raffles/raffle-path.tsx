@@ -260,7 +260,7 @@ export function RafflePath({ raffle, person, people, affidavit }: Props) {
     valuation: (
       <>
         {approved && (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-secondary-foreground">
             Valor aprobado: <span className="font-medium text-foreground tabular-nums">{solesOf(approved)}</span>.
           </p>
         )}
@@ -329,12 +329,12 @@ function PriceForm({ typed, children, ...form }: FormProps & { typed: (field: st
 
 function Prices({ references }: { references: Reference[] }) {
   return (
-    <ul aria-label="Precios encontrados" className="divide-y divide-border rounded-lg bg-card px-5 shadow-(--shadow-card) sm:px-6">
+    <ul aria-label="Precios encontrados" className="divide-y divide-border rounded-lg bg-card px-5 shadow-decision sm:px-6">
       {references.map(({ reference_id, source_name, price, captured_on, author_party }) => (
         <li key={reference_id} className="flex items-baseline justify-between gap-4 py-3">
           <span className="wrap-anywhere">
             {source_name}
-            <span className="block text-sm text-muted-foreground">
+            <span className="block text-caption text-muted-foreground">
               Visto el {dateLabel(captured_on)}
               {author_party !== 'LIBOX' && '. Lo aportó el organizador y no cuenta para aprobar'}
             </span>
@@ -350,7 +350,7 @@ function MinimumLine({ raffle: { minimum } }: { raffle: Raffle }) {
   if (!minimum) return null;
   const { tickets, amount } = minimum;
   return (
-    <p className="text-sm text-muted-foreground">
+    <p className="text-secondary-foreground">
       Mínimo para que se sortee:{' '}
       <span className="font-medium text-foreground tabular-nums">
         {tickets} {tickets === 1 ? 'boleto' : 'boletos'}, <span className="whitespace-nowrap">{solesOf(amount)}</span>

@@ -100,7 +100,7 @@ nuevos ADR en `docs/decisions/`. Seguir el control de cambios del corpus.
 
 Invoke the **frontend-design** skill before writing any frontend code, every
 session. Never ship generic, templated-looking UI: brand-derived colors
-(never default Tailwind palette), layered tinted shadows, paired typefaces,
+(never default Tailwind palette), layered tinted shadows, the type of L4 (Manrope only),
 `transform`/`opacity` animations only, full interactive states
 (`hover`/`focus-visible`/`active`), deliberate depth layering. Use real
 assets when they exist. Verify visually from localhost (never `file:///`)

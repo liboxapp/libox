@@ -6,11 +6,10 @@ import { CircleAlert, CircleCheck, LoaderCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-/* 16px text: below that, iOS zooms the page when the field takes focus. */
+/* 16px under a finger, also on the desktop scale: below that, iOS zooms the page when the field takes focus. */
 export const controlClass =
-  'w-full rounded-md border border-muted-foreground/70 bg-card px-3 py-2.5 text-base text-foreground ' +
-  'transition-colors outline-none hover:border-foreground ' +
-  'focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50';
+  'w-full rounded-md border border-input bg-card px-3 py-2.5 text-body text-foreground pointer-coarse:text-[1rem] ' +
+  'transition-colors hover:border-foreground focus-visible:border-ring';
 
 export function Field({
   id,
@@ -26,12 +25,12 @@ export function Field({
 }) {
   return (
     <div className="grid gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className="text-caption font-medium">
         {label}
       </label>
       {children}
       {hint && (
-        <p id={`${id}-hint`} className="text-sm text-muted-foreground">
+        <p id={`${id}-hint`} className="text-caption text-secondary-foreground">
           {hint}
         </p>
       )}
@@ -120,11 +119,11 @@ export function Notice({ ok = false, focus = ok, children }: { ok?: boolean; foc
       tabIndex={focus ? -1 : undefined}
       role={ok ? 'status' : 'alert'}
       className={cn(
-        'flex items-start gap-2 rounded-md px-3 py-2.5 text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-        ok ? 'bg-success/20 text-foreground' : 'bg-destructive/10 text-destructive',
+        'flex items-start gap-2 rounded-md px-3 py-2.5 text-body font-medium',
+        ok ? 'bg-success-bg text-success' : 'bg-danger-bg text-danger',
       )}
     >
-      <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+      <Icon aria-hidden="true" className="mt-1 size-4 shrink-0" />
       {children}
     </p>
   );

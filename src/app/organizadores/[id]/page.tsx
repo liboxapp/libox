@@ -33,17 +33,17 @@ export default async function OrganizerPage({ params, searchParams }: PageProps<
       <div className="grid content-start gap-5 lg:sticky lg:top-10 lg:self-start">
         <div className="grid gap-2">
           <BackToList />
-          <h1 className="text-3xl font-extrabold wrap-anywhere">{organizer.display_name}</h1>
+          <h1 className="text-h1 wrap-anywhere">{organizer.display_name}</h1>
         </div>
         <dl className="grid grid-cols-2 gap-4 lg:grid-cols-1">
           <div className="grid justify-items-start gap-1">
-            <dt className="text-sm text-muted-foreground">Organizador</dt>
+            <dt className="text-caption text-muted-foreground">Organizador</dt>
             <dd>
               <StatusBadge status={clientStatusCopy(organizer.status)} testId="client-status" />
             </dd>
           </div>
           <div className="grid justify-items-start gap-1">
-            <dt className="text-sm text-muted-foreground">Expediente</dt>
+            <dt className="text-caption text-muted-foreground">Expediente</dt>
             <dd>
               <StatusBadge status={kybStatusCopy(organizer.kyb_status)} testId="kyb-status" />
             </dd>

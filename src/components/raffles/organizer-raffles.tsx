@@ -7,7 +7,7 @@ import type { RaffleSummary } from '@/lib/raffles/raffle';
 import { cn } from '@/lib/utils';
 import { RaffleRows } from './raffle-rows';
 
-const pageLink = cn(buttonVariants({ variant: 'outline' }), 'w-full border-muted-foreground/40 bg-card sm:w-auto');
+const pageLink = cn(buttonVariants({ variant: 'outline' }), 'w-full sm:w-auto');
 
 /** The raffles of an organizer, the last ones first. A cursor leads to the ones before. */
 export async function OrganizerRaffles({ actor, organizer, cursor }: { actor: string; organizer: string; cursor?: string }) {
@@ -15,14 +15,14 @@ export async function OrganizerRaffles({ actor, organizer, cursor }: { actor: st
   const { raffles, next_cursor: next } = found.ok ? found.data : { raffles: [], next_cursor: null };
   return (
     <section id="sorteos" aria-label="Sorteos" className="grid scroll-mt-6 gap-3">
-      <h2 className="text-lg font-bold">Sorteos</h2>
+      <h2 className="text-h2">Sorteos</h2>
       {!found.ok && (
         <Notice>
           {cursor && found.status === 400 ? 'Esta página de la lista no existe. Vuelve al principio.' : found.message}
         </Notice>
       )}
       {found.ok && raffles.length === 0 && (
-        <p className="text-muted-foreground">{cursor ? 'No hay más sorteos.' : 'Todavía no hay sorteos.'}</p>
+        <p className="text-secondary-foreground">{cursor ? 'No hay más sorteos.' : 'Todavía no hay sorteos.'}</p>
       )}
       {raffles.length > 0 && <RaffleRows raffles={raffles} hrefOf={rafflePage} detailOf={soldLine} />}
       {(cursor || next) && (
@@ -46,7 +46,7 @@ export async function OrganizerRaffles({ actor, organizer, cursor }: { actor: st
 function soldLine({ published_at, tickets_sold, total_tickets }: RaffleSummary) {
   if (!published_at) return null;
   return (
-    <p className="text-sm text-muted-foreground tabular-nums">
+    <p className="text-caption text-muted-foreground tabular-nums">
       {tickets_sold} de {total_tickets} boletos vendidos
     </p>
   );

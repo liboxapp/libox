@@ -159,7 +159,7 @@ export function PurchasePath({ raffle, person, orders, documents, now }: Props) 
       {stuck.map((order) => (
         <Stuck key={order.order_id} order={order} focus={isAnswered(order)} code={isAnswered(order) ? answer?.code : undefined} />
       ))}
-      {ended && (madeBefore ? <Notice focus>{ended}</Notice> : <p className="text-muted-foreground">{ended}</p>)}
+      {ended && (madeBefore ? <Notice focus>{ended}</Notice> : <p className="text-secondary-foreground">{ended}</p>)}
       {live && unfound}
     </>
   );
@@ -254,7 +254,7 @@ export function PurchasePath({ raffle, person, orders, documents, now }: Props) 
       >
         <p className="font-medium">
           {ticketsText(quantity)}, {solesOf(cash_amount)}
-          <span className="block text-sm font-normal text-muted-foreground">
+          <span className="block text-caption text-secondary-foreground">
             {isOpen
               ? 'El cobro ya se abrió y no consta que entrara. Al pagar se sigue con ese mismo.'
               : reserved_until && `Reservados hasta las ${limaTime(reserved_until)}.`}
@@ -277,7 +277,7 @@ export function PurchasePath({ raffle, person, orders, documents, now }: Props) 
         content={{
           identity:
             step === 'identity' ? (
-              <div ref={takeDueFocus} tabIndex={-1} role="group" aria-label="Identidad" className="rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+              <div ref={takeDueFocus} tabIndex={-1} role="group" aria-label="Identidad" className="rounded-lg">
                 <IdentityForm state={identity} action={registerIdentity} />
               </div>
             ) : (
@@ -310,7 +310,7 @@ function Conditions({ raffle }: { raffle: PublishedRaffle }) {
     ['Envío', raffle.shipping_paid_by === 'CLIENT' ? 'Lo paga el organizador.' : 'Lo paga quien gana. Aquí todavía no se informa cuánto cuesta.'],
   ];
   return (
-    <dl className="grid gap-3 text-sm sm:grid-cols-2 sm:gap-x-6">
+    <dl className="grid gap-3 text-caption sm:grid-cols-2 sm:gap-x-6">
       {facts.map(([name, fact]) => (
         <div key={name}>
           <dt className="text-muted-foreground">{name}</dt>
@@ -323,7 +323,7 @@ function Conditions({ raffle }: { raffle: PublishedRaffle }) {
 
 function TicketsLink() {
   return (
-    <Link href={ticketsPage()} className={cn(buttonVariants({ variant: 'outline' }), 'w-full border-muted-foreground/40 bg-card sm:w-auto sm:justify-self-start')}>
+    <Link href={ticketsPage()} className={cn(buttonVariants({ variant: 'outline' }), 'w-full sm:w-auto sm:justify-self-start')}>
       Ver mis boletos
     </Link>
   );
@@ -334,13 +334,13 @@ function Stuck({ order, focus, code }: { order: Order; focus: boolean; code?: st
   return (
     <div className="grid gap-4">
       <Notice focus={focus}>{STUCK}</Notice>
-      <p className="text-muted-foreground">
+      <p className="text-secondary-foreground">
         Entraron {solesOf(order.cash_amount)} por {ticketsText(order.quantity)}. La devolución todavía no se puede hacer
         desde aquí.
-        <span className="block text-sm wrap-anywhere">
+        <span className="block text-caption wrap-anywhere">
           Compra para soporte: <span className="select-all">{order.order_id}</span>
         </span>
-        {code && <span className="block text-sm">Código: {code}</span>}
+        {code && <span className="block text-caption">Código: {code}</span>}
       </p>
     </div>
   );
@@ -365,11 +365,11 @@ function Bought({ raffle, order, buyMore }: { raffle: PublishedRaffle; order: Or
         }
       >
         <div className="grid gap-1">
-          <h2 className="text-xl font-bold wrap-anywhere">{raffle.title}</h2>
-          {raffle.prize && <p className="wrap-anywhere text-muted-foreground">{raffle.prize.title}</p>}
+          <h2 className="text-h2 wrap-anywhere">{raffle.title}</h2>
+          {raffle.prize && <p className="wrap-anywhere text-secondary-foreground">{raffle.prize.title}</p>}
         </div>
         <TicketNumbers label={count === 1 ? 'Tu número' : 'Tus números'} numbers={numbers} />
-        <p className="text-sm text-muted-foreground">
+        <p className="text-caption text-secondary-foreground">
           Cierre de la venta: {limaDateTime(raffle.ends_at)}.
           {count > numbers.length && ` Aquí se ven los primeros ${numbers.length} de ${count} números.`}
         </p>
@@ -377,7 +377,7 @@ function Bought({ raffle, order, buyMore }: { raffle: PublishedRaffle; order: Or
       <div className="flex flex-wrap gap-3">
         <TicketsLink />
         {buyMore && (
-          <Button variant="outline" onClick={buyMore} className="w-full border-muted-foreground/40 bg-card sm:w-auto">
+          <Button variant="outline" onClick={buyMore} className="w-full sm:w-auto">
             Comprar más boletos
           </Button>
         )}

@@ -18,7 +18,7 @@ export function TabRaffles({ person, own }: { person: string; own: string[] }) {
   if (!raffles.length) return null;
   return (
     <section className="grid gap-3">
-      <h2 className="text-lg font-bold">Comprar en los sorteos de esta pestaña</h2>
+      <h2 className="text-h2">Comprar en los sorteos de esta pestaña</h2>
       <RaffleRows raffles={raffles} hrefOf={purchasePage} />
     </section>
   );

@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import { controlClass, Field, Notice, SubmitButton } from './form-parts';
 import { ShownActorField } from './shown-actor';
 
-const formClass = 'grid gap-5 rounded-lg bg-card p-5 shadow-(--shadow-card) sm:p-6';
+const formClass = 'grid gap-5 rounded-lg bg-card p-5 shadow-decision sm:p-6';
 
 /** It stays mounted from one form to the next, so the answer to the first is seen in the second. */
 export function SignUpSteps({ verified }: { verified: boolean }) {
