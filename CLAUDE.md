@@ -68,6 +68,8 @@ y la [decisión de stack](docs/superpowers/specs/2026-10-02-stack-go-frontend-ts
 - **Claims legales** marcados `[LEGAL→ABOGADO]` hasta ratificación del abogado.
 - **Avance documental:** mantener al día su detalle en Outline con el avance de Diego y de
   Adrián. Ver [la regla](docs/equipo/avance-documental.md).
+- **Issues:** todo fallo confirmado del software se registra en Outline como `BUG-nnn`, con sus
+  pruebas y cómo se arregló. Ver [la regla](docs/equipo/registro-de-issues.md).
 - **Módulo en turno:** se decide y se trabaja solo lo del módulo en turno; lo no reversible,
   antes de programar. No se abren rondas para subir el porcentaje del canon. Ver
   [la regla](docs/equipo/modulo-en-turno.md).
