@@ -26,8 +26,9 @@ export function CatalogSection({ raffles }: { raffles: Raffle[] }) {
             onClick={() => setFilter(option.value)}
             className={cn(
               'inline-flex min-h-11 items-center rounded-full border px-5 text-caption font-medium transition-[scale,opacity]',
-              // In high contrast every pill would look the same: the chosen one keeps its color.
-              'hover:opacity-90 active:scale-95 aria-pressed:forced-color-adjust-none',
+              'hover:opacity-90 active:scale-95',
+              // High contrast paints every pill the same: a line tells the chosen one, and the focus keeps its color.
+              'decoration-2 underline-offset-4 forced-colors:aria-pressed:underline',
               filter === option.value
                 ? 'border-transparent bg-primary text-primary-foreground'
                 : 'border-border bg-card text-foreground',

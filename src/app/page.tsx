@@ -24,9 +24,9 @@ const TRUST_SEALS = [
 
 export default function HomePage() {
   return (
-    <div data-zone="attraction" className="bg-background">
+    <div data-zone="attraction" className="flex min-h-dvh flex-col bg-background">
       <SiteHeader />
-      <main>
+      <main className="grow">
         <section className="mx-auto w-full max-w-6xl px-4 pb-12 pt-14 text-center sm:pt-20">
           <h1 className="mx-auto max-w-2xl text-display tracking-tight">
             Tu próxima <span className="text-primary">oportunidad</span>.
