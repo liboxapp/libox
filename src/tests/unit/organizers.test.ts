@@ -147,6 +147,7 @@ describe('organizers API client', () => {
 
   afterEach(() => {
     fetchMock.mockReset();
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   });
@@ -254,6 +255,17 @@ describe('organizers API client', () => {
       code: 'ERR_UNREACHABLE',
       message: 'El servicio no responde. Vuelve a intentarlo.',
     });
+  });
+
+  it('gives up on a service that takes more than ten seconds', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort());
+    fetchMock.mockImplementationOnce(async (_url, init) => {
+      init?.signal?.throwIfAborted();
+      return Response.json({ clients: [] });
+    });
+
+    expect(await fetchOrganizers(ACTOR)).toMatchObject({ ok: false, code: 'ERR_UNREACHABLE' });
+    expect(timeout).toHaveBeenCalledWith(10_000);
   });
 
   it.each([502, 200])('turns a %s answer that is not JSON into a result', async (status) => {

@@ -63,13 +63,20 @@ type Postgres struct {
 	pool     *pgxpool.Pool
 	fixtures localenv.Fixtures
 	logger   *slog.Logger
+	// askTransition is askDatabase, except in the test that plays a defect of the state machine.
+	askTransition func(ctx context.Context, tx pgx.Tx, sql string, args ...any) error
 }
 
 var _ Service = (*Postgres)(nil)
 
 // NewPostgres expects a pool whose login is a member of libox_app.
 func NewPostgres(pool *pgxpool.Pool, fixtures localenv.Fixtures, logger *slog.Logger) *Postgres {
-	return &Postgres{pool: pool, fixtures: fixtures, logger: logger}
+	return &Postgres{pool: pool, fixtures: fixtures, logger: logger, askTransition: askDatabase}
+}
+
+func askDatabase(ctx context.Context, tx pgx.Tx, sql string, args ...any) error {
+	_, err := tx.Exec(ctx, sql, args...)
+	return err
 }
 
 // inTx runs work in one transaction as libox_app. A deadlock undoes all of it, so all of it is
@@ -249,7 +256,7 @@ func (p *Postgres) ApproveKYB(ctx context.Context, actor Actor, traceID, clientI
 		if err != nil {
 			return "", err
 		}
-		if _, err := tx.Exec(ctx, `SELECT client_kyb_apply_transition($1, $2, $3, $4, $5, $6::text::date, $7)`,
+		if err := p.askTransition(ctx, tx, `SELECT client_kyb_apply_transition($1, $2, $3, $4, $5, $6::text::date, $7)`,
 			id, triggerApproveKYB, actor.ID, subroleOf(actor), reason, expiresOn, traceID); err != nil {
 			return id, err
 		}
@@ -266,7 +273,7 @@ func (p *Postgres) Activate(ctx context.Context, actor Actor, traceID, clientID,
 		if _, err := visibleClient(ctx, tx, actor, clientID); err != nil {
 			return clientID, err
 		}
-		if _, err := tx.Exec(ctx, `SELECT client_apply_transition($1, $2, $3, $4, $5, $6)`,
+		if err := p.askTransition(ctx, tx, `SELECT client_apply_transition($1, $2, $3, $4, $5, $6)`,
 			clientID, triggerActivate, actor.ID, subroleOf(actor), reason, traceID); err != nil {
 			return clientID, err
 		}

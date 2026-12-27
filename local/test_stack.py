@@ -142,6 +142,40 @@ class Ports(unittest.TestCase):
             self.assertTrue(stack.port_in_use(server.getsockname()[1]))
 
 
+class OnlyThisMachine(unittest.TestCase):
+    """There is no password and no login: listening on every address would open them to the network."""
+
+    def test_the_database(self):
+        asked = []
+
+        def refuse(*args):
+            asked.append(args)
+            return result(1)
+
+        with mock.patch.object(stack, "docker", refuse), mock.patch.object(stack.Stack, "start_sweeper"):
+            with self.assertRaisesRegex(stack.StackError, "no arrancó"):
+                stack.Stack("up").start_database()
+        run = asked[0]
+        published = [run[at + 1] for at, arg in enumerate(run) if arg in ("-p", "--publish")]
+        self.assertEqual(published, ["127.0.0.1:55417:5432"])
+        self.assertNotIn("--network", run)
+
+    def spawned(self, start):
+        with mock.patch.object(stack.subprocess, "run", return_value=result()), mock.patch.object(stack, "wait_http"), \
+                mock.patch.object(stack.os.path, "exists", return_value=True), mock.patch.object(stack.Stack, "spawn") as spawn:
+            start(stack.Stack("up"))
+        command, _, env = spawn.call_args.args
+        return command, env
+
+    def test_the_api(self):
+        _, env = self.spawned(stack.Stack.start_api)
+        self.assertEqual(env["LIBOX_API_ADDR"], "127.0.0.1:8080")
+
+    def test_the_web(self):
+        command, _ = self.spawned(stack.Stack.start_web)
+        self.assertEqual(command[command.index("--hostname") + 1], "localhost")
+
+
 class Signals(unittest.TestCase):
     def test_a_second_hangup_does_not_interrupt_the_cleanup(self):
         seen = []
