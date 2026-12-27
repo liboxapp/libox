@@ -28,7 +28,32 @@ export type Organizer = {
 export type Failure = { ok: false; status: number; code: string; message: string };
 export type Result<T> = { ok: true; data: T } | Failure;
 
-type Call = { actor?: string; method?: 'GET' | 'POST'; body?: Record<string, string> };
+/** Cents in a string, so that no amount goes through a float. */
+export type Money = { amount: string; currency: string };
+
+export type RaffleDraft = {
+  client_id: string;
+  title: string;
+  slug: string;
+  target_net: Money;
+  ticket_price: Money;
+  unclaimed_route: string;
+  ends_at: string;
+  prize: { category: string; regime: string; title: string; description: string; declared_value: Money };
+};
+
+export type RaffleAccounts = {
+  raffle_code: string;
+  gross_required: Money;
+  libox_fee: Money;
+  client_net: Money;
+  total_tickets: number;
+};
+
+/** The service does not give the title back. */
+export type CreatedRaffle = RaffleAccounts & { title: string };
+
+type Call = { actor?: string; method?: 'GET' | 'POST'; body?: object };
 
 async function request<T>(path: string, { actor, method = 'GET', body }: Call): Promise<Result<T>> {
   const headers = new Headers();
@@ -100,6 +125,10 @@ export function approveKyb(actor: string, id: string, reason: string, expiresOn:
     method: 'POST',
     body: { outcome: 'APPROVED', reason, expires_on: expiresOn },
   });
+}
+
+export function sendRaffleDraft(actor: string, draft: RaffleDraft) {
+  return request<RaffleAccounts>('/raffles', { actor, method: 'POST', body: draft });
 }
 
 export function activateOrganizer(actor: string, id: string, reason: string) {

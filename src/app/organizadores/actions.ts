@@ -8,17 +8,21 @@ import {
   approveKyb,
   createOrganizer,
   registerIdentity,
+  sendRaffleDraft,
   submitKyb,
+  type CreatedRaffle,
   type Person,
   type Result,
 } from '@/lib/organizers/api';
 import { personLabel } from '@/lib/organizers/copy';
 import { ACTOR_COOKIE, currentPerson, SECTION_PATH } from '@/lib/organizers/local';
+import { centsOf, DRAFT_FIELDS, limaInstant, slugFrom, type DraftFields } from '@/lib/organizers/raffle-draft';
 
 /* Every action starts by asking who acts, which refuses outside the local environment. */
 
 export type IdentityState = { ok: boolean; message: string } | null;
 export type SignUpState = { message: string; displayName: string } | null;
+export type RaffleState = { message: string; typed: DraftFields } | { created: CreatedRaffle } | null;
 export type StepState = {
   step: string;
   ok: boolean;
@@ -26,6 +30,9 @@ export type StepState = {
   /** What was last sent in the form of each step, so that a rejection does not erase it. */
   typed: Partial<Record<string, { reason: string; expiresOn: string }>>;
 } | null;
+
+/** Goods that are new and handed over: the only category that is switched on. */
+const PRIZE_CATEGORY = 'P_A';
 
 const IDENTITY_FAILED =
   'La verificación no pasó. Sin ella no se puede dar de alta un organizador. Vuelve a intentarlo.';
@@ -104,6 +111,50 @@ export async function signUp(_previous: SignUpState, formData: FormData): Promis
   const result = await createOrganizer(acting.person.id, displayName);
   if (!result.ok) return { message: result.message, displayName };
   redirect(`${SECTION_PATH}/${result.data.client_id}`);
+}
+
+export async function createRaffle(_previous: RaffleState, formData: FormData): Promise<RaffleState> {
+  const typed = Object.fromEntries(DRAFT_FIELDS.map((name) => [name, text(formData, name)])) as DraftFields;
+  const acting = await actingPerson(formData);
+  if (!acting.ok) return { message: acting.message, typed };
+
+  const amount = (name: 'prize_value' | 'target_net' | 'ticket_price') => {
+    const cents = centsOf(typed[name]);
+    return cents === null ? null : { amount: cents, currency: 'PEN' };
+  };
+  const again = (what: string) => ({
+    message: `Revisa ${what}. Escribe el importe en soles, con punto para los céntimos: 1250.50.`,
+    typed,
+  });
+  const declaredValue = amount('prize_value');
+  if (!declaredValue) return again('el valor del premio');
+  const targetNet = amount('target_net');
+  if (!targetNet) return again('lo que quieres recibir');
+  const ticketPrice = amount('ticket_price');
+  if (!ticketPrice) return again('el precio del boleto');
+  const endsAt = limaInstant(typed.ends_at);
+  if (!endsAt) return { message: 'Escribe la fecha y la hora del fin de la venta.', typed };
+
+  // A rejection brings back the address that was tried: somebody else may have it.
+  const slug = typed.slug || slugFrom(typed.title);
+  const result = await sendRaffleDraft(acting.person.id, {
+    client_id: text(formData, 'organizer'),
+    title: typed.title,
+    slug,
+    target_net: targetNet,
+    ticket_price: ticketPrice,
+    unclaimed_route: typed.unclaimed_route,
+    ends_at: endsAt,
+    prize: {
+      category: PRIZE_CATEGORY,
+      regime: typed.regime,
+      title: typed.prize_title,
+      description: typed.prize_description,
+      declared_value: declaredValue,
+    },
+  });
+  if (!result.ok) return { message: result.message, typed: { ...typed, slug } };
+  return { created: { title: typed.title, ...result.data } };
 }
 
 /** Takes one step of the path. Whether the person may take it is for the service to say. */

@@ -1,16 +1,21 @@
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { SECTION_PATH } from '@/lib/organizers/local';
 import { Notice } from './form-parts';
 
 export function BackToList() {
+  return <BackLink href={SECTION_PATH}>Organizadores</BackLink>;
+}
+
+export function BackLink({ href, children }: { href: string; children: ReactNode }) {
   return (
     <Link
-      href={SECTION_PATH}
-      className="-ml-1 inline-flex min-h-11 items-center gap-1 rounded-md pr-2 text-sm font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:text-primary"
+      href={href}
+      className="-ml-1 inline-flex min-h-11 items-center gap-1 justify-self-start rounded-md pr-2 text-sm font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:text-primary"
     >
-      <ChevronLeft aria-hidden="true" className="size-4" />
-      Organizadores
+      <ChevronLeft aria-hidden="true" className="size-4 shrink-0" />
+      <span className="wrap-anywhere">{children}</span>
     </Link>
   );
 }

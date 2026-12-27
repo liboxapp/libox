@@ -1,11 +1,14 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { OrganizerSteps } from '@/components/organizers/organizer-steps';
 import { BackToList, ServiceFailure } from '@/components/organizers/page-parts';
 import { StatusBadge } from '@/components/organizers/status-badge';
+import { buttonVariants } from '@/components/ui/button';
 import { fetchOrganizer } from '@/lib/organizers/api';
 import { clientStatusCopy, defaultExpiry, earliestExpiry, kybStatusCopy } from '@/lib/organizers/copy';
-import { currentPerson } from '@/lib/organizers/local';
+import { currentPerson, SECTION_PATH } from '@/lib/organizers/local';
+import { cn } from '@/lib/utils';
 
 /* Without the name: the title must not tell what the person may not see. */
 export const metadata: Metadata = { title: 'Organizador' };
@@ -44,6 +47,14 @@ export default async function OrganizerPage({ params }: PageProps<'/organizadore
             </dd>
           </div>
         </dl>
+        {organizer.status === 'ACTIVE' && !person.staff && (
+          <Link
+            href={`${SECTION_PATH}/${organizer.client_id}/sorteos/nuevo`}
+            className={cn(buttonVariants(), 'w-full sm:w-auto sm:justify-self-start')}
+          >
+            Crear sorteo
+          </Link>
+        )}
       </div>
       <OrganizerSteps
         organizer={organizer}
