@@ -419,11 +419,33 @@ test('what changes in one tab is not lost nor hidden in another', async ({ page,
   const written = form(page, 'Bases').getByLabel('Bases del sorteo');
   const saved = page.getByRole('region', { name: 'Bases del sorteo' });
 
-  await test.step('the terms that were not seen are not sent, and what was being typed stays', async () => {
-    await prepare(page);
+  const change = page.getByText('Cambiar las bases');
+  const alert = page.getByRole('main').getByRole('alert');
+
+  await test.step('the form always starts from the terms that are saved', async () => {
+    await written.fill('Texto A');
+    await page.getByRole('button', { name: 'Guardar bases' }).click();
+    await expect(page.getByText('Guardaste las bases.')).toBeVisible();
+    await saveElsewhere('Texto B');
+    // Another step reads the page again.
+    await page.getByLabel(/Acepto la declaración jurada/).check();
+    await page.getByRole('button', { name: 'Aceptar declaración' }).click();
     await expect(page.getByRole('button', { name: 'Enviar a revisión' })).toBeVisible();
-    await page.getByText('Cambiar las bases').click();
+    await change.click();
+    await expect(written).toHaveValue('Texto B');
+
+    await saveElsewhere('Texto C');
+    await page.getByRole('button', { name: 'Enviar a revisión' }).click();
+    await expect(alert).toContainText('Las bases cambiaron');
+    await expect(saved).toHaveText('Texto C');
+    await change.click();
+    await expect(written).toHaveValue('Texto C');
+  });
+
+  await test.step('the terms that were not seen are not sent, and what was being typed stays', async () => {
+    await expect(page.getByText('Tienes cambios sin guardar')).toHaveCount(0);
     await written.fill('Texto a medias');
+    await expect(page.getByText('Tienes cambios sin guardar')).toBeVisible();
     await saveElsewhere('Texto nuevo');
     await page.getByRole('button', { name: 'Enviar a revisión' }).click();
     await expect(form(page, 'Envío a revisión').getByRole('alert')).toContainText('Las bases cambiaron');
@@ -436,7 +458,7 @@ test('what changes in one tab is not lost nor hidden in another', async ({ page,
   await test.step('the terms that were not seen are not written over', async () => {
     await saveElsewhere('Texto de otra ventana');
     await page.getByRole('button', { name: 'Guardar cambios' }).click();
-    await expect(page.getByRole('main').getByRole('alert')).toContainText('no se guardaron');
+    await expect(alert).toContainText('no se guardaron');
     await expect(saved).toHaveText('Texto de otra ventana');
     await expect(written).toHaveValue('Texto a medias');
     await page.getByRole('button', { name: 'Guardar cambios' }).click();
@@ -479,6 +501,36 @@ test('what changes in one tab is not lost nor hidden in another', async ({ page,
     await page.getByLabel('Quién actúa').selectOption({ label: 'Carmen Salas · Cumplimiento' });
     await expect(page.getByText('La valoración la lleva Patricia Rivas · Valoración')).toBeVisible();
     await expect(page.getByText('Le toca a')).toHaveCount(0);
+  });
+});
+
+test('what is being typed is compared with the terms it started from, however often the page is read', async ({ page, request }) => {
+  const raffle = await createRaffle(page, 'Sorteo releído');
+  const post = poster(request);
+  const saveElsewhere = (content: string) => post(TOMAS.id, `/raffles/${raffle}/terms`, { content, template_version_id: 'a3000000-0000-4000-8000-000000000005' });
+  const written = form(page, 'Bases').getByLabel('Bases del sorteo');
+  const alert = page.getByRole('main').getByRole('alert');
+  await written.fill('Texto A');
+  await page.getByRole('button', { name: 'Guardar bases' }).click();
+  await page.getByText('Cambiar las bases').click();
+  await written.fill('Texto A corregido');
+  await saveElsewhere('Texto B');
+  await page.getByLabel(/Acepto la declaración jurada/).check();
+  await page.getByRole('button', { name: 'Aceptar declaración' }).click();
+  await expect(page.getByRole('button', { name: 'Enviar a revisión' })).toBeVisible();
+  await expect(written).toHaveValue('Texto A corregido');
+  await page.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(alert).toContainText('no se guardaron');
+  await expect(page.getByRole('region', { name: 'Bases del sorteo' })).toHaveText('Texto B');
+  await expect(written).toHaveValue('Texto A corregido');
+
+  await test.step('it is not lost when another tab sends the raffle', async () => {
+    await saveElsewhere('Texto C');
+    await post(TOMAS.id, `/raffles/${raffle}/submit`);
+    await page.getByRole('button', { name: 'Guardar cambios' }).click();
+    await expect(alert).toContainText('ya se envió a revisión con otras bases');
+    await expect(status(page)).toHaveText('En valoración');
+    await expect(page.getByText('Texto A corregido')).toBeVisible();
   });
 });
 

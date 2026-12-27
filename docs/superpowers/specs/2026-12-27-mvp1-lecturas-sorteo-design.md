@@ -40,8 +40,10 @@ base: se cierra la pestaña y se sigue donde estaba.
 - **Los precios del organizador se distinguen,** y no cuentan para ofrecer la aprobación. Si los de Libox
   son de comercios distintos y recientes lo decide la base.
 - **Guardar las bases y enviar a revisión comprueban antes que siguen siendo las de la página,** para no pisar
-  ni enviar lo que se cambió en otra pestaña. Las operaciones no las comparan: entre la comprobación y el
+  ni enviar lo que se cambió en otra pestaña. Lo que se está escribiendo se compara con las bases de las que
+  partió, aunque la página se haya vuelto a leer. Las operaciones no las comparan: entre la comprobación y el
   envío queda un instante sin cubrir.
+- **Lo escrito y no guardado no se pierde ni se envía.** El envío a revisión lo advierte.
 - **La declaración jurada que falta se puede aceptar en cualquier momento.** La página no la da por hecha.
 - **Publicar envía las bases y el mínimo que se vieron en la página,** no los que haya en ese momento. Así
   nadie publica un texto que no ha leído.

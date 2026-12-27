@@ -144,7 +144,7 @@ describe('taking a step', () => {
     const shown = { ...RAFFLE, terms: { content: 'Texto A' } };
     answers(...read({ ...shown, status: 'PENDING_VALUATION', terms: { content: 'Texto B' } }));
     expect(await takeRaffleStep(step, shown, form({ content: 'Texto C' })))
-      .toMatchObject({ ok: false, message: expect.stringContaining('ya se envió a revisión desde otra ventana, con otras bases') });
+      .toMatchObject({ ok: false, message: expect.stringContaining('ya se envió a revisión con otras bases') });
     expect(sent()).toHaveLength(1);
   });
 
@@ -188,15 +188,17 @@ describe('taking a step', () => {
     expect(page()).toHaveLength(1);
   });
 
-  it('does not send the raffle to review when nobody knows its terms', async () => {
-    answers(rejection(500, 'ERR_INTERNAL'));
-    expect(await takeRaffleStep('submit', RAFFLE, form())).toMatchObject({ ok: false, fate: 'unsent', message: expect.stringContaining('No pudimos comprobar') });
-    expect(sent()).toHaveLength(1);
+  it.each<RaffleStep>(['terms', 'submit'])('sends nothing when nobody knows the terms, nor says that an earlier try failed: %s', async (step) => {
+    answers(rejection(500, 'ERR_INTERNAL'), rejection(500, 'ERR_INTERNAL'));
+    expect(await takeRaffleStep(step, RAFFLE, form({ content: 'Bases' })))
+      .toMatchObject({ ok: false, fate: 'lost', message: expect.stringContaining('puede que ya esté hecho') });
+    expect(sent().map(({ path }) => path)).toEqual(['/raffles/r1/management', '/raffles/r1/management']);
+    expect(page()).toEqual([]);
   });
 
   it('says why when the terms cannot be read for a reason', async () => {
-    answers(rejection(403, 'ERR_RBAC_FORBIDDEN'));
-    expect(await takeRaffleStep('submit', RAFFLE, form())).toEqual({ ok: false, fate: 'unsent', code: 'ERR_RBAC_FORBIDDEN', message: 'No se puede.' });
+    answers(rejection(403, 'ERR_RBAC_FORBIDDEN'), rejection(403, 'ERR_RBAC_FORBIDDEN'));
+    expect(await takeRaffleStep('submit', RAFFLE, form())).toEqual({ ok: false, code: 'ERR_RBAC_FORBIDDEN', message: 'No se puede.' });
   });
 
   it('publishes with the terms and the minimum that the page showed, untouched', async () => {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useTransition, type ReactNode } from 'react';
+import { useId, useState, useTransition, type ReactNode } from 'react';
 import { chooseActor } from '@/app/organizadores/actions';
 import { Notice, SubmitButton } from '@/components/organizers/form-parts';
 import { ShownActorField } from '@/components/organizers/shown-actor';
@@ -16,8 +16,6 @@ export type Answer = StepResult & {
   step: string;
   /** What was sent, for its form not to come back empty. */
   fields?: Record<string, string>;
-  /** How many times the terms had been saved before it. */
-  saves?: number;
 };
 
 /** What a step was answered, for whoever asks with one of its names. */
@@ -147,9 +145,11 @@ const summaryClass =
   'min-h-11 cursor-pointer content-center rounded-md text-sm font-medium text-muted-foreground outline-none ' +
   'transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:text-primary';
 
+/** `open` is only how it starts: then it is up to whoever reads. */
 export function Details({ summary, open, children }: { summary: string; open?: boolean; children: ReactNode }) {
+  const [startsOpen] = useState(open);
   return (
-    <details open={open}>
+    <details open={startsOpen}>
       <summary className={summaryClass}>{summary}</summary>
       <div className="pt-2">{children}</div>
     </details>
