@@ -157,6 +157,8 @@ describe('what the page of a purchase offers', () => {
     ['two that cannot be paid', { orders: [other('RESERVED'), order('PAYMENT_OPEN')], status: 'CANCELLED' }, ['Tienes 3 boletos sin pagar', 'cobro de S/ 20.00'], [PAY]],
     ['one was paid, and given back since', { orders: [paid(B), order('CLOSED', { status: 'REFUNDED' })], answer: pay({ order: 'o1', ok: true, message: 'Pago recibido.' }) },
       ['Tu compra se devolvió', 'Tu número'], [PAID]],
+    ['a dispute that was won, with the money still in', { orders: [order('CLOSED', { status: 'CHARGEBACK', payment_status: 'CHARGEBACK_REVERSED' })] },
+      ['Tu compra de 2 boletos se cerró tras una disputa del cobro, y ya no tiene boletos'], ['se revirtió', 'no se cobró']],
     ['a purchase that was given back', { orders: [order('CLOSED', { status: 'REFUNDED' })], status: 'ENDED_TIME' }, ['Tu compra de 2 boletos se devolvió'], [RESERVE]],
     ['a reservation whose money was given back', { orders: [order('RESERVATION_EXPIRED', { payment_status: 'REFUNDED' })] }, ['se devolvió', RESERVE], ['no se cobró']],
   ])('tells apart: %s', (_name, known, says, hides) => {
