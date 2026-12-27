@@ -19,7 +19,7 @@ export function SignUpSteps({ verified }: { verified: boolean }) {
   );
 }
 
-function IdentityForm({ state, action }: { state: IdentityState; action: (formData: FormData) => void }) {
+export function IdentityForm({ state, action }: { state: IdentityState; action: (formData: FormData) => void }) {
   const id = useId();
   return (
     <form action={action} className={formClass}>

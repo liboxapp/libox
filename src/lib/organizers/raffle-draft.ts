@@ -35,6 +35,27 @@ export function solesOf({ amount }: Money): string {
   return formatPEN(Number(amount));
 }
 
+/** An amount as a person would type it, for a field. The digits are only moved, as in `centsOf`. */
+export function typedSoles({ amount }: Money): string {
+  return amount.padStart(3, '0').replace(/\d{2}$/, '.$&');
+}
+
+/** An instant, as the hour of the day in Lima. */
+export function limaTime(instant: string): string {
+  return new Date(instant).toLocaleTimeString('en-GB', { timeZone: 'America/Lima', hour: '2-digit', minute: '2-digit' });
+}
+
+/** An instant, as the day and the hour in Lima. */
+export function limaDateTime(instant: string): string {
+  const day = new Date(instant).toLocaleDateString('es-PE', { timeZone: 'America/Lima', day: 'numeric', month: 'long' });
+  return `${day}, ${limaTime(instant)}`;
+}
+
+/** Today in Lima, as YYYY-MM-DD. */
+export function limaToday(now: Date): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(now);
+}
+
 /** The address of a raffle, from its title. Empty if the title has nothing to make it with. */
 export function slugFrom(title: string): string {
   return title
@@ -56,8 +77,7 @@ export function limaInstant(text: string): string | null {
 
 /** Two weeks from today in Lima, at eight in the evening, for a `datetime-local`. */
 export function defaultSaleEnd(now: Date): string {
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(now);
-  const end = new Date(`${today}T00:00:00Z`);
+  const end = new Date(`${limaToday(now)}T00:00:00Z`);
   end.setUTCDate(end.getUTCDate() + 14);
   return `${end.toISOString().slice(0, 10)}T20:00`;
 }

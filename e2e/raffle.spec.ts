@@ -101,7 +101,9 @@ test.beforeAll(async ({ request }) => {
   await caller.ok(RISK, `/clients/${organizer}/activation`, { reason: 'Organizador revisado, se activa' });
 
   await caller.ok(BUYER, '/local/identity-verifications', { result: 'PASS' });
-  await caller.ok(BUYER, '/legal/acceptances', { document_version_id: RAFFLE_RULES, evidence_hash: sha256(RAFFLE_RULES) });
+  // Elena may have accepted them already on screen, and nobody accepts the same version twice.
+  const accepted = await caller.post(BUYER, '/legal/acceptances', { document_version_id: RAFFLE_RULES, evidence_hash: sha256(RAFFLE_RULES) });
+  expect([undefined, 'ERR_LEGAL_ALREADY_ACCEPTED']).toContain(accepted.body.error?.code);
 });
 
 test('a raffle goes from its draft to the first paid ticket', async ({ request }) => {

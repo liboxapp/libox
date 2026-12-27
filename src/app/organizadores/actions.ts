@@ -11,19 +11,17 @@ import {
   registerIdentity,
   sendRaffleDraft,
   submitKyb,
-  type CreatedRaffle,
-  type Person,
   type Result,
 } from '@/lib/organizers/api';
-import { personLabel } from '@/lib/organizers/copy';
-import { ACTOR_COOKIE, currentPerson, SECTION_PATH } from '@/lib/organizers/local';
+import { ACTOR_COOKIE, actingPerson, currentPerson, SECTION_PATH, text } from '@/lib/organizers/local';
 import { centsOf, DRAFT_FIELDS, limaInstant, slugFrom, type DraftFields } from '@/lib/organizers/raffle-draft';
+import type { Raffle } from '@/lib/raffles/raffle';
 
 /* Every action starts by asking who acts, which refuses outside the local environment. */
 
 export type IdentityState = { ok: boolean; message: string } | null;
 export type SignUpState = { message: string; displayName: string } | null;
-export type RaffleState = { message: string; typed: DraftFields } | { created: CreatedRaffle } | null;
+export type RaffleState = { message: string; typed: DraftFields } | { created: Raffle } | null;
 export type StepState = {
   step: string;
   ok: boolean;
@@ -42,7 +40,7 @@ const MAYBE_CREATED =
   'El servicio no responde, y puede que el sorteo ya exista. Vuelve a enviarlo sin cambiar nada.';
 
 const IDENTITY_FAILED =
-  'La verificación no pasó. Sin ella no se puede dar de alta un organizador. Vuelve a intentarlo.';
+  'La verificación no pasó, y sin ella no puedes seguir. Vuelve a intentarlo.';
 
 type StepCall = (
   actor: string,
@@ -57,31 +55,8 @@ const STEPS = new Map<string, { call: StepCall; done: string }>([
   ['activate', { call: activateOrganizer, done: 'Activaste al organizador.' }],
 ]);
 
-function text(formData: FormData, name: string): string {
-  const value = formData.get(name);
-  return typeof value === 'string' ? value : '';
-}
-
 function refresh() {
   revalidatePath(SECTION_PATH, 'layout');
-}
-
-/**
- * Who acts is the person of the cookie, which all the tabs share. A form sent from a tab that still
- * shows somebody else is refused. The page is not read again then: it would bring the other person
- * in, and take away both the answer and what was typed.
- */
-async function actingPerson(
-  formData: FormData,
-): Promise<{ ok: true; person: Person } | { ok: false; message: string }> {
-  const current = await currentPerson();
-  if (!current.ok) return { ok: false, message: current.message };
-  const { person } = current.data;
-  if (text(formData, 'actor') === person.id) return { ok: true, person };
-  return {
-    ok: false,
-    message: `Esta página ya no está al día: ahora actúa ${personLabel(person)}. No se hizo nada. Recárgala para seguir.`,
-  };
 }
 
 export async function chooseActor(personId: string): Promise<void> {
@@ -142,9 +117,10 @@ export async function createRaffle(_previous: RaffleState, formData: FormData): 
   const endsAt = limaInstant(typed.ends_at);
   if (!endsAt) return { message: 'Escribe la fecha y la hora del fin de la venta.', typed };
 
+  const organizer = text(formData, 'organizer');
   const slug = typed.slug || slugFrom(typed.title);
   const result = await sendRaffleDraft(acting.person.id, {
-    client_id: text(formData, 'organizer'),
+    client_id: organizer,
     title: typed.title,
     slug,
     target_net: targetNet,
@@ -164,7 +140,19 @@ export async function createRaffle(_previous: RaffleState, formData: FormData): 
     // Only then does the person need to see an address that came from the title.
     return { message: result.message, typed: result.code === CODE_SLUG_TAKEN ? { ...typed, slug } : typed };
   }
-  return { created: { title: typed.title, ...result.data } };
+  return {
+    created: {
+      ...result.data,
+      title: typed.title,
+      prize_title: typed.prize_title,
+      declared_value: declaredValue,
+      ticket_price: ticketPrice,
+      ends_at: endsAt,
+      organizer,
+      owner: acting.person.id,
+      status: 'DRAFT',
+    },
+  };
 }
 
 /** Takes one step of the path. Whether the person may take it is for the service to say. */

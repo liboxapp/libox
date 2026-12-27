@@ -55,15 +55,22 @@ export type RaffleAccounts = {
   total_tickets: number;
 };
 
-/** The service does not give the title back. */
-export type CreatedRaffle = RaffleAccounts & { title: string };
+type Call = {
+  actor?: string;
+  method?: 'GET' | 'POST';
+  body?: object;
+  /** The service makes one up for a call that has none. */
+  trace?: string;
+  /** Idempotency key: the database gives back what it already made with it. */
+  key?: string;
+};
 
-type Call = { actor?: string; method?: 'GET' | 'POST'; body?: object };
-
-async function request<T>(path: string, { actor, method = 'GET', body }: Call): Promise<Result<T>> {
+export async function request<T>(path: string, { actor, method = 'GET', body, trace, key }: Call): Promise<Result<T>> {
   const headers = new Headers();
   if (actor) headers.set('X-Libox-Local-Actor', actor);
   if (body) headers.set('Content-Type', 'application/json');
+  if (trace) headers.set('X-Trace-Id', trace);
+  if (key) headers.set('Idempotency-Key', key);
 
   let response: Response;
   try {
@@ -133,7 +140,7 @@ export function approveKyb(actor: string, id: string, reason: string, expiresOn:
 }
 
 export function sendRaffleDraft(actor: string, draft: RaffleDraft) {
-  return request<RaffleAccounts>('/raffles', { actor, method: 'POST', body: draft });
+  return request<RaffleAccounts & { trace_id: string }>('/raffles', { actor, method: 'POST', body: draft });
 }
 
 export function activateOrganizer(actor: string, id: string, reason: string) {

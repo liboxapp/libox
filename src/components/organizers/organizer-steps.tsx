@@ -1,19 +1,13 @@
 'use client';
 
 import { useActionState, useId, type ReactNode } from 'react';
-import { Check } from 'lucide-react';
 import { takeStep } from '@/app/organizadores/actions';
 import type { Organizer } from '@/lib/organizers/api';
-import { dateLabel, organizerPath, type PathStep, type StepId } from '@/lib/organizers/copy';
+import { dateLabel, organizerPath, type StepId } from '@/lib/organizers/copy';
 import { cn } from '@/lib/utils';
-import { controlClass, Field, Notice, SubmitButton } from './form-parts';
+import { controlClass, Field, Notice, ReasonField, SubmitButton } from './form-parts';
 import { ShownActorField } from './shown-actor';
-
-const STATE_TEXT: Record<PathStep['state'], string> = {
-  done: 'Hecho',
-  current: 'En curso',
-  todo: 'Por hacer',
-};
+import { StepList } from './step-list';
 
 /**
  * The path to «Activo», with each action inside the step it completes. It stays mounted whatever
@@ -91,50 +85,7 @@ export function OrganizerSteps({
       ),
   };
 
-  return (
-    <ol aria-label="Camino hasta «Activo»">
-      {path.map((step, index) => (
-        <li
-          key={step.id}
-          aria-current={step.state === 'current' ? 'step' : undefined}
-          className="group grid grid-cols-[2rem_minmax(0,1fr)] gap-x-4"
-        >
-          <div className="flex flex-col items-center">
-            <span
-              aria-hidden="true"
-              className={cn(
-                'grid size-8 shrink-0 place-items-center rounded-full border-2 text-sm font-semibold tabular-nums',
-                step.state === 'done' && 'border-primary bg-primary text-primary-foreground',
-                step.state === 'current' && 'border-primary bg-card text-primary',
-                step.state === 'todo' && 'border-border bg-card text-muted-foreground',
-              )}
-            >
-              {step.state === 'done' ? <Check className="size-4" strokeWidth={3} /> : index + 1}
-            </span>
-            <span
-              aria-hidden="true"
-              className={cn(
-                'w-0.5 flex-1 group-last:hidden',
-                step.state === 'done' ? 'bg-primary' : 'bg-border',
-              )}
-            />
-          </div>
-          <div className="grid content-start gap-3 pb-8 group-last:pb-0">
-            <h2
-              className={cn(
-                'pt-0.5 text-lg leading-7',
-                step.state === 'todo' ? 'font-semibold text-muted-foreground' : 'font-bold',
-              )}
-            >
-              {step.label}
-              <span className="sr-only">. {STATE_TEXT[step.state]}</span>
-            </h2>
-            {content[step.id]}
-          </div>
-        </li>
-      ))}
-    </ol>
-  );
+  return <StepList label="Camino hasta «Activo»" path={path} content={content} />;
 }
 
 function StepForm({
@@ -158,22 +109,6 @@ function StepForm({
       <p className="text-sm text-muted-foreground">{hint}</p>
       {children}
     </form>
-  );
-}
-
-function ReasonField({ defaultValue }: { defaultValue?: string }) {
-  const id = useId();
-  return (
-    <Field id={id} label="Motivo" hint="Al menos 10 caracteres. Queda registrado con la decisión.">
-      <textarea
-        id={id}
-        name="reason"
-        rows={3}
-        defaultValue={defaultValue}
-        aria-describedby={`${id}-hint`}
-        className={cn(controlClass, 'block resize-y')}
-      />
-    </Field>
   );
 }
 

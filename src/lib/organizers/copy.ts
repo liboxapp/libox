@@ -1,3 +1,5 @@
+export const SECTION_PATH = '/organizadores';
+
 export type Tone = 'neutral' | 'waiting' | 'good' | 'bad';
 export type StatusCopy = { text: string; tone: Tone };
 
@@ -26,15 +28,32 @@ export function kybStatusCopy(status: string | null): StatusCopy {
   return KYB_STATUS.get(status) ?? { text: status, tone: 'neutral' };
 }
 
+const RAFFLE_STATUS = new Map<string, StatusCopy>([
+  ['DRAFT', { text: 'Borrador', tone: 'neutral' }],
+  ['PENDING_VALUATION', { text: 'En valoración', tone: 'waiting' }],
+  ['PENDING_LEGAL', { text: 'En revisión legal', tone: 'waiting' }],
+  ['PENDING_APPROVAL', { text: 'Por publicar', tone: 'waiting' }],
+  ['ACTIVE', { text: 'A la venta', tone: 'good' }],
+]);
+
+export function raffleStatusCopy(status: string): StatusCopy {
+  return RAFFLE_STATUS.get(status) ?? { text: status, tone: 'neutral' };
+}
+
 export function personLabel({ name, role }: { name: string; role: string }): string {
   return `${name} · ${role}`;
 }
 
+/** The page of a raffle, whoever acts. */
+export function rafflePage(id: string): string {
+  return `${SECTION_PATH}/sorteos/${encodeURIComponent(id)}`;
+}
+
 export type StepId = 'signup' | 'submit' | 'approve' | 'activate';
-export type PathStep = { id: StepId; label: string; state: 'done' | 'current' | 'todo' };
+export type PathStep<Id extends string> = { id: Id; label: string; state: 'done' | 'current' | 'todo' };
 
 /** The four steps to «Activo». Only a pending organizer has a step in progress. */
-export function organizerPath(status: string, kybStatus: string | null): PathStep[] {
+export function organizerPath(status: string, kybStatus: string | null): PathStep<StepId>[] {
   const steps: { id: StepId; label: string; done: boolean }[] = [
     { id: 'signup', label: 'Alta', done: true },
     { id: 'submit', label: 'Expediente presentado', done: kybStatus !== null },
