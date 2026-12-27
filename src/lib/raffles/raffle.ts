@@ -1,45 +1,77 @@
-import type { Money, Person, RaffleAccounts } from '@/lib/organizers/api';
+import type { Money, Person } from '@/lib/organizers/api';
 import type { PathStep } from '@/lib/organizers/copy';
 
 /*
- * What is known of a raffle, and what comes next. The application cannot read raffles, orders or
- * tickets, so this is what each answer of the service said, kept by the tab. The database checks
- * again everything that goes back to it.
+ * A raffle as the service reads it, and what comes next. Orders, payments and tickets cannot be read
+ * yet, so a purchase is what each answer said, kept by the tab. The database checks again everything
+ * that goes back to it.
  */
 
-export type RaffleStatus = 'DRAFT' | 'PENDING_VALUATION' | 'PENDING_LEGAL' | 'PENDING_APPROVAL' | 'ACTIVE';
 export type Minimum = { tickets: number; amount: Money };
-export type Reference = { id: string; source_name: string; price: Money };
+export type Reference = { reference_id: string; source_name: string; price: Money };
 
-/** What waits to be done. The valuation takes two: approving the value and letting the raffle through. */
-export type Stage = 'terms' | 'affidavit' | 'submit' | 'valuation' | 'valuation_gate' | 'legal' | 'publish';
-/** What a person sends. Within the valuation, a price or the decision. */
-export type RaffleStep = Exclude<Stage, 'valuation'> | 'reference' | 'decision';
+export type Valuation = {
+  valuation_id: string;
+  band: string;
+  outcome: string;
+  /** How far the value is from the prices. Without it nobody has decided yet. */
+  deviation_bp: number | null;
+  references: Reference[];
+};
 
-/** A step that was sent, with what was typed in its form. */
-export type Attempt = { step: RaffleStep; fields: Record<string, string> };
-
-export type Raffle = RaffleAccounts & {
-  /** One for the whole raffle. */
-  trace_id: string;
+/** What the service gives of a raffle to those who manage it. */
+export type Management = {
+  raffle_id: string;
+  raffle_code: string;
+  /** One for the whole raffle: its steps go with it. */
+  raffle_trace_id: string;
+  client_id: string;
   title: string;
+  status: string;
+  ticket_price: Money;
+  total_tickets: number;
+  gross_required: Money;
+  libox_fee: Money;
+  client_net: Money;
+  ends_at: string;
+  published_at: string | null;
+  prize: { prize_id: string; title: string; declared_value: Money };
+  valuation_id: string | null;
+  affidavit_accepted: boolean;
+  /** Byte for byte as they were sent: publishing compares them. */
+  terms: { content: string } | null;
+  minimum: Minimum | null;
+};
+
+/** `valuation` is also null for whoever may read the raffle and not its valuation. */
+export type Raffle = Management & { valuation: Valuation | null };
+
+export type RaffleSummary = {
+  raffle_id: string;
+  title: string;
+  status: string;
+  published_at: string | null;
+  total_tickets: number;
+  tickets_sold: number;
+};
+
+/** What a buyer may know of a raffle. */
+export type RaffleForSale = {
+  raffle_id: string;
+  raffle_code: string;
+  title: string;
+  status: string;
   prize_title: string;
-  declared_value: Money;
   ticket_price: Money;
   ends_at: string;
-  organizer: string;
-  /** The person who created it. */
-  owner: string;
-  status: RaffleStatus;
-  /** Byte for byte as they were sent: publishing compares them. */
-  terms?: string;
-  affidavit?: boolean;
-  valuation?: { id: string; band: string };
-  references?: Reference[];
-  decision?: { outcome: string; minimum: Minimum | null };
-  /** Kept before it is sent, and until there is an answer. Meanwhile it can only be sent as it was. */
-  attempt?: Attempt | null;
+  terms: string | null;
 };
+
+/** What waits to be done. The valuation takes two: approving the value and letting the raffle through. */
+const STAGES = ['terms', 'affidavit', 'submit', 'valuation', 'valuation_gate', 'legal', 'publish'] as const;
+export type Stage = (typeof STAGES)[number];
+/** What a person sends. Within the valuation, a price or the decision. */
+export type RaffleStep = Exclude<Stage, 'valuation'> | 'reference' | 'decision';
 
 export type Purchase = {
   rules?: boolean;
@@ -54,14 +86,10 @@ export type Purchase = {
 /** `lost`: nobody knows whether it was done. `unsent`: it never went out. Otherwise there is an answer. */
 export type Fate = 'lost' | 'unsent';
 
-/** What a step answers. `learned` goes over what was known, also when the step failed halfway. */
-export type StepResult<Known> = {
-  ok: boolean;
-  message: string;
-  code?: string;
-  fate?: Fate;
-  learned?: Partial<Known>;
-};
+export type StepResult = { ok: boolean; message: string; code?: string; fate?: Fate };
+
+/** `learned` goes over what was known, also when the step failed halfway. */
+export type PurchaseResult = StepResult & { learned?: Purchase };
 
 /** The attempt to keep once `now` was sent, when `before` was waiting for an answer. */
 export function attemptAfter<A, B>(fate: Fate | undefined, now: A, before: B): A | NonNullable<B> | null {
@@ -72,44 +100,82 @@ export function attemptAfter<A, B>(fate: Fate | undefined, now: A, before: B): A
 /** For a step that can be sent again as it was. */
 export const MAYBE_DONE = 'Algo falló, y puede que ya esté hecho. Vuelve a enviarlo: no se hará dos veces.';
 
+export const ALREADY_DONE = 'La respuesta no llegó a tiempo, pero el paso ya consta como hecho.';
+
 export const NOT_CHARGED = 'Algo falló, y todavía no se cobró nada. Vuelve a intentarlo.';
 
 /** The database gives the same raffle back to the same request, and refuses another with its address. */
 export const MAYBE_CREATED =
   'Algo falló, y puede que el sorteo ya exista. Vuelve a enviarlo sin cambiar nada.';
 
-const OUTCOME_APPROVED = 'APPROVED';
 /** The only band that the service can approve. */
 export const BAND_APPROVABLE = 'V1';
+export const OVER_THE_LIMIT = 'Este premio vale más de S/ 1,000 y hoy no se puede aprobar. Hay que crear otro sorteo.';
 
-export function currentStep({ status, terms, affidavit, decision, attempt }: Raffle): Stage | null {
+/** Why a value that was measured is not approved, if it is not. */
+export function whyNotApproved(outcome: string): string | null {
+  switch (outcome) {
+    case 'APPROVED':
+      return null;
+    case 'PENDING':
+      return 'El valor se aleja de los precios encontrados y pide otra firma, que todavía no se puede dar aquí. Hay que crear otro sorteo.';
+    case 'AUTO_REJECTED':
+      return 'La valoración se rechazó: el valor se aleja demasiado de los precios encontrados. Hay que crear otro sorteo.';
+    default:
+      return 'El valor del premio no se aprobó. Hay que crear otro sorteo.';
+  }
+}
+
+/** `null` also for a raffle that left the path. */
+export function currentStep({ status, terms, affidavit_accepted, valuation }: Raffle): Stage | null {
   switch (status) {
     case 'DRAFT':
-      // Publishing compares the text: until it is known which one the database has, nothing goes on.
-      if (terms === undefined || attempt?.step === 'terms') return 'terms';
-      return affidavit ? 'submit' : 'affidavit';
+      if (!terms) return 'terms';
+      return affidavit_accepted ? 'submit' : 'affidavit';
     case 'PENDING_VALUATION':
-      return decision?.outcome === OUTCOME_APPROVED ? 'valuation_gate' : 'valuation';
+      return valuation?.outcome === 'APPROVED' ? 'valuation_gate' : 'valuation';
     case 'PENDING_LEGAL':
       return 'legal';
     case 'PENDING_APPROVAL':
       return 'publish';
-    case 'ACTIVE':
+    default:
       return null;
   }
 }
 
 /** Why this raffle cannot go on, if it cannot. */
-export function deadEnd({ valuation, decision }: Raffle): string | null {
-  if (valuation && valuation.band !== BAND_APPROVABLE) {
-    return 'Este premio vale más de S/ 1,000 y hoy no se puede aprobar. Hay que crear otro sorteo.';
-  }
-  if (!decision || decision.outcome === OUTCOME_APPROVED) return null;
-  return decision.outcome === 'PENDING'
-    ? 'El valor se aleja de los precios encontrados y pide otra firma, que todavía no se puede dar aquí. Hay que crear otro sorteo.'
-    : 'La valoración se rechazó: el valor se aleja demasiado de los precios encontrados. Hay que crear otro sorteo.';
+export function deadEnd(raffle: Raffle): string | null {
+  const { valuation, published_at } = raffle;
+  if (published_at) return null;
+  if (currentStep(raffle) === null) return 'Desde aquí, este sorteo ya no puede seguir.';
+  if (!valuation) return null;
+  if (valuation.band !== BAND_APPROVABLE) return OVER_THE_LIMIT;
+  const isOpen = valuation.outcome === 'PENDING' && valuation.deviation_bp === null;
+  return isOpen ? null : whyNotApproved(valuation.outcome);
 }
 
+/** The browser writes the lines of a form with CRLF. What goes out has them as they were typed. */
+export const termsOf = (content: string) => content.replaceAll('\r\n', '\n');
+
+/** Whether what was sent is in the raffle that was read after it. */
+export function isDone(step: RaffleStep, raffle: Raffle, { content = '' }: { content?: string }): boolean {
+  switch (step) {
+    case 'terms':
+      return raffle.terms?.content === termsOf(content);
+    case 'affidavit':
+      return raffle.affidavit_accepted;
+    case 'reference':
+      // A price in the list may be another one.
+      return false;
+    default: {
+      const current = currentStep(raffle);
+      if (current === null) return raffle.published_at !== null;
+      return STAGES.indexOf(current) > STAGES.indexOf(step === 'decision' ? 'valuation' : step);
+    }
+  }
+}
+
+/** The steps of the staff. The others are for the owner. */
 const ROLES: Partial<Record<Stage, string>> = {
   valuation: 'Valoración',
   valuation_gate: 'Valoración',
@@ -117,10 +183,16 @@ const ROLES: Partial<Record<Stage, string>> = {
   publish: 'Moderación',
 };
 
-/** Who takes the step. Whether they may is for the service to say. */
-export function whoseTurn(stage: Stage, { owner }: Raffle, people: Person[]): Person | undefined {
-  const role = ROLES[stage];
-  return people.find((person) => (role ? person.role === role : person.id === owner));
+export const isForOwner = (stage: Stage) => !(stage in ROLES);
+
+/** Who of the staff takes the step. Whether they may is for the service to say. */
+export function whoseTurn(stage: Stage, people: Person[]): Person | undefined {
+  return isForOwner(stage) ? undefined : people.find(({ role }) => role === ROLES[stage]);
+}
+
+export function forSale(raffle: Management): RaffleForSale {
+  const { raffle_id, raffle_code, title, status, prize, ticket_price, ends_at, terms } = raffle;
+  return { raffle_id, raffle_code, title, status, prize_title: prize.title, ticket_price, ends_at, terms: terms?.content ?? null };
 }
 
 function pathOf<Id extends string>(labels: [Id, string][], current: Id | null): PathStep<Id>[] {
@@ -136,7 +208,7 @@ export type RafflePathId = 'draft' | Exclude<Stage, 'valuation_gate'>;
 
 export function rafflePath(raffle: Raffle): PathStep<RafflePathId>[] {
   const step = currentStep(raffle);
-  return pathOf(
+  const path = pathOf<RafflePathId>(
     [
       ['draft', 'Borrador creado'],
       ['terms', 'Bases'],
@@ -148,6 +220,9 @@ export function rafflePath(raffle: Raffle): PathStep<RafflePathId>[] {
     ],
     step === 'valuation_gate' ? 'valuation' : step,
   );
+  if (step !== null || raffle.published_at) return path;
+  // It left the path before being published, and nobody says where.
+  return path.map((one) => (one.id === 'draft' ? one : { ...one, state: 'todo' }));
 }
 
 export type PurchasePathId = 'identity' | 'rules' | 'reserve' | 'pay';

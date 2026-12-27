@@ -16,9 +16,9 @@ import {
   purchasePath,
   type Fate,
   type Purchase,
+  type PurchaseResult,
   type PurchaseStep,
-  type Raffle,
-  type StepResult,
+  type RaffleForSale,
 } from '@/lib/raffles/raffle';
 import { learnOfPurchase, type TabRaffle } from '@/lib/raffles/tab';
 import { AnswerTo, Checkbox, Details, focusNextStep, StepForm, takeDueFocus, TermsText, type Answer } from './step-parts';
@@ -42,13 +42,13 @@ export function PurchasePath({ raffle, person }: { raffle: TabRaffle; person: Pe
   const [answer, dispatch, pending] = useActionState(
     async (previous: Answer | null, { step, formData }: { step: PurchaseStep; formData: FormData }): Promise<Answer> => {
       // The answer can also be lost between the browser and the web.
-      const take = (next: PurchaseStep, sent: Purchase): Promise<StepResult<Purchase>> =>
+      const take = (next: PurchaseStep, sent: Purchase): Promise<PurchaseResult> =>
         takePurchaseStep(next, raffle, sent, formData).catch(() => ({
           ok: false,
           message: next === 'open' ? NOT_CHARGED : MAYBE_DONE,
           fate: 'lost' as Fate,
         }));
-      const answerWith = ({ ok, message, code }: StepResult<Purchase>) => ({
+      const answerWith = ({ ok, message, code }: PurchaseResult) => ({
         turn: (previous?.turn ?? 0) + 1,
         step,
         ok,
@@ -183,7 +183,7 @@ export function PurchasePath({ raffle, person }: { raffle: TabRaffle; person: Pe
 }
 
 /** How it ended. Money that came in without a ticket is said as it is. */
-function Settled({ raffle, purchase, again }: { raffle: Raffle; purchase: Purchase; again: () => void }) {
+function Settled({ raffle, purchase, again }: { raffle: RaffleForSale; purchase: Purchase; again: () => void }) {
   const { settled, order } = purchase;
   if (!settled || !order) return null;
   if (!settled.applied) {

@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { OrganizerSteps } from '@/components/organizers/organizer-steps';
 import { BackToList, ServiceFailure } from '@/components/organizers/page-parts';
 import { StatusBadge } from '@/components/organizers/status-badge';
-import { TabRaffles } from '@/components/raffles/raffle-view';
+import { OrganizerRaffles } from '@/components/raffles/organizer-raffles';
 import { buttonVariants } from '@/components/ui/button';
 import { fetchOrganizer } from '@/lib/organizers/api';
 import { clientStatusCopy, defaultExpiry, earliestExpiry, kybStatusCopy } from '@/lib/organizers/copy';
@@ -14,8 +14,9 @@ import { cn } from '@/lib/utils';
 /* Without the name: the title must not tell what the person may not see. */
 export const metadata: Metadata = { title: 'Organizador' };
 
-export default async function OrganizerPage({ params }: PageProps<'/organizadores/[id]'>) {
+export default async function OrganizerPage({ params, searchParams }: PageProps<'/organizadores/[id]'>) {
   const { id } = await params;
+  const { sorteos: cursor } = await searchParams;
   const current = await currentPerson();
   if (!current.ok) return <ServiceFailure message={current.message} />;
   const { person } = current.data;
@@ -63,7 +64,9 @@ export default async function OrganizerPage({ params }: PageProps<'/organizadore
           defaultExpiry={defaultExpiry(now)}
           earliestExpiry={earliestExpiry(now)}
         />
-        <TabRaffles organizer={organizer.client_id} />
+        {organizer.status !== 'PENDING_KYB' && (
+          <OrganizerRaffles actor={person.id} organizer={organizer.client_id} cursor={cursor?.toString()} />
+        )}
       </div>
     </div>
   );

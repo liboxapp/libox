@@ -45,16 +45,6 @@ export type RaffleDraft = {
   prize: { category: string; regime: string; title: string; description: string; declared_value: Money };
 };
 
-export type RaffleAccounts = {
-  raffle_id: string;
-  prize_id: string;
-  raffle_code: string;
-  gross_required: Money;
-  libox_fee: Money;
-  client_net: Money;
-  total_tickets: number;
-};
-
 type Call = {
   actor?: string;
   method?: 'GET' | 'POST';
@@ -140,7 +130,7 @@ export function approveKyb(actor: string, id: string, reason: string, expiresOn:
 }
 
 export function sendRaffleDraft(actor: string, draft: RaffleDraft) {
-  return request<RaffleAccounts & { trace_id: string }>('/raffles', { actor, method: 'POST', body: draft });
+  return request<{ raffle_id: string }>('/raffles', { actor, method: 'POST', body: draft });
 }
 
 export function activateOrganizer(actor: string, id: string, reason: string) {

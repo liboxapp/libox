@@ -15,13 +15,13 @@ import {
 import { ACTOR_COOKIE, actingPerson, currentPerson, SECTION_PATH, text } from '@/lib/organizers/local';
 import { centsOf, DRAFT_FIELDS, limaInstant, slugFrom, type DraftFields } from '@/lib/organizers/raffle-draft';
 import { maybeDone } from '@/lib/raffles/api';
-import { MAYBE_CREATED, type Raffle } from '@/lib/raffles/raffle';
+import { MAYBE_CREATED } from '@/lib/raffles/raffle';
 
 /* Every action starts by asking who acts, which refuses outside the local environment. */
 
 export type IdentityState = { ok: boolean; message: string } | null;
 export type SignUpState = { message: string; displayName: string } | null;
-export type RaffleState = { message: string; typed: DraftFields } | { created: Raffle } | null;
+export type RaffleState = { message: string; typed: DraftFields } | { created: string } | null;
 export type StepState = {
   step: string;
   ok: boolean;
@@ -113,10 +113,9 @@ export async function createRaffle(_previous: RaffleState, formData: FormData): 
   const endsAt = limaInstant(typed.ends_at);
   if (!endsAt) return { message: 'Escribe la fecha y la hora del fin de la venta.', typed };
 
-  const organizer = text(formData, 'organizer');
   const slug = typed.slug || slugFrom(typed.title);
   const result = await sendRaffleDraft(acting.person.id, {
-    client_id: organizer,
+    client_id: text(formData, 'organizer'),
     title: typed.title,
     slug,
     target_net: targetNet,
@@ -136,19 +135,8 @@ export async function createRaffle(_previous: RaffleState, formData: FormData): 
     // Only then does the person need to see an address that came from the title.
     return { message: result.message, typed: result.code === CODE_SLUG_TAKEN ? { ...typed, slug } : typed };
   }
-  return {
-    created: {
-      ...result.data,
-      title: typed.title,
-      prize_title: typed.prize_title,
-      declared_value: declaredValue,
-      ticket_price: ticketPrice,
-      ends_at: endsAt,
-      organizer,
-      owner: acting.person.id,
-      status: 'DRAFT',
-    },
-  };
+  refresh();
+  return { created: result.data.raffle_id };
 }
 
 /** Takes one step of the path. Whether the person may take it is for the service to say. */

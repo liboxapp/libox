@@ -33,7 +33,14 @@ const RAFFLE_STATUS = new Map<string, StatusCopy>([
   ['PENDING_VALUATION', { text: 'En valoración', tone: 'waiting' }],
   ['PENDING_LEGAL', { text: 'En revisión legal', tone: 'waiting' }],
   ['PENDING_APPROVAL', { text: 'Por publicar', tone: 'waiting' }],
+  ['SCHEDULED', { text: 'Programado', tone: 'waiting' }],
   ['ACTIVE', { text: 'A la venta', tone: 'good' }],
+  ['PAUSED', { text: 'En pausa', tone: 'waiting' }],
+  ['SUSPENDED_MARKET', { text: 'Suspendido', tone: 'bad' }],
+  ['SOLD_OUT', { text: 'Agotado', tone: 'good' }],
+  ['ENDED_TIME', { text: 'Venta terminada', tone: 'neutral' }],
+  ['CANCELLED', { text: 'Cancelado', tone: 'bad' }],
+  ['REJECTED', { text: 'Rechazado', tone: 'bad' }],
 ]);
 
 export function raffleStatusCopy(status: string): StatusCopy {
@@ -47,6 +54,16 @@ export function personLabel({ name, role }: { name: string; role: string }): str
 /** The page of a raffle, whoever acts. */
 export function rafflePage(id: string): string {
   return `${SECTION_PATH}/sorteos/${encodeURIComponent(id)}`;
+}
+
+export function purchasePage(id: string): string {
+  return `${rafflePage(id)}/comprar`;
+}
+
+/** The raffles in the page of their organizer, from the last one or from a cursor. */
+export function organizerRaffles(organizer: string, cursor?: string): string {
+  const page = cursor ? `?sorteos=${encodeURIComponent(cursor)}` : '';
+  return `${SECTION_PATH}/${encodeURIComponent(organizer)}${page}#sorteos`;
 }
 
 export type StepId = 'signup' | 'submit' | 'approve' | 'activate';

@@ -1,14 +1,16 @@
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { takePurchaseStep, takeRaffleStep } from '@/app/organizadores/sorteos/actions';
-import type { Purchase, Raffle, RaffleStep } from '@/lib/raffles/raffle';
+import type { Purchase, Raffle, RaffleStep, Valuation } from '@/lib/raffles/raffle';
 
-const { jar, request } = vi.hoisted(() => ({
+const { jar, request, revalidatePath } = vi.hoisted(() => ({
   jar: { get: vi.fn(), set: vi.fn() },
   request: { host: '' },
+  revalidatePath: vi.fn(),
 }));
 
 vi.mock('next/headers', () => ({ cookies: async () => jar, headers: async () => new Headers(request) }));
+vi.mock('next/cache', () => ({ revalidatePath }));
 vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('NOT_FOUND');
@@ -25,11 +27,16 @@ const pen = (amount: string) => ({ amount, currency: 'PEN' });
 const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
 
 const RAFFLE: Raffle = {
-  raffle_id: 'r1', prize_id: 'p1', raffle_code: 'LBX-202612-AB12C', trace_id: 'trace-of-the-raffle',
-  gross_required: pen('100000'), libox_fee: pen('20000'), client_net: pen('80000'), total_tickets: 100,
-  title: 'Sorteo de una bicicleta', prize_title: 'Bicicleta', declared_value: pen('50000'), ticket_price: pen('1000'),
-  ends_at: '2027-01-05T18:00:00-05:00', organizer: 'c1', owner: JULIA, status: 'DRAFT',
+  raffle_id: 'r1', raffle_code: 'LBX-202612-AB12C', raffle_trace_id: 'trace-of-the-raffle', client_id: 'c1', title: 'Sorteo de una bicicleta',
+  gross_required: pen('100000'), libox_fee: pen('20000'), client_net: pen('80000'), total_tickets: 100, ticket_price: pen('1000'),
+  ends_at: '2027-01-05T23:00:00Z', published_at: null, status: 'DRAFT', affidavit_accepted: false, terms: null, minimum: null,
+  prize: { prize_id: 'p1', title: 'Bicicleta', declared_value: pen('50000') }, valuation_id: null, valuation: null,
 };
+const VALUATION: Valuation = { valuation_id: 'v1', band: 'V1', outcome: 'PENDING', deviation_bp: null, references: [] };
+
+/** What the service reads of a raffle: its valuation is another read. */
+const read = ({ valuation, ...management }: Raffle): [number, unknown][] =>
+  [[200, { ...management, valuation_id: valuation?.valuation_id ?? null }], ...(valuation ? [[200, valuation] as [number, unknown]] : [])];
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -103,193 +110,168 @@ describe('who may ask', () => {
   });
 });
 
-describe('preparing a raffle', () => {
-  it('sends the terms and remembers the very text it sent, whatever the browser does to its lines', async () => {
+describe('taking a step', () => {
+  const page = () => revalidatePath.mock.calls;
+
+  it('sends the terms with the lines as they were written, whatever the browser does to them', async () => {
     answers([201, { terms_id: 'x' }]);
 
     const result = await takeRaffleStep('terms', RAFFLE, form({ content: 'Bases.\r\nEntrega en Lima.  \r\n' }));
 
-    const content = 'Bases.\nEntrega en Lima.  \n';
     expect(sent()).toEqual([{
-      path: '/raffles/r1/terms', body: { content, template_version_id: TERMS_TEMPLATE }, actor: JULIA,
+      path: '/raffles/r1/terms', body: { content: 'Bases.\nEntrega en Lima.  \n', template_version_id: TERMS_TEMPLATE }, actor: JULIA,
       trace: 'trace-of-the-raffle', key: null,
     }]);
-    expect(result).toEqual({ ok: true, message: expect.any(String), learned: { terms: content } });
+    expect(result).toEqual({ ok: true, message: 'Guardaste las bases.' });
   });
 
   it('signs the affidavit for this raffle, and only when it is accepted', async () => {
     answers();
     expect(await takeRaffleStep('affidavit', RAFFLE, form())).toMatchObject({ ok: false, message: expect.stringContaining('casilla') });
     expect(sent()).toEqual([]);
+    expect(page()).toEqual([]);
 
     fetchMock.mockReset();
     answers([201, { acceptance_id: 'x' }]);
-    expect(await takeRaffleStep('affidavit', RAFFLE, form({ accepted: 'on' }))).toMatchObject({ ok: true, learned: { affidavit: true } });
+    expect(await takeRaffleStep('affidavit', RAFFLE, form({ accepted: 'on' }))).toMatchObject({ ok: true });
     expect(sent()).toMatchObject([{
       path: '/legal/acceptances',
       body: { client_id: 'c1', document_version_id: TITLE_AFFIDAVIT, evidence_hash: sha256(TITLE_AFFIDAVIT), scope_raffle_id: 'r1' },
     }]);
   });
 
-  it.each<[RaffleStep, string, object, string]>([
-    ['submit', '/raffles/r1/submit', {}, 'PENDING_VALUATION'],
-    ['valuation_gate', '/raffles/r1/valuation-gate/decisions', { outcome: 'PASSED' }, 'PENDING_LEGAL'],
-    ['legal', '/raffles/r1/legal-gate/decisions', { outcome: 'PASSED' }, 'PENDING_APPROVAL'],
-  ])('%s moves the raffle on, and keeps the status it was given', async (step, path, body, status) => {
-    answers([200, { status }]);
+  it.each<[RaffleStep, string, object]>([
+    ['submit', '/raffles/r1/submit', {}],
+    ['valuation_gate', '/raffles/r1/valuation-gate/decisions', { outcome: 'PASSED' }],
+    ['legal', '/raffles/r1/legal-gate/decisions', { outcome: 'PASSED' }],
+  ])('%s moves the raffle on, and reads the page again', async (step, path, body) => {
+    answers([200, { status: 'NEXT' }]);
 
-    expect(await takeRaffleStep(step, RAFFLE, form())).toMatchObject({ ok: true, learned: { status } });
+    expect(await takeRaffleStep(step, RAFFLE, form())).toMatchObject({ ok: true });
     expect(sent()).toMatchObject([{ path, body }]);
+    expect(page()).toEqual([['/organizadores', 'layout']]);
   });
 
-  it('publishes with the terms and the minimum it was given, untouched', async () => {
+  it('publishes with the terms and the minimum that the page showed, untouched', async () => {
     const minimum = { tickets: 63, amount: pen('62500') };
     answers([201, { status: 'ACTIVE' }]);
 
-    const raffle = { ...RAFFLE, terms: 'Bases  \n', decision: { outcome: 'APPROVED', minimum } };
-    expect(await takeRaffleStep('publish', raffle, form())).toMatchObject({ ok: true, learned: { status: 'ACTIVE' } });
+    expect(await takeRaffleStep('publish', { ...RAFFLE, terms: { content: 'Bases  \n' }, minimum }, form())).toMatchObject({ ok: true });
     expect(sent()).toMatchObject([{
       path: '/raffles/r1/moderation/decisions', body: { outcome: 'APPROVE_IMMEDIATE', terms: 'Bases  \n', minimum },
     }]);
   });
 });
 
-describe('an answer that is lost', () => {
-  const moved = rejection(409, 'ERR_RAFFLE_INVALID_TRANSITION');
-  const attempt = (step: RaffleStep) => ({ step, fields: {} });
+describe('a step that did not go well', () => {
+  const lose: Record<string, () => void> = {
+    'there is no answer': () => fetchMock.mockRejectedValueOnce(new Error('timeout')),
+    'the service broke': () => fetchMock.mockResolvedValueOnce(Response.json(rejection(500, 'ERR_INTERNAL')[1], { status: 500 })),
+    'the answer came cut': () => fetchMock.mockResolvedValueOnce(new Response('{"stat', { status: 200 })),
+  };
+  const nowReads = (raffle: Raffle) => {
+    for (const [status, body] of read(raffle)) fetchMock.mockResolvedValueOnce(Response.json(body, { status }));
+  };
 
-  it.each<[string, () => void]>([
-    ['there is no answer', () => fetchMock.mockRejectedValueOnce(new Error('timeout'))],
-    ['the service broke', () => fetchMock.mockResolvedValueOnce(Response.json(rejection(500, 'ERR_INTERNAL')[1], { status: 500 }))],
-    ['the answer came cut', () => fetchMock.mockResolvedValueOnce(new Response('{"stat', { status: 200 }))],
-  ])('may have been done when %s, and is said so', async (_name, lose) => {
+  it.each(Object.keys(lose))('counts as done when %s and the database has it', async (how) => {
     answers();
-    lose();
+    lose[how]();
+    nowReads({ ...RAFFLE, status: 'PENDING_VALUATION' });
 
-    expect(await takeRaffleStep('submit', RAFFLE, form())).toMatchObject({
-      ok: false, fate: 'lost', message: expect.stringContaining('puede que ya esté hecho'),
-    });
+    expect(await takeRaffleStep('submit', RAFFLE, form())).toMatchObject({ ok: true, message: expect.stringContaining('ya consta como hecho') });
+    expect(revalidatePath).toHaveBeenCalledOnce();
   });
 
-  it.each([rejection(409, 'ERR_CONFLICT'), rejection(503, 'ERR_MARKET_SUSPENDED')])('is not one that refuses with %i', async (...answer) => {
-    answers(answer);
+  it('is asked for again when there is no answer and the database does not have it', async () => {
+    answers();
+    lose['there is no answer']();
+    nowReads(RAFFLE);
 
-    const result = await takeRaffleStep('submit', RAFFLE, form());
-    expect(result).toMatchObject({ ok: false, message: 'No se puede.' });
-    expect(result.fate).toBeUndefined();
+    expect(await takeRaffleStep('terms', RAFFLE, form({ content: 'Bases' }))).toMatchObject({ ok: false, message: expect.stringContaining('Vuelve a enviarlo') });
+    expect(revalidatePath).toHaveBeenCalledOnce();
   });
 
-  it('is not one that never went out', async () => {
-    fetchMock.mockRejectedValueOnce(new Error('the service is down'));
+  it('leaves the page alone, with what was typed, when the service cannot be read either', async () => {
+    answers();
+    lose['there is no answer']();
+    lose['there is no answer']();
+
+    expect(await takeRaffleStep('terms', RAFFLE, form({ content: 'Bases' }))).toMatchObject({ ok: false, message: expect.stringContaining('puede que ya esté hecho') });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('counts as done when it is refused because it was already made', async () => {
+    answers(rejection(409, 'ERR_RAFFLE_INVALID_TRANSITION'), ...read({ ...RAFFLE, status: 'PENDING_LEGAL', valuation: { ...VALUATION, outcome: 'APPROVED' } }));
+
+    expect(await takeRaffleStep('submit', RAFFLE, form())).toMatchObject({ ok: true, message: expect.stringContaining('ya consta como hecho') });
+  });
+
+  it.each([rejection(409, 'ERR_CONFLICT'), rejection(503, 'ERR_MARKET_SUSPENDED')])('says why when it is refused with %i', async (...answer) => {
+    answers(answer, ...read(RAFFLE));
+
+    expect(await takeRaffleStep('submit', RAFFLE, form())).toEqual({ ok: false, code: expect.any(String), message: 'No se puede.' });
+    expect(revalidatePath).toHaveBeenCalledOnce();
+  });
+
+  it('never went out when nobody knows who acts', async () => {
+    lose['there is no answer']();
 
     expect(await takeRaffleStep('submit', RAFFLE, form())).toMatchObject({ ok: false, fate: 'unsent' });
-  });
-
-  it('counts as done when the raffle has moved since', async () => {
-    answers(moved);
-
-    expect(await takeRaffleStep('submit', { ...RAFFLE, attempt: attempt('submit') }, form())).toEqual({
-      ok: true, message: expect.any(String), learned: { status: 'PENDING_VALUATION' },
-    });
-  });
-
-  it.each([['nothing was lost', undefined], ['it was the answer of another step', attempt('legal')]])(
-    'is not made up when %s', async (_name, before) => {
-      answers(moved);
-
-      const result = await takeRaffleStep('submit', { ...RAFFLE, attempt: before }, form());
-      expect(result).toMatchObject({ ok: false, code: 'ERR_RAFFLE_INVALID_TRANSITION', message: 'No se puede.' });
-      expect(result.learned).toBeUndefined();
-    },
-  );
-
-  it.each(['ERR_MARKET_SUSPENDED', 'ERR_RAFFLE_ORGANIZER_NOT_ACTIVE'])(
-    'leaves the terms in doubt when sending them again is refused with %s', async (code) => {
-      // It refuses before looking at the text: the first time may have got through.
-      const content = { content: 'Bases' };
-      answers(rejection(409, code));
-      expect(await takeRaffleStep('terms', { ...RAFFLE, attempt: { step: 'terms', fields: content } }, form(content)))
-        .toMatchObject({ ok: false, fate: 'lost', message: 'No se puede.' });
-
-      fetchMock.mockReset();
-      answers(rejection(409, code));
-      expect((await takeRaffleStep('terms', RAFFLE, form(content))).fate).toBeUndefined();
-    },
-  );
-
-  it('does not tell to write the terms of a raffle that was already sent', async () => {
-    answers(rejection(409, 'ERR_OPER_STATE'));
-
-    expect(await takeRaffleStep('terms', RAFFLE, form({ content: 'Bases' }))).toMatchObject({
-      ok: false, message: expect.stringContaining('ya se envió a revisión'),
-    });
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 });
 
 describe('the valuation', () => {
   const PRICE = { source_name: 'Comercio uno', source_url: 'https://uno.test/bici', price: '1,250.50', captured_on: '2026-12-27' };
-  const valuation = { id: 'v1', band: 'V1' };
+  const valued = { ...RAFFLE, status: 'PENDING_VALUATION', valuation: VALUATION };
 
   it('opens with the first price', async () => {
     answers([201, { valuation_id: 'v1', band: 'V1' }], [201, { reference_id: 'x1' }]);
 
-    const result = await takeRaffleStep('reference', RAFFLE, form(PRICE));
-
+    expect(await takeRaffleStep('reference', { ...valued, valuation: null }, form(PRICE))).toEqual({ ok: true, message: 'Precio añadido.' });
     expect(sent()).toMatchObject([
       { path: '/prizes/p1/valuations' },
       { path: '/valuations/v1/references', body: { ...PRICE, price: pen('125050') } },
     ]);
-    expect(result).toMatchObject({
-      ok: true, learned: { valuation, references: [{ id: 'x1', source_name: 'Comercio uno', price: pen('125050') }] },
-    });
   });
 
-  it('keeps the valuation it opened when the price is refused', async () => {
-    answers([201, { valuation_id: 'v1', band: 'V1' }], rejection(400, 'ERR_REQUEST_INVALID'));
-
-    expect(await takeRaffleStep('reference', RAFFLE, form(PRICE))).toMatchObject({ ok: false, message: 'No se puede.', learned: { valuation } });
-  });
-
-  it('does not open it again, and does not count the same price twice', async () => {
-    const first = { id: 'x1', source_name: 'Comercio uno', price: pen('125050') };
+  it('does not open it again', async () => {
     answers([201, { reference_id: 'x1' }]);
 
-    const result = await takeRaffleStep('reference', { ...RAFFLE, valuation, references: [first] }, form(PRICE));
-
-    expect(sent()).toHaveLength(1);
-    expect(result.learned).toMatchObject({ references: [first] });
+    await takeRaffleStep('reference', valued, form(PRICE));
+    expect(sent()).toMatchObject([{ path: '/valuations/v1/references' }]);
   });
 
-  it('adds no price to a prize that cannot be approved', async () => {
+  it('adds no price to a prize that cannot be approved, and shows it', async () => {
     answers([201, { valuation_id: 'v1', band: 'V2' }]);
 
-    expect(await takeRaffleStep('reference', RAFFLE, form(PRICE))).toMatchObject({ ok: false, learned: { valuation: { id: 'v1', band: 'V2' } } });
+    expect(await takeRaffleStep('reference', { ...valued, valuation: null }, form(PRICE))).toMatchObject({ ok: false, message: expect.stringContaining('S/ 1,000') });
     expect(sent()).toHaveLength(1);
+    expect(revalidatePath).toHaveBeenCalledOnce();
   });
 
   it('asks again for a price that can be read in two ways', async () => {
     answers();
-    expect(await takeRaffleStep('reference', RAFFLE, form({ ...PRICE, price: '1.250' }))).toMatchObject({ ok: false, message: expect.stringContaining('el precio') });
+    expect(await takeRaffleStep('reference', valued, form({ ...PRICE, price: '1.250' }))).toMatchObject({ ok: false, message: expect.stringContaining('el precio') });
     expect(sent()).toEqual([]);
   });
 
-  const valued = { ...RAFFLE, valuation };
   const DECISION = { approved_value: '500', reason: 'Precio contrastado en dos comercios' };
 
-  it('approves the value, and keeps the minimum for publishing', async () => {
-    const minimum = { tickets: 63, amount: pen('62500') };
-    answers([201, { outcome: 'APPROVED', minimum }]);
+  it('approves the value', async () => {
+    answers([201, { outcome: 'APPROVED' }]);
 
-    expect(await takeRaffleStep('decision', valued, form(DECISION))).toMatchObject({ ok: true, learned: { decision: { outcome: 'APPROVED', minimum } } });
+    expect(await takeRaffleStep('decision', valued, form(DECISION))).toMatchObject({ ok: true });
     expect(sent()).toMatchObject([{
       path: '/valuations/v1/decisions', body: { outcome: 'APPROVED', approved_value: pen('50000'), reason: DECISION.reason },
     }]);
   });
 
-  it.each(['PENDING', 'AUTO_REJECTED'])('does not call an answer of %s a success', async (outcome) => {
-    answers([201, { outcome, minimum: null }]);
+  it.each(['PENDING', 'AUTO_REJECTED'])('does not call an answer of %s a success, and reads the page again', async (outcome) => {
+    answers([201, { outcome }]);
 
-    expect(await takeRaffleStep('decision', valued, form(DECISION))).toMatchObject({ ok: false, learned: { decision: { outcome, minimum: null } } });
+    expect(await takeRaffleStep('decision', valued, form(DECISION))).toMatchObject({ ok: false });
+    expect(revalidatePath).toHaveBeenCalledOnce();
   });
 
   it('asks before approving less than what was declared', async () => {
@@ -298,7 +280,7 @@ describe('the valuation', () => {
     expect(sent()).toEqual([]);
 
     fetchMock.mockReset();
-    answers([201, { outcome: 'APPROVED', minimum: null }]);
+    answers([201, { outcome: 'APPROVED' }]);
     await takeRaffleStep('decision', valued, form({ ...DECISION, approved_value: '499.99', confirm_lower: '499.99' }));
     expect(sent()).toMatchObject([{ body: { approved_value: pen('49999') } }]);
   });

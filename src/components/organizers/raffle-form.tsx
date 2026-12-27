@@ -7,12 +7,11 @@ import { createRaffle, type RaffleState } from '@/app/organizadores/actions';
 import { rafflePage } from '@/lib/organizers/copy';
 import { DRAFT_FIELDS, type DraftFields } from '@/lib/organizers/raffle-draft';
 import { MAYBE_CREATED } from '@/lib/raffles/raffle';
-import { keepRaffle } from '@/lib/raffles/tab';
 import { cn } from '@/lib/utils';
 import { controlClass, Field, MoneyField, Notice, SubmitButton, TextField } from './form-parts';
 import { ShownActorField } from './shown-actor';
 
-/** Once the raffle exists, the tab keeps it and its own page takes over. */
+/** Once the raffle exists, its own page takes over. */
 export function RaffleForm({ organizer, saleEnd }: { organizer: string; saleEnd: string }) {
   const router = useRouter();
   const [state, action] = useActionState(async (previous: RaffleState, formData: FormData) => {
@@ -22,9 +21,8 @@ export function RaffleForm({ organizer, saleEnd }: { organizer: string; saleEnd:
       typed: Object.fromEntries(DRAFT_FIELDS.map((name) => [name, String(formData.get(name) ?? '')])) as DraftFields,
     }));
     if (next && 'created' in next) {
-      keepRaffle(next.created);
       // Going back leads to the organizer, and not to a form that was already sent.
-      router.replace(rafflePage(next.created.raffle_id));
+      router.replace(rafflePage(next.created));
     }
     return next;
   }, null);
