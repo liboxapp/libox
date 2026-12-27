@@ -2,7 +2,7 @@
 title: MVP1 — qué quedó fuera
 status: borrador
 tags: [mvp1, pendientes]
-updated: 2026-12-26
+updated: 2026-12-27
 description: Lo que MVP1 no hace todavía, qué le falta a cada cosa y de quién depende.
 ---
 
@@ -14,8 +14,8 @@ para que lo use alguien de verdad.
 | Qué falta | Qué necesita | De quién depende |
 |---|---|---|
 | **Titular por el servicio.** La cuenta viene de la semilla; el servicio solo la hace titular al dar de alta | Una operación de alta de cuenta y su ruta | Diego: módulo de identidad |
-| **Pantallas del sorteo.** Solo la de crearlo. Bases, valoración, revisiones, publicación y compra van por el servicio | Decidir quién las hace, por la superficie de Adrián | Diego y Adrián |
-| **Consultas del sorteo.** La aplicación no puede leer sorteos, premios, valoraciones, órdenes, cobros ni boletos: no hay lista, ficha ni «mis boletos» | Vistas u operaciones de lectura | Diego: base |
+| **Consultas del sorteo.** La aplicación no puede leer sorteos, premios, valoraciones, órdenes, cobros ni boletos: no hay lista, número de boleto ni «mis boletos». La pantalla sigue un sorteo solo en la pestaña que lo creó | Vistas u operaciones de lectura | Diego: base |
+| **Textos legales.** El reglamento, la declaración jurada y la plantilla de las bases son de ensayo: se aceptan sin leer un texto `[LEGAL→ABOGADO]` | El texto de cada uno y una operación que diga qué versión mostrar | El abogado y Diego |
 | **Cobro.** El aviso del proveedor lo hace una ruta local | Contrato con el proveedor y su webhook autenticado | Diego |
 | **Dinero sin boleto.** Si entra un cobro con el mercado suspendido, consta el dinero y no se emite boleto. Queda como error en el registro del servicio | Quién lo mira y cómo se devuelve | Diego y Adrián |
 | **Premios de más de S/ 1.000.** La base los rechaza al aprobarlos | Las bandas siguientes de valoración | Diego: módulo de valoración |
@@ -24,7 +24,6 @@ para que lo use alguien de verdad.
 | **Cifrado.** Los campos cifrados llevan un byte de prueba | Un KMS y quién guarda las claves | Diego |
 | **Idempotencia.** Dos envíos del expediente a la vez pueden dejar dos expedientes | Código de una zona sin generación asistida | Diego, a mano |
 | **Contrato V22.** Seis huecos en el [organizador](../superpowers/specs/2026-12-26-mvp1-organizador-design.md#huecos-del-contrato-v22) y cuatro en el [sorteo](../superpowers/specs/2026-12-26-mvp1-sorteo-design.md#huecos-del-contrato-v22) | Una versión nueva del contrato | Diego y Adrián |
-| **Superficie de Adrián.** AD-12 cubre parte de estas pantallas y él tiene un cliente tipado sobre el contrato | Decidir cuál se queda; aquí no se tocó lo suyo | Diego y Adrián |
 | **Esquema.** La base se arma con carpetas que no están en el repositorio, así que esto solo arranca donde estén | Integrar el esquema como migraciones | Diego: D1 |
 | **Despliegue** | Lo anterior, y subir Next.js (abajo) | Diego |
 
@@ -39,6 +38,8 @@ publicada es la 16.5.3.
 
 ## Lo que las pruebas no cubren
 
+- La respuesta perdida al abrir el cobro: su referencia no se recupera. La pantalla ofrece empezar otra
+  compra, y eso solo se prueba con el servicio simulado.
 - Un aviso de cobro sobre un pago devuelto, cancelado o en disputa: ninguna operación de hoy lleva un pago
   a esos estados. Lo que queda en el registro se prueba con el rechazo simulado.
 - Una arista apagada de verdad: ninguna prueba apaga aristas. El registro del defecto se prueba con
