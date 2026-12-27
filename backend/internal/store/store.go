@@ -1,0 +1,169 @@
+// Package store is what every aggregate shares to talk to the database: one transaction as
+// libox_app, its rejections as stable codes and the report of a broken state machine.
+package store
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"regexp"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+const (
+	// Market is the only market of MVP1.
+	Market = "PE"
+
+	CodeNotFound  = "ERR_RESOURCE_NOT_FOUND"
+	CodeForbidden = "ERR_RBAC_FORBIDDEN"
+
+	maxAttempts   = 3
+	reportTimeout = 5 * time.Second
+
+	sqlStateRaised = "P0001"
+	sqlStateGuard  = "LBG01"
+	sqlStateUnique = "23505"
+)
+
+var codePattern = regexp.MustCompile(`^ERR_[A-Z0-9_]+`)
+
+// repeatable are the failures that the same transaction, run again, can get past.
+var repeatable = map[string]bool{
+	"40P01": true, // deadlock
+	"55P03": true, // a lock did not come in time
+	"40001": true, // serialization
+}
+
+// systemDefects are the rejections that mean the state machine is wrong, not the request.
+var systemDefects = map[string]bool{
+	"ERR_GUARD_EDGE_DISABLED":     true,
+	"ERR_GUARD_UNKNOWN_PREDICATE": true,
+	"ERR_GUARD_INVALID_INPUT":     true,
+	"ERR_GUARD_EVALUATION_FAILED": true,
+}
+
+// Actor is the person who acts. Subrole is empty for anybody who does not work at Libox.
+type Actor struct {
+	ID      string
+	Subrole string
+}
+
+// IsStaff reports whether the actor works at Libox.
+func (a Actor) IsStaff() bool { return a.Subrole != "" }
+
+// Error is a rejection with a stable code (ERR_...). Cause is for the log, never for the user.
+type Error struct {
+	Code  string
+	Cause error
+}
+
+func (e *Error) Error() string {
+	if e.Cause == nil {
+		return e.Code
+	}
+	return e.Code + ": " + e.Cause.Error()
+}
+
+func (e *Error) Unwrap() error { return e.Cause }
+
+// HasCode reports whether err is a rejection with that code.
+func HasCode(err error, code string) bool {
+	var rejection *Error
+	return errors.As(err, &rejection) && rejection.Code == code
+}
+
+// OrNotFound translates a query that found no row.
+func OrNotFound(err error) error {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return &Error{Code: CodeNotFound}
+	}
+	return err
+}
+
+// NullIfEmpty is how an optional text reaches the database.
+func NullIfEmpty(text string) *string {
+	if text == "" {
+		return nil
+	}
+	return &text
+}
+
+// DB runs transactions as libox_app. Uniques gives a code to the unique constraints that a person
+// can break, by constraint name.
+type DB struct {
+	Pool    *pgxpool.Pool
+	Logger  *slog.Logger
+	Uniques map[string]string
+}
+
+// InTx runs work in one transaction as libox_app. A deadlock undoes all of it, so all of it is
+// repeated: work must leave nothing behind outside the database that a second run would spoil.
+func (db *DB) InTx(ctx context.Context, work func(pgx.Tx) error) error {
+	var err error
+	for attempt := 1; attempt <= maxAttempts; attempt++ {
+		err = pgx.BeginTxFunc(ctx, db.Pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(ctx, "SET LOCAL ROLE libox_app"); err != nil {
+				return err
+			}
+			return work(tx)
+		})
+		var raised *pgconn.PgError
+		if !errors.As(err, &raised) || !repeatable[raised.Code] {
+			break
+		}
+		db.Logger.Warn("transaction undone by the database", "attempt", attempt, "sqlstate", raised.Code)
+	}
+	return db.coded(err)
+}
+
+// coded turns what the database rejected on purpose into an *Error. The rest stays as it is.
+func (db *DB) coded(err error) error {
+	var raised *pgconn.PgError
+	if !errors.As(err, &raised) {
+		return err
+	}
+	switch raised.Code {
+	case sqlStateRaised, sqlStateGuard:
+		if code := codePattern.FindString(raised.Message); code != "" {
+			return &Error{Code: code, Cause: err}
+		}
+	case sqlStateUnique:
+		if code := db.Uniques[raised.ConstraintName]; code != "" {
+			return &Error{Code: code, Cause: err}
+		}
+	}
+	return err
+}
+
+// Transition is one move of the state machine, for its report.
+type Transition struct {
+	Entity  string
+	ID      string
+	Trigger string
+	Actor   Actor
+	TraceID string
+}
+
+// ReportDefect leaves a trace of a rejection that means the state machine itself is at fault, and
+// does nothing with an ordinary one. It needs a transaction of its own, because the one that failed
+// is undone. The request may be gone by now, and the defect is written anyway.
+func (db *DB) ReportDefect(ctx context.Context, rejection error, move Transition) {
+	var defect *Error
+	if !errors.As(rejection, &defect) || !systemDefects[defect.Code] {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), reportTimeout)
+	defer cancel()
+	err := db.InTx(ctx, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `SELECT fsm_report_defect($1, $2, $3, $4, $5, $1, $6, $7, $8)`,
+			defect.Code, move.Entity, move.ID, move.Trigger, Market, move.Actor.ID, NullIfEmpty(move.Actor.Subrole), move.TraceID)
+		return err
+	})
+	if err != nil {
+		db.Logger.Error("defect not reported", "trace_id", move.TraceID, "code", defect.Code, "cause", err.Error())
+	}
+}
