@@ -54,7 +54,8 @@ aplicación, y contraste comprobado por una prueba.
    ninguna quite el foco común. Para saber si una clase existe, se lo pregunta a Tailwind.
 
 No ve lo que solo se sabe con la página pintada: por ejemplo, un texto atenuado dentro de una caja gris
-escrita en otro componente.
+escrita en otro componente. Tampoco un estilo que llegue por otra vía, como un módulo CSS o una
+propiedad que no se llame `className`.
 
 ## Qué falta
 

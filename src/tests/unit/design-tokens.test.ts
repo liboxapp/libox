@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { compile } from 'tailwindcss';
 import { describe, expect, it } from 'vitest';
@@ -21,11 +22,13 @@ const SHEETS: Record<string, string> = {
   'tw-animate-css': 'tw-animate-css/dist/tw-animate.css',
   'shadcn/tailwind.css': 'shadcn/dist/tailwind.css',
 };
+/* Where they are installed: in a worktree, it can be a folder further up. */
+const MODULES = path.resolve(createRequire(__filename).resolve('tailwindcss/package.json'), '../..');
 const tailwind = await compile(readFileSync(path.join(ROOT, 'src/app/globals.css'), 'utf8'), {
   loadStylesheet: async (id, base) => ({
     path: id,
     base,
-    content: readFileSync(path.join(ROOT, 'node_modules', SHEETS[id]), 'utf8'),
+    content: readFileSync(path.join(MODULES, SHEETS[id]), 'utf8'),
   }),
 });
 const known = new Map<string, boolean>();
@@ -37,7 +40,7 @@ function exists(name: string) {
 
 /** What a property is declared as, the nth time. The desktop scale is the second time of each size. */
 const declared = (name: string, nth = 0) =>
-  [...CSS.matchAll(new RegExp(`(?<![\\w-])${name}:\\s*([^;]+);`, 'g'))][nth]?.[1].trim();
+  [...CSS.matchAll(new RegExp(`(?<![\\w-])${name}:\\s*([^;}]+)`, 'g'))][nth]?.[1].trim();
 
 /** Follows `var(--x)` down to the value. */
 function resolved(name: string): string {
@@ -52,7 +55,7 @@ const rule = (opening: RegExp) => new RegExp(`${opening.source}\\s*\\{([^{}]*)\\
 
 /** What a property is inside a rule, followed down to the value. */
 function within(body: string, name: string) {
-  const value = new RegExp(`(?<![\\w-])${name}:\\s*([^;]+);`).exec(body)?.[1].trim();
+  const value = new RegExp(`(?<![\\w-])${name}:\\s*([^;}]+)`).exec(body)?.[1].trim();
   const next = /^var\((--[\w-]+)\)$/.exec(value ?? '')?.[1];
   return next ? resolved(next) : value;
 }
@@ -136,20 +139,43 @@ describe('the colors are the ones of the design system', () => {
 
 describe('the stylesheet says nothing else', () => {
   const scale = Object.keys(L4.typography.scale).map((name) => `--text-${kebab(name)}`);
-  const declarations = [...CSS.matchAll(/(?<![\w-])([\w-]+):\s*([^;{}]+);/g)].map(([, name, value]) => ({ name, value }));
+  const declarations = [...CSS.matchAll(/(?<![\w-])([\w-]+):\s*([^;{}]+)(?=[;}])/g)].map(([, name, value]) => ({ name, value: value.trim() }));
+
+  /** The names of a family, without the lines and weights that go with each size. */
+  const namesOf = (family: string) =>
+    [...new Set([...CSS.matchAll(new RegExp(`(?<![\\w-])--${family}-([\\w-]+?)(?:--[\\w-]+)?:`, 'g'))].map(([, name]) => name))].sort();
+
+  it.each<[string, string[]]>([
+    ['brand', Object.keys(L4.brand)],
+    ['ink', Object.keys(L4.text).map(kebab)],
+    ['surface', ['canvas', 'attraction', 'card', 'border']],
+    ['state', Object.keys(L4.state).flatMap((name) => [`${name}-text`, `${name}-bg`])],
+    ['gradient', ['brand', 'hero']],
+  ])('has the values of L4 for «%s», and no other', (family, names) => {
+    expect(namesOf(family)).toEqual([...names].sort());
+  });
+
+  /* When a new version of L4 brings one more, this is what says it. */
+  it.each<[string, string[]]>([
+    ['surface', ['overlay', 'skeleton', 'skeletonHighlight']],
+    ['gradient', ['trust', 'textOverlay']],
+    ['radius', ['pill']],
+    ['shadow', ['raised']],
+  ])('leaves out of the «%s» of L4 only what no screen uses yet', (family, unused) => {
+    expect(Object.keys(L4[family]).filter((name) => !namesOf(family).includes(name)).sort()).toEqual([...unused].sort());
+  });
 
   it.each<[string, string[]]>([
     ['text', scale.map((name) => name.replace('--text-', ''))],
     ['shadow', ['card', 'hover', 'decision']],
     ['radius', ['sm', 'md', 'lg', 'xl']],
     ['font-weight', ['normal', 'medium', 'semibold', 'bold']],
+    ['font', ['sans', ...['normal', 'medium', 'semibold', 'bold'].map((name) => `weight-${name}`)]],
+    ['drop-shadow', []],
+    ['inset-shadow', []],
+    ['text-shadow', []],
   ])('has the names of L4 for «%s», and not the ones of Tailwind', (family, names) => {
-    const found = [...CSS.matchAll(new RegExp(`--${family}-([\\w-]+?)(?:--[\\w-]+)?:`, 'g'))].map(([, name]) => name);
-    expect([...new Set(found)].sort()).toEqual([...names].sort());
-    expect(declared(`--${family}-\\*`)).toBe('initial');
-  });
-
-  it.each(['font', 'drop-shadow', 'inset-shadow', 'text-shadow'])('has none of the ones of Tailwind for «%s»', (family) => {
+    expect(namesOf(family)).toEqual([...names].sort());
     expect(declared(`--${family}-\\*`)).toBe('initial');
   });
 
@@ -165,13 +191,21 @@ describe('the stylesheet says nothing else', () => {
     expect(again.sort()).toEqual(expected.sort());
   });
 
-  it('paints only with those values', () => {
-    const byHand = declarations.filter(({ name, value }) => !name.startsWith('--') && !/^var\(--[\w-]+\)$/.test(value));
-    expect(byHand.map(({ name, value }) => `${name}: ${value}`)).toEqual([
+  /* A rule here reaches every screen: the whole list, for a new one to be a decision. */
+  it('paints by itself only this', () => {
+    expect(declarations.filter(({ name }) => !name.startsWith('--')).map(({ name, value }) => `${name}: ${value}`)).toEqual([
       'outline: 2px solid var(--ring)',
       'outline-offset: 2px',
+      'accent-color: var(--primary)',
       'scroll-padding-top: 5rem',
+      'background: var(--background)',
+      'color: var(--foreground)',
+      'font-size: var(--text-body)',
+      'line-height: var(--text-body--line-height)',
+      'background: var(--state-brand-bg)',
+      'color: var(--ink-primary)',
     ]);
+    expect([...CSS.matchAll(/@apply\s+([^;}]+)/g)].map(([, names]) => names.trim())).toEqual(['border-border']);
   });
 });
 
@@ -198,8 +232,8 @@ describe('text can be read on what it is written on', () => {
     ...Object.keys(L4.state).map((name): [string, string] => [`--state-${name}-text`, `--state-${name}-bg`]),
   ];
 
-  it.each(pairs)('%s on %s reaches 4.5:1', (text, surface) => {
-    expect(contrast(resolved(text), resolved(surface))).toBeGreaterThanOrEqual(4.5);
+  it.each(pairs)('%s on %s reaches the contrast of a text', (text, surface) => {
+    expect(contrast(resolved(text), resolved(surface))).toBeGreaterThanOrEqual(L4.accessibility.minContrastBody);
   });
 
   /* WCAG 1.4.11: what tells a control apart, and the ring that says where the focus is. */
@@ -257,6 +291,12 @@ describe('the sticky header', () => {
 describe('type, shape and depth', () => {
   const scale = Object.entries<{ mobile: number[]; desktop: number[]; weight: number }>(L4.typography.scale);
 
+  it('the typeface is the one of L4, served by the application', () => {
+    expect(declared('--font-sans')).toBe(L4.typography.family.replace('Manrope', 'var(--font-manrope)'));
+    const layout = readFileSync(path.join(ROOT, 'src/app/layout.tsx'), 'utf8');
+    expect(layout).toMatch(/localFont\(\{\s*src: '[^']*\/manrope-[^']*',\s*variable: '--font-manrope'/);
+  });
+
   it.each(scale)('the size «%s» on a phone and on a desktop', (name, { mobile, desktop, weight }) => {
     const token = `--text-${kebab(name)}`;
     expect([0, 1].map((nth) => [px(declared(token, nth)), px(declared(`${token}--line-height`, nth))])).toEqual([
@@ -312,9 +352,9 @@ describe('the screens only use the design system', () => {
   const bare = (name: string) =>
     name.replace(/^(?:(?:\[[^\]]*\]|[^:[\]])+:)+/, '').replace(/^[!-]|!$/g, '').replace(/\/(?:\d+|\[[^\]]*\])$/, '');
 
-  /* The ones that carry a color, a size, a weight, a radius or a shadow. */
+  /* The ones that carry a color, a size, a weight, a radius or a shadow. The last ones, also with no name behind. */
   const painted =
-    /^(?:text|bg|border|divide|fill|stroke|from|via|to|ring|inset-ring|outline|shadow|drop-shadow|inset-shadow|accent|caret|decoration|placeholder|rounded|font)-/;
+    /^(?:text|bg|border|divide|fill|stroke|from|via|to|ring|inset-ring|outline|accent|caret|decoration|placeholder|font)-|^(?:rounded|(?:drop-|inset-|text-)?shadow)(?:-|$)/;
 
   /** Whether it paints something, which only Tailwind knows, and with a value of the stylesheet. */
   const isOurs = (name: string) => {
@@ -339,7 +379,7 @@ describe('the screens only use the design system', () => {
 
   it.each([
     'text-sm text-gray-400 hover:bg-red-500/20 text-[13px] bg-[rgb(255,0,0)] text-(--brand-green) font-extrabold font-[800]',
-    'font-mono shadow-2xl shadow-lg drop-shadow-2xl inset-shadow-sm text-shadow-lg rounded-3xl rounded-card',
+    'font-mono rounded hover:shadow drop-shadow shadow-2xl shadow-lg drop-shadow-2xl inset-shadow-sm text-shadow-lg rounded-3xl rounded-card',
     '[color:red] hover:[outline:none] [--primary:red]',
   ])('does not take for ours: %s', (names) => {
     expect(names.split(' ').filter(isOurs)).toEqual([]);
@@ -352,11 +392,11 @@ describe('the screens only use the design system', () => {
   it('has no color written by hand, except in the logo', () => {
     const byHand = /#[0-9a-f]{6}\b|#[0-9a-f]{3}\b(?=['";])|(?<![\w-])(?:rgba?|hsla?|hwb|oklch|oklab|lch|lab|color)\(/gi;
     expect(found(byHand, [LOGO])).toEqual([]);
-    expect(found(/(?<![\w-])(?:fill|stroke|color|stopColor)="(?!none"|currentColor")[^"]*"/g, [LOGO])).toEqual([]);
+    expect(found(/(?<![\w-])(?:fill|stroke|color|stopColor)=\{?["'`](?!none\b|currentColor\b)[^"'`]*/g, [LOGO])).toEqual([]);
   });
 
   it('has no inline style, except the advance of a bar and the art of a prize', () => {
-    expect(found(/(?<![\w-])style=\{(?!\{ transform: `scaleX\([^`]*` \}\}|\{ background: art\.ramp \}\}).*/g)).toEqual([]);
+    expect(found(/(?<![\w-])style\s*=\s*\{(?!\{ transform: `scaleX\([^`]*` \}\}|\{ background: art\.ramp \}\}).*/g)).toEqual([]);
   });
 
   it('does not thin a state color, which was measured as it is', () => {
@@ -365,10 +405,12 @@ describe('the screens only use the design system', () => {
   });
 
   it('has no focus of its own, and takes the common one away only to draw it bigger', () => {
+    // With its opacity, that `bare` takes away: a ring that cannot be seen is no ring.
+    const outline = ({ name, line }: Class) => /(?:^|:)!?-?outline(-.+)?$/.exec(name) && !(name === 'outline' && /variant/.test(line));
     const isCommon = ({ name, line }: Class) =>
-      /^outline-(?:2|offset-2|ring)$/.test(bare(name)) ||
+      /(?:^|:)-?outline-(?:2|offset-2|ring)$/.test(name) ||
       (name === 'focus-visible:outline-none' && line.includes('focus-visible:after:outline-2'));
-    expect(report(classes.filter((one) => /^outline-/.test(bare(one.name)) && !isCommon(one)))).toEqual([]);
+    expect(report(classes.filter((one) => outline(one) && !isCommon(one)))).toEqual([]);
     expect(found(/focus[a-z-]*:(?:after:)?ring-[^\s'"]*/g)).toEqual([]);
   });
 
