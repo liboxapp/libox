@@ -122,8 +122,8 @@ describe('what the page of a purchase offers', () => {
     ['more tickets were asked for when the sale was over', { orders: [paid()], status: 'ENDED_TIME', answer: { step: 'reserve', message: 'El sorteo no vende.' } },
       ['El sorteo no vende.', 'Tu número'], [RESERVE]],
     ['nobody knew whether it was reserved, and the sale is over', { status: 'ENDED_TIME', attempt: ATTEMPT, answer: { step: 'reserve', fate: 'lost', message: 'Vuelve a enviar' } },
-      ['Tu reserva no consta'], ['Vuelve a enviar', RESERVE]],
-    ['the same, after a reload', { status: 'ENDED_TIME', attempt: ATTEMPT }, ['Tu reserva no consta'], [RESERVE]],
+      ['Tu reserva de 4 boletos no consta'], ['Vuelve a enviar', RESERVE]],
+    ['the same, after a reload', { status: 'ENDED_TIME', attempt: ATTEMPT }, ['Tu reserva de 4 boletos no consta'], [RESERVE]],
     ['what was reserved a moment ago expired', { orders: [order('RESERVATION_EXPIRED')], answer: { step: 'reserve', trace: 't', ok: true, message: 'Reservaste' } }, ['venció', RESERVE], ['Reservaste']],
     ['the oldest of two reservations was the one just paid',
       { orders: [paid({ ...B, ticket_numbers: [21, 22, 23], tickets_in_force: 3 }), paid({ ticket_numbers: [31, 32], tickets_in_force: 2 })], answer: pay({ order: 'o1', ok: true, message: 'Pago recibido.' }) },
@@ -137,7 +137,7 @@ describe('what the page of a purchase offers', () => {
     ['the reservation expired while the page was being read', { orders: [order('RESERVATION_EXPIRED')], answer: pay({ order: 'o1', message: NOT_YET }) },
       ['Tu reserva venció, y no se cobró nada', RESERVE], [NOT_YET]],
     ['money without tickets next to a reservation, which is another purchase', { orders: [other('RESERVED'), stuck] }, [AGAIN, 'Es otra compra', 'Pagar S/ 30.00'], []],
-    ['money without tickets next to a reservation that was never found', { orders: [stuck], attempt: ATTEMPT }, [AGAIN, 'Tu reserva no consta'], ['La venta terminó', RESERVE]],
+    ['money without tickets next to a reservation that was never found', { orders: [stuck], attempt: ATTEMPT }, [AGAIN, 'Tu reserva de 4 boletos no consta'], ['La venta terminó', RESERVE]],
     ['what was sent again had expired', { orders: [order('RESERVATION_EXPIRED')], answer: { step: 'reserve', trace: 't', message: 'Tu reserva venció, y no se cobró nada.' } },
       ['Tu reserva de 2 boletos venció', RESERVE], ['Tu reserva venció']],
     ['what was sent again had been charged without tickets', { orders: [stuck], answer: { step: 'reserve', trace: 't', message: 'Una respuesta.' } }, [AGAIN], ['Una respuesta.']],
@@ -145,12 +145,54 @@ describe('what the page of a purchase offers', () => {
       [PAID, 'Tu número'], ['Enviar la misma compra']],
     ['an earlier one that was never found', { orders: [paid()], attempt: ATTEMPT }, ['4 boletos', 'Enviar la misma compra', 'puede que ya esté hecho'], []],
     ['what was being paid had been given back', { orders: [order('CLOSED', { status: 'REFUNDED' })], answer: pay({ order: 'o1', message: 'x' }) }, ['Tu compra se devolvió'], []],
+    ['what was sent again had expired, and there is another reservation',
+      { orders: [other('RESERVED'), order('RESERVATION_EXPIRED')], answer: { step: 'reserve', trace: 't', message: 'Una respuesta.' } },
+      ['Tu reserva de 2 boletos venció', 'Pagar S/ 30.00'], ['Una respuesta.']],
+    ['what was sent again had expired, and another one was paid',
+      { orders: [paid({ ...B, order_trace_id: 't2' }), order('RESERVATION_EXPIRED')], answer: { step: 'reserve', trace: 't', message: 'Una respuesta.' } }, ['Tu reserva de 2 boletos venció', 'Tu número'], []],
+    ['the oldest of two reservations was the one just made',
+      { orders: [other('RESERVED'), order('RESERVED')], answer: { step: 'reserve', trace: 't', ok: true, message: 'Reservaste' } }, ['Reservaste', 'Pagar S/ 20.00'], ['Pagar S/ 30.00']],
+    ['one that was never found, and another reservation', { orders: [A], attempt: ATTEMPT, answer: { step: 'reserve', trace: 'another', fate: 'lost', message: 'Vuelve a enviar' } },
+      ['Tu reserva de 4 boletos no consta', 'Pagar S/ 20.00'], ['Vuelve a enviar']],
+    ['two that cannot be paid', { orders: [other('RESERVED'), order('PAYMENT_OPEN')], status: 'CANCELLED' }, ['Tienes 3 boletos sin pagar', 'cobro de S/ 20.00'], [PAY]],
+    ['one was paid, and given back since', { orders: [paid(B), order('CLOSED', { status: 'REFUNDED' })], answer: pay({ order: 'o1', ok: true, message: 'Pago recibido.' }) },
+      ['Tu compra se devolvió', 'Tu número'], [PAID]],
     ['a purchase that was given back', { orders: [order('CLOSED', { status: 'REFUNDED' })], status: 'ENDED_TIME' }, ['Tu compra de 2 boletos se devolvió'], [RESERVE]],
     ['a reservation whose money was given back', { orders: [order('RESERVATION_EXPIRED', { payment_status: 'REFUNDED' })] }, ['se devolvió', RESERVE], ['no se cobró']],
   ])('tells apart: %s', (_name, known, says, hides) => {
     const text = shown(known);
     for (const said of says) expect(text).toContain(said);
     for (const hidden of hides) expect(text).not.toContain(hidden);
+  });
+
+  it('says of each purchase only what is its own, whatever the other one is', () => {
+    const states = ['RESERVED', 'PAYMENT_OPEN', 'CHARGED_WITHOUT_TICKETS', 'PAID', 'RESERVATION_EXPIRED', 'CLOSED'];
+    const numbers = { PAID: { tickets_in_force: 1 } } as Record<string, Partial<Order>>;
+    for (const newer of states) for (const older of states) for (const status of ['ACTIVE', 'ENDED_TIME', 'CANCELLED']) {
+      const orders = [other(newer, { ...numbers[newer], ticket_numbers: newer === 'PAID' ? [777] : [] }), order(older, { ...numbers[older], ticket_numbers: older === 'PAID' ? [888] : [] })];
+      for (const answered of [null, ...orders]) for (const ok of [true, false]) for (const step of ['pay', 'reserve']) {
+        const answer = answered ? { step, order: answered.order_id, trace: answered.order_trace_id, ok, message: NOT_YET } : undefined;
+        const text = shown({ orders, status, answer });
+        const name = JSON.stringify([newer, older, status, answer]);
+        const button = [...text.matchAll(/Pagar (S\/ \d+\.\d+)/g)].map(([, amount]) => amount);
+        expect(button.length, name).toBeLessThanOrEqual(1);
+        expect(text.trim(), name).not.toBe('');
+        expect(text.split(AGAIN).length - 1, name).toBe(orders.filter(({ purchase_state }) => purchase_state === 'CHARGED_WITHOUT_TICKETS').length);
+        if (step === 'pay' && answered) {
+          expect(text.includes(PAID), name).toBe(answered.purchase_state === 'PAID');
+          // The tickets of another purchase are never shown as the ones just paid.
+          const [mine, theirs] = answered === orders[0] ? ['777', '888'] : ['888', '777'];
+          if (answered.purchase_state === 'PAID') {
+            expect(text.includes(mine) || text.includes('Ver mis boletos'), name).toBe(true);
+            expect(text, name).not.toContain(theirs);
+          }
+          if (text.includes(NOT_YET)) expect(button, name).toEqual([answered === orders[0] ? 'S/ 30.00' : 'S/ 20.00']);
+        }
+        if (step === 'reserve' && answered && status === 'ACTIVE' && ['RESERVED', 'PAYMENT_OPEN'].includes(answered.purchase_state)) {
+          expect(button, name).toEqual([answered === orders[0] ? 'S/ 30.00' : 'S/ 20.00']);
+        }
+      }
+    }
   });
 
   it('says what a person has to know before reserving', () => {
