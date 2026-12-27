@@ -12,7 +12,8 @@ La aplicación podía crear, publicar y vender un sorteo, pero no volver a leerl
 quien lleve la base, y no trae SQL.
 
 **Decisión de Diego del 27/12/2026:** se leen con funciones, y se empieza por la 1, la 2 y la 4. Las
-tablas reservadas siguen cerradas. Las otras seis quedan para después.
+tablas reservadas siguen cerradas. Ese mismo día aprobó seguir con la compra: la 5, la 6, la 7 y el detalle
+de la 8 ([diseño](../superpowers/specs/2026-12-27-mvp1-lecturas-compra-design.md)). Están pedidas a la sesión de la base.
 
 **Estado:** el servicio y las pantallas ya usan esas tres ([diseño](../superpowers/specs/2026-12-27-mvp1-lecturas-sorteo-design.md)).
 La base las tiene escritas y verificadas, a falta de que Diego las confirme. La compra sigue solo en la pestaña, y no hay número de
