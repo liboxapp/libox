@@ -34,6 +34,7 @@ test('the first visit shows the organizer that waits', async ({ page }) => {
   await page.goto('/organizadores');
 
   await expect(page.getByRole('main').getByRole('listitem')).toHaveText(new RegExp(`${SEEDED}.*Pendiente`));
+  await expect(page.getByText('Entorno local de prueba: datos ficticios')).toBeVisible();
 });
 
 test('an organizer goes from sign-up to «Activo»', async ({ page }) => {
@@ -54,8 +55,11 @@ test('an organizer goes from sign-up to «Activo»', async ({ page }) => {
   await expect(clientStatus(page)).toHaveText('Pendiente');
   await expect(kybStatus(page)).toHaveText('Sin presentar');
 
-  await page.getByRole('button', { name: 'Presentar expediente' }).click();
+  // The second click does nothing: sent twice, the answer would be that the file was already there.
+  await page.getByRole('button', { name: 'Presentar expediente' }).dblclick();
   await expect(kybStatus(page)).toHaveText('Pendiente');
+  await expect(page.getByRole('main').getByRole('status')).toBeFocused();
+  await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
 
   await actAs(page, COMPLIANCE.option);
   await submitWithReason(page, 'Aprobar expediente', 'Expediente completo, revisado por Cumplimiento');

@@ -209,6 +209,68 @@ func TestAnOrganizerGoesFromSignUpToActive(t *testing.T) {
 	}
 }
 
+func TestADecisionIsKeptAsItWasTaken(t *testing.T) {
+	f := connect(t)
+	_, clientID := f.newOrganizer()
+	approval, activation := f.uuid(), f.uuid()
+	if _, err := f.ApproveKYB(t.Context(), compliance, approval, clientID, "motivo de la aprobación", nextYear); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Activate(t.Context(), risk, activation, clientID, "motivo de la activación"); err != nil {
+		t.Fatal(err)
+	}
+
+	for trace, want := range map[string]string{approval: "motivo de la aprobación", activation: "motivo de la activación"} {
+		if got := f.asOwner(`SELECT count(*) FROM state_transitions WHERE trace_id = $1 AND reason = $2`, trace, want); got != 1 {
+			t.Errorf("%d transitions keep the reason %q, want 1", got, want)
+		}
+	}
+	const files = `SELECT count(*) FROM client_kyb WHERE client_id = $1 AND expires_at = $2::text::date AND approved_by = $3`
+	if got := f.asOwner(files, clientID, nextYear, compliance.ID); got != 1 {
+		t.Errorf("%d files expire on %s and name who approved them, want 1", got, nextYear)
+	}
+}
+
+func TestARejectedSignUpLeavesNoOrganizerBehind(t *testing.T) {
+	f := connect(t)
+	person := f.newPerson()
+	_, err := f.Create(t.Context(), person, f.uuid(), "Sin verificar")
+	f.wantCode(err, "ERR_CLIENT_HOLDER_UNVERIFIED")
+	// The list of the person would not show an organizer without its owner: this looks at the table.
+	if got := f.asOwner(`SELECT count(*) FROM clients WHERE owner_user_id = $1`, person.ID); got != 0 {
+		t.Errorf("%d organizers left without an owner", got)
+	}
+}
+
+func TestTheLatestFileIsTheOneShownAndApproved(t *testing.T) {
+	f := connect(t)
+	owner, clientID := f.newOrganizer()
+	// The service does not reject files yet. The database does, and the application may ask for it.
+	err := f.inTx(t.Context(), func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `SELECT client_kyb_apply_transition(id, 'REJECT_KYB', $2, $3, $4, NULL, $5)
+		  FROM client_kyb WHERE client_id = $1`, clientID, compliance.ID, compliance.Subrole, reason, f.uuid())
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.wantStatus(clientID, "PENDING_KYB", "REJECTED")
+
+	second, err := f.SubmitKYB(t.Context(), owner, f.uuid(), clientID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.wantStatus(clientID, "PENDING_KYB", "PENDING")
+	approved, err := f.ApproveKYB(t.Context(), compliance, f.uuid(), clientID, reason, nextYear)
+	if err != nil || approved.ID != second.ID {
+		t.Errorf("ApproveKYB() = %+v, %v, want the second file, %s", approved, err, second.ID)
+	}
+	f.wantStatus(clientID, "PENDING_KYB", "APPROVED")
+
+	_, err = f.SubmitKYB(t.Context(), owner, f.uuid(), clientID)
+	f.wantCode(err, codeKYBSubmitted)
+}
+
 func TestOnlyComplianceApprovesAndOnlyRiskActivates(t *testing.T) {
 	f := connect(t)
 	owner, clientID := f.newOrganizer()
@@ -290,6 +352,12 @@ func TestIdentityCheck(t *testing.T) {
 		got, err := f.VerifyIdentity(t.Context(), person, f.uuid(), step.result)
 		if err != nil || got != step.want {
 			t.Errorf("step %d: VerifyIdentity(%s) = %v, %v, want %v", i+1, step.result, got, err, step.want)
+		}
+	}
+	const checks = `SELECT count(*) FROM identity_verifications WHERE user_id = $1 AND result::text = $2`
+	for _, result := range []string{"FAIL", "PASS"} {
+		if got := f.asOwner(checks, person.ID, result); got != 2 {
+			t.Errorf("%d checks written with the result %s, want 2", got, result)
 		}
 	}
 	other := f.newPerson()
@@ -394,6 +462,66 @@ func TestADeadlockRepeatsTheWholeTransaction(t *testing.T) {
 		if attempts != test.wantAttempts || len(transactions) != attempts || (err == nil) != (test.failures < maxAttempts) {
 			t.Errorf("%d deadlocks: %d attempts in %d transactions, err = %v", test.failures, attempts, len(transactions), err)
 		}
+	}
+}
+
+// Each transaction holds the row the other one wants. PostgreSQL undoes either of them.
+func TestARealDeadlockEndsWellForBoth(t *testing.T) {
+	f := connect(t)
+	people := []Actor{f.newPerson(), f.newPerson()}
+	touch := func(tx pgx.Tx, person Actor) error {
+		_, err := tx.Exec(t.Context(), `UPDATE users SET verification_level = verification_level WHERE id = $1`, person.ID)
+		return err
+	}
+
+	results := make([]error, len(people))
+	attempts := make([]int, len(people))
+	var holding, done sync.WaitGroup
+	holding.Add(len(people))
+	for i := range people {
+		done.Go(func() {
+			results[i] = f.inTx(t.Context(), func(tx pgx.Tx) error {
+				attempts[i]++
+				err := touch(tx, people[i])
+				if attempts[i] == 1 {
+					holding.Done()
+					holding.Wait()
+				}
+				if err != nil {
+					return err
+				}
+				return touch(tx, people[1-i])
+			})
+		})
+	}
+	done.Wait()
+
+	if err := errors.Join(results...); err != nil || attempts[0]+attempts[1] != 3 {
+		t.Errorf("attempts = %v, err = %v, want both to pass and one of them to repeat", attempts, err)
+	}
+}
+
+// No test disables an edge: the defect is played where the service asks for the transition.
+func TestApprovingAndActivatingReportADefect(t *testing.T) {
+	f := connect(t)
+	_, clientID := f.newOrganizer()
+	f.askTransition = func(context.Context, pgx.Tx, string, ...any) error {
+		return &pgconn.PgError{Code: sqlStateRaised, Message: "ERR_GUARD_EDGE_DISABLED: apagada"}
+	}
+	approval, activation := f.uuid(), f.uuid()
+	_, err := f.ApproveKYB(t.Context(), compliance, approval, clientID, reason, nextYear)
+	f.wantCode(err, "ERR_GUARD_EDGE_DISABLED")
+	_, err = f.Activate(t.Context(), risk, activation, clientID, reason)
+	f.wantCode(err, "ERR_GUARD_EDGE_DISABLED")
+
+	const onFile = `SELECT count(*) FROM audit_events a JOIN client_kyb k ON k.id = a.entity_id
+	  WHERE a.trace_id = $1 AND a.entity_type = 'client_kyb' AND k.client_id = $2`
+	if got := f.asOwner(onFile, approval, clientID); got != 1 {
+		t.Errorf("approving reports the defect of the file %d times, want 1", got)
+	}
+	const onClient = `SELECT count(*) FROM audit_events WHERE trace_id = $1 AND entity_type = 'client' AND entity_id = $2`
+	if got := f.asOwner(onClient, activation, clientID); got != 1 {
+		t.Errorf("activating reports the defect of the organizer %d times, want 1", got)
 	}
 }
 

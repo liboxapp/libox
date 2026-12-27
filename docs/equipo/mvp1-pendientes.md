@@ -40,7 +40,7 @@ verificar el primero.
 
 ## Lo que las pruebas no cubren
 
-- Un `40P01` real entre dos sesiones: el reintento se prueba con un error simulado.
 - Una arista apagada de verdad: ninguna prueba apaga aristas. El registro del defecto se prueba con
   el rechazo simulado.
-- Un titular retirado: la base no deja al servicio dejarlo así, y las pruebas no escriben como dueño.
+- Un titular retirado, o un miembro que no es titular: la base no deja al servicio crear el caso, y las
+  pruebas no escriben como dueño. Se podrá probar cuando exista la operación que retira miembros.
