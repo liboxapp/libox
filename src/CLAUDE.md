@@ -1,7 +1,8 @@
 # CLAUDE.md — Application code rules
 
-> **Freeze activo hasta D1.** Go sustituye a TypeScript en el backend (D-10).
-> Faltan la emisión conjunta (L3 V22), el acta y la transición del freeze; no crear ni extender código.
+> **Código reservado a Diego y sus sesiones** ([regla](../.claude/rules/src-congelado.md)): las demás no lo
+> crean ni lo cambian. Go sustituye a TypeScript en el backend (D-10).
+> Siguen pendientes la emisión conjunta (L3 V22), el acta y D1.
 > El estado vigente está en el [programa de R0](../docs/superpowers/specs/2026-09-25-habilitar-r0-design.md).
 
 El backend será un monolito modular Go: API y worker separados comparten

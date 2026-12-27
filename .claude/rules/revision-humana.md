@@ -12,7 +12,7 @@ hasta que él la vuelva a activar explícitamente.
   de dueños, sin aprobación obligatoria del último push ni revisores requeridos.
 - Conservar CI obligatorio, pruebas y revisiones automatizadas.
 - La suspensión afecta revisión, no implementación: sigue prohibida la generación
-  asistida del código de las cinco zonas críticas. Tampoco levanta el freeze
+  asistida del código de las cinco zonas críticas. Tampoco abre el código reservado
   ni autoriza editar el corpus in-place.
 
 Esta instrucción operativa posterior prevalece sobre referencias a revisión

@@ -23,12 +23,14 @@ def exists_factory(existing):
     return lambda p: p in existing
 
 
-class E2SrcCongelado(unittest.TestCase):
+class E2CodigoReservado(unittest.TestCase):
     def test_bloquea_write_en_src(self):
         kind, msg = g.decide(write(ROOT + "/src/app/page.tsx"), ROOT, {})
         self.assertEqual(kind, "deny")
-        # El motivo vigente es D1 (emisión conjunta y acta), no ASS-002: CLAUDE.md, D-10.
-        self.assertIn("congelado hasta D1", msg)
+        # El código es de Diego y sus sesiones; ya no se dice que esté congelado para todos.
+        self.assertIn("reservado a Diego", msg)
+        self.assertIn("parche", msg)
+        self.assertNotIn("congelado hasta D1", msg)
         self.assertIn(".claude/rules/src-congelado.md", msg)
         self.assertIn("CLAUDE.md", msg)
         self.assertNotIn("ASS-002", msg)

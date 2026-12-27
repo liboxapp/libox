@@ -113,7 +113,7 @@ Diseño visual y desarrollo siguen pendientes; ACT-P08 mantiene su cierre docume
 
 La titularidad de fondos y los requisitos legales se cierran en sus acciones;
 este diagrama no fija custodio ni sustituye el dictamen `[LEGAL→ABOGADO]`.
-El [freeze del scaffold](../../.claude/rules/src-congelado.md) y las
+El [código reservado a Diego](../../.claude/rules/src-congelado.md) y las
 [zonas sin generación asistida](../../.claude/rules/zonas-sin-ia.md) siguen aplicando.
 
 ## Fuentes de reconciliación

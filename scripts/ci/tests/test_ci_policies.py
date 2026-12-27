@@ -1,4 +1,5 @@
 """Políticas de integración contra objetos y commits Git reales, sin mocks."""
+import os
 import pathlib
 import re
 import subprocess
@@ -37,12 +38,17 @@ class PolicyTests(unittest.TestCase):
         self.git('commit', '-qm', message, '--allow-empty')
         return self.git('rev-parse', 'HEAD')
 
-    def check(self, expected, script='check_protected_paths.py', head=None):
+    def check(self, expected, script='check_protected_paths.py', head=None,
+              author='DianCotrina'):
         path = SCRIPTS / script
         self.assertTrue(path.is_file(), 'Falta implementar ' + script)
+        env = {k: v for k, v in os.environ.items() if k != 'PR_AUTHOR'}
+        if author is not None:
+            env['PR_AUTHOR'] = author
         result = subprocess.run([sys.executable, str(path), '--base', self.base,
                                  '--head', head or self.commit()], cwd=self.root,
-                                capture_output=True, text=True)
+                                capture_output=True, text=True,
+                                env=env)
         self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
         return result
 
@@ -91,15 +97,64 @@ class PolicyTests(unittest.TestCase):
         (self.root / CANON).symlink_to('../../README.md')
         self.check(1)
 
-    def test_code_change_allowed_but_canon_still_protected(self):
-        self.write('.claude/rules/src-congelado.md', 'la regla local puede seguir en la base')
-        self.base = self.commit()
-        for path in ['src/app/page.tsx', 'package.json', 'backend/main.go',
-                     '.claude/rules/src-congelado.md']:
+    RESERVED = ['src/app/page.tsx', 'backend/main.go', 'package.json', 'nuevo/modulo.go',
+                'CLAUDE.md', '.claude/rules/src-congelado.md', '.github/workflows/hooks.yml',
+                'scripts/ci/check_protected_paths.py', 'docs.py', 'AGENTS.md', 'verify_corpus.py',
+                'scripts/hooks/guard_edit.py', '.claude/settings.json', 'docs/CLAUDE.md',
+                'docs/equipo/agents.md', 'docs/.claude/skills/x/SKILL.md', 'docs/esquema.sql',
+                'docs/.markdownlint-cli2.cjs', 'docs/linea-base/Nuevo_V2.md']
+
+    def test_owner_changes_code_but_not_canon(self):
+        for path in self.RESERVED:
             self.write(path, 'changed')
         self.check(0)
         self.write(CANON, 'changed')
         self.check(1)
+
+    def test_others_cannot_change_reserved_paths(self):
+        for path in self.RESERVED:
+            with self.subTest(path=path):
+                self.git('reset', '-q', '--hard', self.base)
+                self.write(path, 'changed')
+                self.assertIn('solo Diego', self.check(1, author='otra-persona').stdout)
+
+    def test_others_cannot_delete_or_move_code(self):
+        (self.root / 'package.json').unlink()
+        self.check(1, author='otra-persona')
+        self.git('reset', '-q', '--hard', self.base)
+        (self.root / 'docs').mkdir(exist_ok=True)
+        (self.root / 'src/app/page.tsx').rename(self.root / 'docs/page.tsx')
+        self.check(1, author='otra-persona')
+
+    def test_others_cannot_disguise_links_as_documents(self):
+        self.write('docs/otra.md', 'x')
+        (self.root / 'docs/guia.md').symlink_to('../package.json')
+        self.assertIn('guia.md', self.check(1, author='otra-persona').stdout)
+
+    def test_a_branch_behind_is_told_to_rebase(self):
+        start = self.base
+        self.write('src/app/page.tsx', 'avance de main')
+        self.base = self.commit()
+        self.git('checkout', '-q', '-b', 'atrasada', start)
+        self.write('docs/nota.md', 'nota')
+        self.assertIn('atrasada', self.check(1, author='otra-persona').stdout)
+        self.git('checkout', '-q', '-b', 'al-dia', self.base)
+        self.write('src/app/page.tsx', 'cambio ajeno')
+        self.assertNotIn('atrasada', self.check(1, author='otra-persona').stdout)
+
+    def test_others_can_change_documents_and_releases(self):
+        for path in ['docs/equipo/guia.md', 'docs/equipo/captura.png', 'README.md', 'CHANGELOG.md', '.release-please-manifest.json']:
+            self.write(path, 'changed')
+        self.check(0, author='otra-persona')
+        self.write(CANON, 'changed')
+        self.check(1, author='otra-persona')
+
+    def test_unknown_author_is_not_the_owner(self):
+        self.write('src/app/page.tsx', 'changed')
+        head = self.commit()
+        for author in [None, '', 'diancotrina', 'DianCotrina ']:
+            with self.subTest(author=author):
+                self.check(1, head=head, author=author)
 
     def test_invalid_revision_fails_closed(self):
         self.check(2, head='0' * 40)
@@ -133,6 +188,19 @@ DEPENDENCIES = SCRIPTS.parents[1] / 'docs' / 'equipo' / 'dependencias-harness.md
 
 
 class WorkflowPolicyTests(unittest.TestCase):
+    def test_policy_receives_the_author_of_the_pull_request(self):
+        """Sin este dato, el control rechazaría también los PR de Diego."""
+        text = (WORKFLOWS / 'protected-paths.yml').read_text(encoding='utf-8')
+        step = text[text.index('Evaluar política de la base'):]
+        self.assertIn('PR_AUTHOR: ${{ github.event.pull_request.user.login }}', step)
+
+    def test_policy_runs_the_script_of_main_and_only_for_main(self):
+        """Contra otra rama decidiría el script de esa rama y dejaría su resultado en el mismo commit."""
+        text = (WORKFLOWS / 'protected-paths.yml').read_text(encoding='utf-8')
+        self.assertIn('\non:\n  pull_request_target:\n    branches: [main]\n', text)
+        self.assertNotIn('\n  pull_request:', text)
+        self.assertIn('ref: ${{ github.event.pull_request.base.sha }}', text)
+
     def test_workflows_pin_runner_images(self):
         """Todo runs-on fija la imagen ubuntu-NN.NN: ni -latest ni expresiones."""
         files = sorted(WORKFLOWS.glob('*.yml'))

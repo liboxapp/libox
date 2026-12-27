@@ -127,11 +127,11 @@ El tablero de Outline sigue al día, como pide la regla de
 
 ## Lo que no cambia
 
-Las zonas sin generación asistida, el congelamiento de `docs/linea-base/` y de `src/` hasta
-D1, la autoridad de Adrián sobre el negocio y la marca de lo legal hasta que lo ratifique el
+Las zonas sin generación asistida, el congelamiento de `docs/linea-base/`, el código
+reservado a Diego, la autoridad de Adrián sobre el negocio y la marca de lo legal hasta que lo ratifique el
 abogado. La excepción del 19/12 alcanza solo al SQL de zona de los módulos, con la
-confirmación de Diego módulo a módulo: no alcanza al código Go ni levanta los
-congelamientos.
+confirmación de Diego módulo a módulo: no alcanza al código Go ni levanta el
+congelamiento.
 
 ## Evidencia y estado
 

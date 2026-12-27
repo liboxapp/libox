@@ -7,8 +7,8 @@ Guía para Claude Code en este repositorio. Es un puntero: la verdad vive en `do
 **Libox** es un marketplace web de sorteos digitales con boleto pagado, bajo regulación
 peruana. El repo contiene (1) el **corpus canónico** en `docs/linea-base/`, gobernado por el
 Registro Maestro V6 (si un documento no figura en su §1, no rige) y verificado por
-`verify_corpus.py` (CD-10: cero fallos), y (2) un scaffold Next.js en `src/` que está
-**congelado** hasta la emisión conjunta (L3 V22, numeración rev6, [decisión del 28/10](docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-28.md)), el acta y la transición de D1. El backend es **Go**
+`verify_corpus.py` (CD-10: cero fallos), y (2) el código de la aplicación,
+en `backend/` y `src/`, **reservado a Diego y sus sesiones** ([regla](.claude/rules/src-congelado.md)). Siguen pendientes la emisión conjunta (L3 V22, numeración rev6, [decisión del 28/10](docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-28.md)), el acta y la transición de D1. El backend es **Go**
 (D-10, 2026-10-02), monolito modular; el frontend sigue en Next.js y TypeScript.
 Ver la [adaptación a Go](docs/superpowers/specs/2026-10-02-r0-backend-go-design.md) y el
 [programa de R0](docs/superpowers/specs/2026-09-25-habilitar-r0-design.md).
@@ -55,9 +55,9 @@ y la [decisión de stack](docs/superpowers/specs/2026-10-02-stack-go-frontend-ts
 - **Línea base congelada** (CD-07): los docs de `docs/linea-base/` no se editan in-place;
   se emite versión nueva con `/libox-versionar-doc` o el hallazgo va a
   `/libox-registrar-hallazgo`. Ver `.claude/rules/linea-base.md`.
-- **`src/` congelado** hasta D1: no crear ni extender código. El texto antiguo de
-  `.claude/rules/src-congelado.md` no reabre la decisión de lenguaje; su bloqueo
-  sigue activo y el CI consulta la regla de la rama base.
+- **Código reservado a Diego y sus sesiones** (`src/`, `backend/`, `e2e/`, `local/` y la
+  configuración): las demás sesiones no lo crean ni lo cambian, y le entregan un parche. Ver
+  `.claude/rules/src-congelado.md`. El CI rechaza los PR de otras cuentas que lo toquen.
 - **Zonas sin generación asistida:** aplicar `.claude/rules/zonas-sin-ia.md`, con la
   [excepción del 19/12](docs/superpowers/specs/c1-l3-v8/decisiones-2026-12-19.md): los
   agentes redactan el SQL de zona de los módulos y Diego confirma cada módulo. El

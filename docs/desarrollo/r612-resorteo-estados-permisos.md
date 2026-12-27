@@ -105,7 +105,7 @@ de cumplimiento previsto: no se reemplaza por una etiqueta de riesgo sin resolve
 Diego conserva la propiedad humana del motor, admisión de re-sorteo y controles
 protegidos. Ejecutor y fecha por designar. La revisión humana obligatoria sigue
 suspendida hasta una instrucción expresa; esta aprobación no la reactiva ni levanta
-el freeze del scaffold o del corpus. No se genera código ni se ejecutan pruebas ahora.
+la reserva del código ni el congelamiento del corpus. No se genera código ni se ejecutan pruebas ahora.
 
 Durante desarrollo se verifican las cuatro causas válidas e inválidas, transición
 a los dos estados nuevos, permisos, bloqueos por controversia, rutas por `DISPUTED`,
