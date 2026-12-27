@@ -29,6 +29,10 @@ para que lo use alguien de verdad.
 | **Esquema.** La base se arma con carpetas que no están en el repositorio, así que esto solo arranca donde estén | Integrar el esquema como migraciones | Diego: D1 |
 | **Despliegue** | Lo anterior, y subir Next.js (abajo) | Diego |
 
+La página de compra cierra la venta a la hora que publica la base, que no suma el tiempo en pausa. Tras una
+pausa puede negar un pago que sí daría boletos, nunca al revés. Hace falta que la lectura traiga la hora ya
+corregida.
+
 ## Antes de desplegar: subir Next.js
 
 La 16.3.0, que ya estaba en `main`, tiene avisos críticos y altos en `npm audit` (26/12/2026). Los

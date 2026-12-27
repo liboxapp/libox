@@ -16,15 +16,17 @@ export type Answer = StepResult & {
   step: string;
   /** The order that was being paid. */
   order?: string;
+  /** Of the order that was being made. */
+  trace?: string;
   /** What was sent, for its form not to come back empty. */
   fields?: Record<string, string>;
 };
 
 /** What a step was answered, for whoever asks with one of its names. */
-export function AnswerTo({ answer, steps }: { answer: Answer | null; steps: string[] }) {
+export function AnswerTo({ answer, steps, focus }: { answer: Answer | null; steps: string[]; focus?: boolean }) {
   if (!answer || !steps.includes(answer.step)) return null;
   return (
-    <Notice key={answer.turn} ok={answer.ok}>
+    <Notice key={answer.turn} ok={answer.ok} focus={focus}>
       {answer.message}
     </Notice>
   );
