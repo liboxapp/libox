@@ -100,8 +100,8 @@
 }
 
 /*
- * Type (§2.3), phone first. The colors, sizes, weights, radii and shadows of Tailwind are taken out: a
- * class that is not named here does nothing. A new size or shadow also goes in lib/utils.ts, for `cn`
+ * Type (§2.3), phone first. The colors, fonts, sizes, weights, radii and shadows of Tailwind are taken
+ * out: a class that is not named here does nothing. A new size or shadow also goes in lib/utils.ts, for `cn`
  * to know that it is not a color.
  */
 @theme {
@@ -138,6 +138,7 @@
   --text-probability--line-height: 1.5rem;
   --text-probability--font-weight: 700;
 
+  --font-*: initial;
   --font-weight-*: initial;
   --font-weight-normal: 400;
   --font-weight-medium: 500;
@@ -152,6 +153,9 @@
 
   /* `decision` is the most a decision surface may rise (§2.4). */
   --shadow-*: initial;
+  --drop-shadow-*: initial;
+  --inset-shadow-*: initial;
+  --text-shadow-*: initial;
   --shadow-card: 0 1px 3px rgba(11, 16, 32, 0.08);
   --shadow-hover: 0 4px 12px rgba(11, 16, 32, 0.12);
   --shadow-decision: 0 1px 2px rgba(11, 16, 32, 0.10);

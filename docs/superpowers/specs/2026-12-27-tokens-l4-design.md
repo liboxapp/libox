@@ -30,8 +30,8 @@ aplicación, y contraste comprobado por una prueba.
 
 - **Letra:** diez tamaños con nombre (`text-display` a `text-probability`), con su medida de móvil y
   la de escritorio desde 1024 px. Los tamaños de Tailwind (`text-sm`, `text-3xl`…) ya no existen.
-- **Nada más que lo declarado:** los colores, tamaños, pesos, radios y sombras de Tailwind se han
-  quitado de la hoja. Una clase que no esté en ella no pinta nada.
+- **Nada más que lo declarado:** los colores, letras, tamaños, pesos, radios y sombras de Tailwind se
+  han quitado de la hoja. Una clase que no esté en ella no pinta nada.
 - **Pesos:** de 400 a 700. El 800 es solo del logotipo, que ahora es un dibujo y no texto.
 - **Estados:** cada uno es una pareja de texto y fondo (`bg-success-bg text-success`). No se les
   pone opacidad, porque su contraste se midió sin ella.
@@ -47,10 +47,11 @@ aplicación, y contraste comprobado por una prueba.
 `src/tests/unit/design-tokens.test.ts`, dentro de `npm test`:
 
 1. Cada valor de la hoja, y el color que acaba pintando cada clase, contra el JSON de L4 más reciente
-   de la línea base. Si se emite otra versión, la prueba dice qué cambió.
+   de la línea base. Si se emite otra versión, la prueba dice qué cambió. Tampoco admite nombres que
+   no estén en L4 ni un segundo valor que pise al primero.
 2. El contraste de las parejas de texto y fondo previstas: 4.5:1 el texto y 3:1 los bordes y el foco.
 3. Que las pantallas solo usen colores, tamaños, pesos, radios y sombras que la hoja declara, y que
-   ninguna quite el foco común.
+   ninguna quite el foco común. Para saber si una clase existe, se lo pregunta a Tailwind.
 
 No ve lo que solo se sabe con la página pintada: por ejemplo, un texto atenuado dentro de una caja gris
 escrita en otro componente.
