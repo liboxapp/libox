@@ -180,14 +180,24 @@ func decode(r *http.Request, into any) error {
 
 func invalid(message string) error { return &invalidRequest{message: message} }
 
+// isHidden tells the characters that are drawn blank, break the line or change how the rest reads.
+func isHidden(r rune) bool {
+	return unicode.In(r, unicode.Cc, unicode.Cf, unicode.Zl, unicode.Zp, unicode.Other_Default_Ignorable_Code_Point) ||
+		r == '\u2800' // the blank Braille pattern, a symbol like the others for Unicode
+}
+
+func isVisible(r rune) bool {
+	return !isHidden(r) && !unicode.IsSpace(r) && !unicode.IsMark(r)
+}
+
 func cleanName(name string) (string, error) {
 	name = strings.TrimSpace(name)
 	switch {
-	case name == "":
+	case !strings.ContainsFunc(name, isVisible):
 		return "", invalid("Escribe el nombre comercial.")
 	case utf8.RuneCountInString(name) > maxNameRunes:
 		return "", invalid("El nombre comercial admite hasta 120 caracteres. Acórtalo.")
-	case strings.ContainsFunc(name, unicode.IsControl):
+	case strings.ContainsFunc(name, isHidden):
 		return "", invalid("El nombre comercial tiene caracteres que no se admiten. Escríbelo de nuevo.")
 	}
 	return name, nil

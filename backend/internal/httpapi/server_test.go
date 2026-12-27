@@ -232,6 +232,45 @@ func TestCreateClientCountsTheNameInCharacters(t *testing.T) {
 	}
 }
 
+func TestCreateClientRejectsANameThatDoesNotReadAsWritten(t *testing.T) {
+	const missing = "Escribe el nombre comercial."
+	const hidden = "El nombre comercial tiene caracteres que no se admiten. Escríbelo de nuevo."
+	for name, want := range map[string]string{
+		"\u00ad":            missing, // soft hyphen
+		"\u200b \u2060":     missing, // zero width space, word joiner
+		"\u3164":            missing, // Hangul filler, a letter that is drawn blank
+		"\u2800":            missing, // blank Braille pattern
+		"\u0301":            missing, // an accent on nothing
+		"\u202egnp.exe":     hidden,  // reads backwards
+		"\u2067Sorteos":     hidden,
+		"Sor\u00adteos":     hidden,
+		"Sorteos\u200b":     hidden,
+		"Sorteos\u2028Rosa": hidden, // a line break that is not a control
+		"Sorteos\nRosa":     hidden,
+	} {
+		api := newTestAPI()
+		body, _ := json.Marshal(map[string]string{"kind": "NATURAL", "display_name": name, "market": "PE"})
+		message := assertError(t, api.do("POST", "/api/v2/clients", ownerID, string(body)), http.StatusBadRequest, codeInvalidRequest)
+		if message != want {
+			t.Errorf("%+q: %q, want %q", name, message, want)
+		}
+		assertCalls(t, api.service)
+	}
+}
+
+func TestCreateClientAcceptsTheNamesPeopleUse(t *testing.T) {
+	for _, name := range []string{
+		"Rifas Ñandú & Cía.", "D'Onofrio 3000", "¡Sorteos! (Perú) S.A.C.", "Un\u0303andu", "Wiñay Kawsay", "日本", "❤️ Rifas", "7",
+	} {
+		api := newTestAPI()
+		body, _ := json.Marshal(map[string]string{"kind": "NATURAL", "display_name": name, "market": "PE"})
+		if response := api.do("POST", "/api/v2/clients", ownerID, string(body)); response.Code != http.StatusCreated {
+			t.Errorf("%q rejected: %d %s", name, response.Code, response.Body)
+		}
+		assertCalls(t, api.service, call{"Create", owner, []string{traceID, name}})
+	}
+}
+
 func TestSubmitKYB(t *testing.T) {
 	api := newTestAPI()
 	assertJSON(t, api.do("POST", clientURL+"/kyb", ownerID, ""), http.StatusAccepted,
