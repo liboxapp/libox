@@ -2,7 +2,7 @@
 title: Dependencias fijadas del harness
 status: vigente
 tags: [harness, dependencias, seguridad]
-updated: 2026-12-13
+updated: 2026-12-27
 description: Versiones y evidencia de procedencia para actions, imagen del runner, política de eventos, Outline CLI y context-mode; límites y actualización.
 ---
 
@@ -12,6 +12,7 @@ A5 del [programa R0](../superpowers/specs/2026-09-25-habilitar-r0-design.md).
 Verificación de origen del 2026-09-29: API pública de GitHub
 `GET /repos/{owner}/{repo}/commits/{tag}` y JSON oficial de PyPI.
 Las cinco actions en `node24` se verificaron de nuevo el 2026-12-13, con el mismo método.
+`setup-go` se añadió y verificó el 2026-12-27, para el check `app`; se publicó el 2026-11-17.
 Los tags de la tabla son contexto; los workflows ejecutan los SHA completos.
 El runtime es el campo `runs.using` del `action.yml` de cada commit.
 
@@ -20,6 +21,7 @@ El runtime es el campo `runs.using` del `action.yml` de cada commit.
 | [actions/checkout](https://api.github.com/repos/actions/checkout/commits/v7.0.1) | v7.0.1 | `3d3c42e5aac5ba805825da76410c181273ba90b1` | `node24` |
 | [actions/setup-python](https://api.github.com/repos/actions/setup-python/commits/v7.1.0) | v7.1.0 | `6d4fd22b20465ccc0f7354476588e8df7c9ca0e0` | `node24` |
 | [actions/setup-node](https://api.github.com/repos/actions/setup-node/commits/v7.1.0) | v7.1.0 | `949feb2413d6458794dcd2491c4babbbce0c15c1` | `node24` |
+| [actions/setup-go](https://api.github.com/repos/actions/setup-go/commits/v7.1.0) | v7.1.0 | `d8cbb8045d7f43706b9177cceb36c1f91a6644d5` | `node24` |
 | [wagoid/commitlint-github-action](https://api.github.com/repos/wagoid/commitlint-github-action/commits/v6) | v6 | `b948419dd99f3fd78a6548d48f94e3df7f6bf3ed` | `docker` |
 | [DavidAnson/markdownlint-cli2-action](https://api.github.com/repos/DavidAnson/markdownlint-cli2-action/commits/v23.2.0) | v23.2.0 | `ded1f9488f68a970bc66ea5619e13e9b52e601cd` | `node24` |
 | [lycheeverse/lychee-action](https://api.github.com/repos/lycheeverse/lychee-action/commits/v2) | v2 | `e7477775783ea5526144ba13e8db5eec57747ce8` | `composite` |
