@@ -185,14 +185,10 @@ describe('a form of a tab that shows somebody else', () => {
 
 describe('createRaffle', () => {
   const pen = (amount: string) => ({ amount, currency: 'PEN' });
-  const ACCOUNTS = {
-    raffle_id: 'r1', raffle_code: 'LBX-202612-AB12C', gross_required: pen('225063'), libox_fee: pen('45013'),
-    client_net: pen('180050'), total_tickets: 226, trace_id: 't',
-  };
   const sent = () => JSON.parse(String(fetchMock.mock.lastCall?.[1]?.body));
 
-  it('sends the draft in cents, with the hour of Lima, and brings its accounts', async () => {
-    answer(201, ACCOUNTS);
+  it('sends the draft in cents, with the hour of Lima, and says which raffle it is', async () => {
+    answer(201, { raffle_id: 'r1' });
 
     const state = await createRaffle(null, form(RAFFLE));
 
@@ -202,14 +198,13 @@ describe('createRaffle', () => {
       ticket_price: pen('1000'), unclaimed_route: 'CANCEL', ends_at: '2027-01-05T18:00:00-05:00',
       prize: { category: 'P_A', regime: 'EXISTENTE', title: 'Bicicleta', description: 'Nueva', declared_value: pen('50000') },
     });
-    expect(state).toEqual({ created: {
-      ...ACCOUNTS, title: 'Sorteo de una bicicleta', prize_title: 'Bicicleta', declared_value: pen('50000'),
-      ticket_price: pen('1000'), ends_at: '2027-01-05T18:00:00-05:00', organizer: CLIENT, owner: CARMEN, status: 'DRAFT',
-    } });
+    expect(state).toEqual({ created: 'r1' });
+    // The list of the organizer has one more.
+    expect(revalidatePath).toHaveBeenCalledOnce();
   });
 
   it('sends the address that was typed', async () => {
-    answer(201, ACCOUNTS);
+    answer(201, { raffle_id: 'r1' });
 
     await createRaffle(null, form({ ...RAFFLE, slug: 'mi-bici' }));
 

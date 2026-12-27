@@ -1,11 +1,10 @@
-import { request, type Failure, type Money } from '@/lib/organizers/api';
-import type { Minimum, RaffleStatus } from './raffle';
+import { request, type Failure, type Money, type Result } from '@/lib/organizers/api';
+import type { Management, Minimum, Raffle, RaffleSummary, Valuation } from './raffle';
 
 /* The service, from the terms of a raffle to its first paid ticket. Server only, as organizers/api.ts. */
 
 /** Who asks, and the trace of the raffle or of the purchase it is for. */
 export type Caller = { actor: string; trace?: string };
-type Moved = { status: RaffleStatus };
 
 /**
  * Nobody knows whether it was done: only a 4xx says that it was not. A suspended market does too,
@@ -19,6 +18,27 @@ const post = <T>(caller: Caller, path: string, body?: object, key?: string) =>
   request<T>(path, { ...caller, method: 'POST', body, key });
 const id = encodeURIComponent;
 
+export function fetchManagement(actor: string, raffle: string) {
+  return request<Management>(`/raffles/${id(raffle)}/management`, { actor });
+}
+
+/** The raffle with its valuation, which fewer people may read. */
+export async function fetchRaffle(actor: string, raffle: string): Promise<Result<Raffle>> {
+  const managed = await fetchManagement(actor, raffle);
+  if (!managed.ok) return managed;
+  const { valuation_id } = managed.data;
+  if (!valuation_id) return { ok: true, data: { ...managed.data, valuation: null } };
+  const valuation = await request<Valuation>(`/valuations/${id(valuation_id)}`, { actor });
+  if (!valuation.ok && valuation.status !== 403) return valuation;
+  return { ok: true, data: { ...managed.data, valuation: valuation.ok ? valuation.data : null } };
+}
+
+/** The last ones, or the page that a cursor leads to. */
+export function fetchRaffles(actor: string, organizer: string, cursor?: string) {
+  const page = cursor === undefined ? '' : `?cursor=${id(cursor)}`;
+  return request<{ raffles: RaffleSummary[]; next_cursor: string | null }>(`/clients/${id(organizer)}/raffles${page}`, { actor });
+}
+
 export function sendTerms(caller: Caller, raffle: string, content: string, template: string) {
   return post<unknown>(caller, `/raffles/${id(raffle)}/terms`, { content, template_version_id: template });
 }
@@ -31,7 +51,7 @@ export function acceptDocument(
 }
 
 export function submitRaffle(caller: Caller, raffle: string) {
-  return post<Moved>(caller, `/raffles/${id(raffle)}/submit`, {});
+  return post<unknown>(caller, `/raffles/${id(raffle)}/submit`, {});
 }
 
 export function openValuation(caller: Caller, prize: string) {
@@ -43,11 +63,11 @@ export function addReference(
   valuation: string,
   reference: { source_name: string; source_url: string; price: Money; captured_on: string },
 ) {
-  return post<{ reference_id: string }>(caller, `/valuations/${id(valuation)}/references`, reference);
+  return post<unknown>(caller, `/valuations/${id(valuation)}/references`, reference);
 }
 
 export function approveValue(caller: Caller, valuation: string, value: Money, reason: string) {
-  return post<{ outcome: string; minimum: Minimum | null }>(caller, `/valuations/${id(valuation)}/decisions`, {
+  return post<{ outcome: string }>(caller, `/valuations/${id(valuation)}/decisions`, {
     outcome: 'APPROVED',
     approved_value: value,
     reason,
@@ -55,11 +75,11 @@ export function approveValue(caller: Caller, valuation: string, value: Money, re
 }
 
 export function passGate(caller: Caller, raffle: string, gate: 'valuation-gate' | 'legal-gate') {
-  return post<Moved>(caller, `/raffles/${id(raffle)}/${gate}/decisions`, { outcome: 'PASSED' });
+  return post<unknown>(caller, `/raffles/${id(raffle)}/${gate}/decisions`, { outcome: 'PASSED' });
 }
 
 export function publishRaffle(caller: Caller, raffle: string, terms?: string, minimum?: Minimum | null) {
-  return post<Moved>(caller, `/raffles/${id(raffle)}/moderation/decisions`, {
+  return post<unknown>(caller, `/raffles/${id(raffle)}/moderation/decisions`, {
     outcome: 'APPROVE_IMMEDIATE',
     terms,
     minimum,

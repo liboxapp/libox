@@ -7,14 +7,13 @@ import { ShownActorField } from '@/components/organizers/shown-actor';
 import { Button } from '@/components/ui/button';
 import type { Person } from '@/lib/organizers/api';
 import { personLabel } from '@/lib/organizers/copy';
+import type { StepResult } from '@/lib/raffles/raffle';
+import { cn } from '@/lib/utils';
 
 /** `turn` tells an answer from an equal one before it, for it to be read aloud again. */
-export type Answer = {
+export type Answer = StepResult & {
   turn: number;
   step: string;
-  ok: boolean;
-  message: string;
-  code?: string;
   /** What was sent, for its form not to come back empty. */
   fields?: Record<string, string>;
 };
@@ -108,12 +107,19 @@ export function Checkbox({ name, value, children }: { name: string; value?: stri
   );
 }
 
+const turnClass = 'rounded-lg border-2 border-dashed border-border p-5';
+
+/** The staff is not told who the owner is. */
+export function OwnersTurn() {
+  return <p className={cn(turnClass, 'text-sm text-muted-foreground')}>Le toca al titular del sorteo.</p>;
+}
+
 /** The step is for somebody else. In local anybody can act as anybody. */
 export function TurnOf({ person }: { person?: Person }) {
   const [pending, startTransition] = useTransition();
   if (!person) return null;
   return (
-    <div className="grid gap-3 rounded-lg border-2 border-dashed border-border p-5 sm:flex sm:items-center sm:justify-between sm:gap-6">
+    <div className={cn(turnClass, 'grid gap-3 sm:flex sm:items-center sm:justify-between sm:gap-6')}>
       <p className="text-sm text-muted-foreground">
         Le toca a <span className="font-medium text-foreground">{personLabel(person)}</span>.
       </p>

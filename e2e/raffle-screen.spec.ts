@@ -85,7 +85,6 @@ test('an active organizer creates a raffle and sees its accounts', async ({ page
   // 34 tickets of S/ 30 are more than the S/ 1,000 it takes: the accounts are not those of selling them all.
   await expect(page.getByTestId('raffle-tickets')).toHaveText('34');
   await expect(page.getByText('todos los boletos')).toHaveCount(0);
-  await expect(page.getByText('solo se recuerda en esta pestaña')).toBeVisible();
 
   const kept = queryAsOwner<Record<string, unknown>>(`SELECT r.id, p.id AS prize_id, r.status, r.slug, r.title, r.client_id, p.title AS prize,
       p.declared_value, p.regime, r.unclaimed_route FROM raffles r JOIN prizes p ON p.raffle_id = r.id WHERE r.raffle_code = '${code}'`);
@@ -155,11 +154,8 @@ async function loseNextAnswer(page: Page, skip = 0) {
   });
 }
 
-/**
- * The same, with the page dying at once while it waits. A reload would let it hear that the call was
- * cut, and write down what it knows, so what the tab had before goes back in its place.
- */
-async function dieBeforeTheAnswer(page: Page, send: () => Promise<void>) {
+/** The tab is closed while the page waits. What it sent is done, and whoever goes on does it in another tab. */
+async function closeBeforeTheAnswer(page: Page, send: () => Promise<void>) {
   let isDone = () => {};
   const done = new Promise<void>((resolve) => {
     isDone = resolve;
@@ -171,12 +167,13 @@ async function dieBeforeTheAnswer(page: Page, send: () => Promise<void>) {
     await route.fetch();
     isDone();
   });
+  const url = page.url();
   await send();
   await done;
-  const kept = await page.evaluate(() => sessionStorage.getItem('libox_raffles'));
-  await page.reload();
-  await page.evaluate((raffles) => sessionStorage.setItem('libox_raffles', String(raffles)), kept);
-  await page.reload();
+  const other = await page.context().newPage();
+  await page.close();
+  await other.goto(url);
+  return other;
 }
 
 /** What the page sends next waits until it is let go. */
@@ -195,7 +192,8 @@ async function holdNextAnswer(page: Page) {
   return letGo;
 }
 
-test('a raffle goes on screen from its draft to the first paid ticket', async ({ page }) => {
+test('a raffle goes on screen from its draft to the first paid ticket', async ({ page: first }) => {
+  let page = first;
   const raffle = await createRaffle(page, 'Sorteo de punta a punta');
 
   await test.step('the owner writes the terms, changes them, signs and sends', async () => {
@@ -206,19 +204,17 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
     await form(page, 'Bases').getByLabel('Bases del sorteo').fill(TERMS);
     await loseNextAnswer(page);
     await page.getByRole('button', { name: 'Guardar cambios' }).click();
-    // Nobody knows which text the database has: nothing goes on until it is sent again.
-    await expect(form(page, 'Bases').getByRole('alert')).toContainText('puede que ya esté hecho');
-    await expect(form(page, 'Declaración jurada')).toHaveCount(0);
-    await page.reload();
-    await expect(form(page, 'Bases').getByRole('alert')).toContainText('puede que ya esté hecho');
-    const sameTerms = page.getByRole('button', { name: 'Enviar las mismas bases' });
+    // The answer was lost, and the page finds out by itself that the database has the new text.
+    await expect(page.getByRole('status')).toContainText('ya consta como hecho');
+    await page.getByText('Cambiar las bases').click();
+    await expect(form(page, 'Bases').getByLabel('Bases del sorteo')).toHaveValue(TERMS);
+    const unchanged = page.getByRole('button', { name: 'Guardar cambios' });
     const letTermsGo = await holdNextAnswer(page);
-    await sameTerms.click();
-    await expect(sameTerms).toBeDisabled();
-    await expect(sameTerms).toBeFocused();
-    await expect(form(page, 'Bases')).toContainText('El premio se entrega en Lima.');
+    await unchanged.click();
+    await expect(unchanged).toBeDisabled();
+    await expect(unchanged).toBeFocused();
     letTermsGo();
-    await expect(page.getByRole('status')).toBeFocused();
+    await expect(page.getByText('Guardaste las bases.')).toBeVisible();
 
     await page.getByRole('button', { name: 'Aceptar declaración' }).click();
     await expect(form(page, 'Declaración jurada').getByRole('alert')).toContainText('Marca la casilla');
@@ -229,9 +225,15 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
     await expect(page.getByText('Cambiar las bases')).toHaveCount(0);
   });
 
-  await test.step('it is still there after reading the page again', async () => {
-    await page.reload();
+  await test.step('it goes on in another tab, from the list of the organizer', async () => {
+    const other = await page.context().newPage();
+    await page.close();
+    page = other;
+    await openAs(page, TOMAS.option);
+    await page.getByRole('link', { name: 'Sorteo de punta a punta' }).click();
     await expect(status(page)).toHaveText('En valoración');
+    await page.getByText('Leer las bases').click();
+    await expect(page.getByRole('region', { name: 'Bases del sorteo' })).toContainText('El premio se entrega en Lima.');
   });
 
   await test.step('the valuator brings two prices and approves the value', async () => {
@@ -255,10 +257,7 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
     await decision.getByRole('button').click();
     await expect(decision.getByLabel(/apruebo por S\/ 40,/)).not.toBeChecked();
     await decision.getByLabel('Valor aprobado').fill('500');
-    await dieBeforeTheAnswer(page, () => decision.getByRole('button').click());
-    await expect(decision).toContainText('S/ 500');
-    await expect(page.getByText('Añadir otro precio')).toHaveCount(0);
-    await decision.getByRole('button', { name: 'Enviar la misma aprobación' }).click();
+    page = await closeBeforeTheAnswer(page, () => decision.getByRole('button').click());
     await page.getByRole('button', { name: 'Pasar a revisión legal' }).click();
     await expect(status(page)).toHaveText('En revisión legal');
   });
@@ -271,6 +270,7 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
     await expect(form(page, 'Publicación')).toContainText('63 boletos, S/ 625.00');
     await page.getByRole('button', { name: 'Publicar sorteo' }).click();
     await expect(status(page)).toHaveText('A la venta');
+    await expect(page.getByRole('list', { name: 'Camino del sorteo' }).getByText('Hecho')).toHaveCount(7);
   });
 
   await test.step('neither the staff nor the owner is let in to buy', async () => {
@@ -278,6 +278,7 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
     await expect(page.getByText('El personal de Libox no puede comprar boletos.')).toBeVisible();
     await page.getByLabel('Quién actúa').selectOption({ label: TOMAS.option });
     await expect(page.getByText('No puedes comprar boletos de tu propio sorteo.')).toBeVisible();
+    // It is not for a buyer to read, and the way to buy it is only in this tab.
     await actAs(page, 'Elena Rojas');
   });
 
@@ -308,6 +309,15 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
     .toEqual([{ status: 'ACTIVE', tickets_issued: 2, content: TERMS, frozen: true, traces: 1 }]);
   expect(queryAsOwner(`SELECT o.status, o.quantity, p.status AS payment, p.amount FROM orders o JOIN payments p ON p.order_id = o.id
       WHERE o.raffle_id = '${raffle}'`)).toEqual([{ status: 'PAID', quantity: 2, payment: 'APPROVED', amount: 2000 }]);
+
+  await test.step('the buyer cannot read the raffle, and her purchase is only in this tab', async () => {
+    const other = await page.context().newPage();
+    await other.goto(`/organizadores/sorteos/${raffle}`);
+    await expect(other.getByRole('heading', { name: 'No encontramos este sorteo' })).toBeVisible();
+    await other.goto(`/organizadores/sorteos/${raffle}/comprar`);
+    await expect(other.getByRole('heading', { name: 'Este sorteo no está en esta pestaña' })).toBeVisible();
+    await other.close();
+  });
 
   await test.step('an order whose answer is lost is asked for again, and is only one', async () => {
     await page.getByRole('button', { name: 'Comprar más boletos' }).click();
@@ -347,9 +357,9 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
 test('a raffle whose sending got no answer goes on, and a prize over the limit stops it', async ({ page }) => {
   const raffle = await createRaffle(page, 'Sorteo de una laptop', '1500', '2000');
   await prepare(page);
-  await dieBeforeTheAnswer(page, () => page.getByRole('button', { name: 'Enviar a revisión' }).click());
-  await expect(form(page, 'Envío a revisión').getByRole('alert')).toContainText('puede que ya esté hecho');
+  await loseNextAnswer(page);
   await page.getByRole('button', { name: 'Enviar a revisión' }).click();
+  await expect(page.getByRole('status')).toContainText('ya consta como hecho');
   await expect(status(page)).toHaveText('En valoración');
   expect(queryAsOwner(`SELECT count(*) AS sent FROM state_transitions WHERE entity_type = 'raffle' AND entity_id = '${raffle}'
       AND to_state = 'PENDING_VALUATION'`)).toEqual([{ sent: 1 }]);
@@ -359,10 +369,46 @@ test('a raffle whose sending got no answer goes on, and a prize over the limit s
   await expect(page.getByRole('main').getByRole('alert')).toContainText('Hay que crear otro sorteo');
   await expect(form(page, 'Añadir un precio')).toHaveCount(0);
 
-  // The way back to it is the list, and only in this tab.
-  await page.getByRole('link', { name: 'Organizadores', exact: true }).click();
-  await expect(page.getByRole('link', { name: 'Sorteo de una laptop' })).toBeVisible();
-  const other = await page.context().newPage();
-  await other.goto(`/organizadores/sorteos/${raffle}`);
-  await expect(other.getByRole('heading', { name: 'Este sorteo no está en esta pestaña' })).toBeVisible();
+  // Whoever opens it later finds the same.
+  await page.getByRole('link', { name: 'Sorteos del organizador' }).click();
+  await page.getByRole('link', { name: 'Sorteo de una laptop' }).click();
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('Hay que crear otro sorteo');
+});
+
+test('a step that never got there says so, and keeps what was typed', async ({ page }) => {
+  await createRaffle(page, 'Sorteo sin respuesta');
+  await page.route('**/organizadores/**', (route) => (route.request().method() === 'POST' ? route.abort() : route.fallback()));
+  await form(page, 'Bases').getByLabel('Bases del sorteo').fill(TERMS);
+  await page.getByRole('button', { name: 'Guardar bases' }).click();
+  await expect(form(page, 'Bases').getByRole('alert')).toContainText('puede que ya esté hecho');
+  await expect(form(page, 'Bases').getByLabel('Bases del sorteo')).toHaveValue(TERMS);
+});
+
+test('the raffles of an organizer come by pages, the last ones first', async ({ page, request }) => {
+  for (let index = 1; index <= 21; index += 1) {
+    const response = await request.post(`${process.env.LIBOX_E2E_API_URL}/api/v2/raffles`, {
+      headers: { 'X-Libox-Local-Actor': TOMAS.id },
+      data: {
+        client_id: organizer, title: `Sorteo de la lista ${index}`, slug: `sorteo-de-la-lista-${index}`,
+        target_net: { amount: '80000', currency: 'PEN' }, ticket_price: { amount: '1000', currency: 'PEN' }, unclaimed_route: 'CANCEL',
+        ends_at: new Date(Date.now() + 10 * 86_400_000).toISOString(),
+        prize: { category: 'P_A', regime: 'EXISTENTE', title: 'Bicicleta', description: '', declared_value: { amount: '50000', currency: 'PEN' } },
+      },
+    });
+    expect(response.ok(), await response.text()).toBe(true);
+  }
+
+  await openAs(page, TOMAS.option);
+  const raffles = page.getByRole('region', { name: 'Sorteos' }).getByRole('listitem');
+  await expect(raffles).toHaveCount(20);
+  await expect(raffles.first()).toContainText('Sorteo de la lista 21');
+  await expect(raffles.last()).toContainText('Sorteo de la lista 2');
+  await page.getByRole('link', { name: 'Ver los anteriores' }).click();
+  await expect(raffles.first()).toContainText(/^Sorteo de la lista 1Borrador$/);
+  await expect(raffles.filter({ hasText: 'Sorteo de punta a punta' })).toContainText('2 de 100 boletos vendidos');
+  await page.getByRole('link', { name: 'Ver los más recientes' }).click();
+  await expect(raffles.first()).toContainText('Sorteo de la lista 21');
+
+  await page.goto(`/organizadores/${organizer}?sorteos=nada`);
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('Vuelve al principio');
 });
