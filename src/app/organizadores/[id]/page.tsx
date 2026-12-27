@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { OrganizerSteps } from '@/components/organizers/organizer-steps';
 import { BackToList, ServiceFailure } from '@/components/organizers/page-parts';
 import { StatusBadge } from '@/components/organizers/status-badge';
+import { TabRaffles } from '@/components/raffles/raffle-view';
 import { buttonVariants } from '@/components/ui/button';
 import { fetchOrganizer } from '@/lib/organizers/api';
 import { clientStatusCopy, defaultExpiry, earliestExpiry, kybStatusCopy } from '@/lib/organizers/copy';
@@ -56,11 +57,14 @@ export default async function OrganizerPage({ params }: PageProps<'/organizadore
           </Link>
         )}
       </div>
-      <OrganizerSteps
-        organizer={organizer}
-        defaultExpiry={defaultExpiry(now)}
-        earliestExpiry={earliestExpiry(now)}
-      />
+      <div className="grid content-start gap-10">
+        <OrganizerSteps
+          organizer={organizer}
+          defaultExpiry={defaultExpiry(now)}
+          earliestExpiry={earliestExpiry(now)}
+        />
+        <TabRaffles organizer={organizer.client_id} />
+      </div>
     </div>
   );
 }

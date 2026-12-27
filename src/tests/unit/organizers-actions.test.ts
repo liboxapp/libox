@@ -202,7 +202,10 @@ describe('createRaffle', () => {
       ticket_price: pen('1000'), unclaimed_route: 'CANCEL', ends_at: '2027-01-05T18:00:00-05:00',
       prize: { category: 'P_A', regime: 'EXISTENTE', title: 'Bicicleta', description: 'Nueva', declared_value: pen('50000') },
     });
-    expect(state).toEqual({ created: { title: 'Sorteo de una bicicleta', ...ACCOUNTS } });
+    expect(state).toEqual({ created: {
+      ...ACCOUNTS, title: 'Sorteo de una bicicleta', prize_title: 'Bicicleta', declared_value: pen('50000'),
+      ticket_price: pen('1000'), ends_at: '2027-01-05T18:00:00-05:00', organizer: CLIENT, owner: CARMEN, status: 'DRAFT',
+    } });
   });
 
   it('sends the address that was typed', async () => {

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import { ServiceFailure } from '@/components/organizers/page-parts';
+import { TabRaffles } from '@/components/raffles/raffle-view';
 import { StatusBadge } from '@/components/organizers/status-badge';
 import { buttonVariants } from '@/components/ui/button';
 import { fetchOrganizers, type Organizer } from '@/lib/organizers/api';
@@ -35,6 +36,7 @@ export default async function OrganizersPage() {
       ) : (
         <EmptyList staff={person.staff} />
       )}
+      <TabRaffles />
     </div>
   );
 }

@@ -2,8 +2,10 @@ import { cache } from 'react';
 import { cookies, headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { fetchPeople, type Person, type Result } from './api';
+import { personLabel } from './copy';
 
-export const SECTION_PATH = '/organizadores';
+export { SECTION_PATH } from './copy';
+
 export const ACTOR_COOKIE = 'libox_local_actor';
 
 /** Read on every request: the build runs without the variable. */
@@ -35,4 +37,27 @@ export async function currentPerson(): Promise<Result<{ person: Person; people: 
     people.data.find((candidate) => candidate.staff) ??
     people.data[0];
   return { ok: true, data: { person, people: people.data } };
+}
+
+export function text(formData: FormData, name: string): string {
+  const value = formData.get(name);
+  return typeof value === 'string' ? value : '';
+}
+
+/**
+ * Who acts is the person of the cookie, which all the tabs share. A form sent from a tab that still
+ * shows somebody else is refused. The page is not read again then: it would bring the other person
+ * in, and take away both the answer and what was typed.
+ */
+export async function actingPerson(
+  formData: FormData,
+): Promise<{ ok: true; person: Person } | { ok: false; message: string }> {
+  const current = await currentPerson();
+  if (!current.ok) return { ok: false, message: current.message };
+  const { person } = current.data;
+  if (text(formData, 'actor') === person.id) return { ok: true, person };
+  return {
+    ok: false,
+    message: `Esta página ya no está al día: ahora actúa ${personLabel(person)}. No se hizo nada. Recárgala para seguir.`,
+  };
 }

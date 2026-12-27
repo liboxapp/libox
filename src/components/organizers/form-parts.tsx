@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { useFormStatus } from 'react-dom';
 import { CircleAlert, CircleCheck, LoaderCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -39,6 +39,68 @@ export function Field({
   );
 }
 
+type ControlProps = { name: string; label: string; hint?: string; defaultValue?: string };
+
+export function TextField({
+  label,
+  hint,
+  rows = 1,
+  type = 'text',
+  inputMode,
+  className,
+  ...control
+}: ControlProps & { rows?: number; type?: string; inputMode?: 'numeric'; max?: string; className?: string }) {
+  const id = useId();
+  const shared = { id, 'aria-describedby': hint && `${id}-hint`, ...control };
+  return (
+    <Field id={id} label={label} hint={hint}>
+      {rows > 1 ? (
+        <textarea {...shared} rows={rows} className={cn(controlClass, 'block resize-y')} />
+      ) : (
+        <input {...shared} type={type} inputMode={inputMode} autoComplete="off" className={cn(controlClass, className)} />
+      )}
+    </Field>
+  );
+}
+
+/** An amount in soles, as it is typed. */
+export function MoneyField({ label, hint, ...control }: ControlProps) {
+  const id = useId();
+  return (
+    <Field id={id} label={label} hint={hint}>
+      <div className="relative sm:w-52">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+        >
+          S/
+        </span>
+        <input
+          {...control}
+          id={id}
+          type="text"
+          inputMode="decimal"
+          autoComplete="off"
+          aria-describedby={hint && `${id}-hint`}
+          className={cn(controlClass, 'pl-10 tabular-nums')}
+        />
+      </div>
+    </Field>
+  );
+}
+
+export function ReasonField({ defaultValue }: { defaultValue?: string }) {
+  return (
+    <TextField
+      name="reason"
+      label="Motivo"
+      hint="Al menos 10 caracteres. Queda registrado con la decisión."
+      rows={3}
+      defaultValue={defaultValue}
+    />
+  );
+}
+
 /** The form that was sent disappears with a success: its notice takes the focus, and is read aloud. */
 const focusOnMount = (node: HTMLElement | null) => node?.focus();
 
@@ -62,16 +124,19 @@ export function Notice({ ok = false, children }: { ok?: boolean; children: React
 }
 
 export function SubmitButton({
+  sending = false,
   blocked = false,
   variant = 'default',
   children,
 }: {
+  /** This form is being sent, when it is not React who sends it. */
+  sending?: boolean;
   /** Another form of the page is being sent. */
   blocked?: boolean;
   variant?: 'default' | 'outline';
   children: ReactNode;
 }) {
-  const { pending } = useFormStatus();
+  const pending = useFormStatus().pending || sending;
   return (
     <Button
       type="submit"

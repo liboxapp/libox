@@ -1,0 +1,151 @@
+'use client';
+
+import { useId, useTransition, type ReactNode } from 'react';
+import { chooseActor } from '@/app/organizadores/actions';
+import { Notice, SubmitButton } from '@/components/organizers/form-parts';
+import { ShownActorField } from '@/components/organizers/shown-actor';
+import { Button } from '@/components/ui/button';
+import type { Person } from '@/lib/organizers/api';
+import { personLabel } from '@/lib/organizers/copy';
+
+/** `turn` tells an answer from an equal one before it, for it to be read aloud again. */
+export type Answer = { turn: number; step: string; ok: boolean; message: string; code?: string };
+
+/** What a step was answered, for whoever asks with one of its names. */
+export function AnswerTo({ answer, steps }: { answer: Answer | null; steps: string[] }) {
+  if (!answer || !steps.includes(answer.step)) return null;
+  return (
+    <Notice key={answer.turn} ok={answer.ok}>
+      {answer.message}
+    </Notice>
+  );
+}
+
+/** The page starts again when another person takes over. The focus goes on in the step, not at the top. */
+let turnTaken = false;
+const takeTurn = () => {
+  turnTaken = true;
+};
+const focusAfterTurn = (node: HTMLElement | null) => {
+  if (!node || !turnTaken) return;
+  turnTaken = false;
+  node.focus();
+};
+
+/**
+ * One step. It sends itself instead of being the action of React, which would empty the fields after
+ * every answer: whatever was typed stays when the service refuses it.
+ */
+export function StepForm({
+  name,
+  hint,
+  send,
+  sending,
+  blocked,
+  submit,
+  variant,
+  children,
+}: {
+  name: string;
+  hint: ReactNode;
+  send: (formData: FormData) => void;
+  sending: boolean;
+  /** Another form of the page is being sent. */
+  blocked: boolean;
+  submit: string;
+  variant?: 'default' | 'outline';
+  children?: ReactNode;
+}) {
+  return (
+    <form
+      aria-label={name}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!sending && !blocked) send(new FormData(event.currentTarget));
+      }}
+      className="grid gap-5 rounded-lg bg-card p-5 shadow-(--shadow-card) sm:p-6"
+    >
+      <ShownActorField />
+      <p
+        ref={focusAfterTurn}
+        tabIndex={-1}
+        className="rounded-sm text-sm text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        {hint}
+      </p>
+      {children}
+      <SubmitButton sending={sending} blocked={blocked} variant={variant}>
+        {submit}
+      </SubmitButton>
+    </form>
+  );
+}
+
+export function Checkbox({ name, children }: { name: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <label htmlFor={id} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md py-2 text-sm font-medium">
+      <input
+        id={id}
+        name={name}
+        type="checkbox"
+        className="mt-px size-5 shrink-0 cursor-pointer accent-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      />
+      {children}
+    </label>
+  );
+}
+
+/** The step is for somebody else. In local anybody can act as anybody. */
+export function TurnOf({ person }: { person?: Person }) {
+  const [pending, startTransition] = useTransition();
+  if (!person) return null;
+  return (
+    <div className="grid gap-3 rounded-lg border-2 border-dashed border-border p-5 sm:flex sm:items-center sm:justify-between sm:gap-6">
+      <p className="text-sm text-muted-foreground">
+        Le toca a <span className="font-medium text-foreground">{personLabel(person)}</span>.
+      </p>
+      <Button
+        variant="outline"
+        disabled={pending}
+        focusableWhenDisabled
+        onClick={() =>
+          startTransition(async () => {
+            takeTurn();
+            await chooseActor(person.id);
+          })
+        }
+        className="w-full aria-disabled:cursor-progress aria-disabled:opacity-60 sm:w-auto"
+      >
+        Actuar como {person.name}
+      </Button>
+    </div>
+  );
+}
+
+const summaryClass =
+  'min-h-11 cursor-pointer content-center rounded-md text-sm font-medium text-muted-foreground outline-none ' +
+  'transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:text-primary';
+
+export function Details({ summary, children }: { summary: string; children: ReactNode }) {
+  return (
+    <details>
+      <summary className={summaryClass}>{summary}</summary>
+      <div className="pt-2">{children}</div>
+    </details>
+  );
+}
+
+/** The terms as they were written, with their lines. */
+export function TermsText({ children }: { children: string }) {
+  return (
+    <div
+      role="region"
+      aria-label="Bases del sorteo"
+      tabIndex={0}
+      className="max-h-80 overflow-y-auto rounded-md bg-muted px-4 py-3 text-sm leading-6 whitespace-pre-wrap wrap-anywhere outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+    >
+      {children}
+    </div>
+  );
+}

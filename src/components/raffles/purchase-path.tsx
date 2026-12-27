@@ -1,0 +1,191 @@
+'use client';
+
+import { startTransition, useActionState } from 'react';
+import { registerIdentityResult } from '@/app/organizadores/actions';
+import { takePurchaseStep } from '@/app/organizadores/sorteos/actions';
+import { Notice, TextField } from '@/components/organizers/form-parts';
+import { IdentityForm } from '@/components/organizers/sign-up-forms';
+import { StepList } from '@/components/organizers/step-list';
+import { Button } from '@/components/ui/button';
+import type { Person } from '@/lib/organizers/api';
+import { limaDateTime, limaTime, solesOf } from '@/lib/organizers/raffle-draft';
+import { MAYBE_DONE, purchasePath, type Purchase, type PurchaseStep, type Raffle } from '@/lib/raffles/raffle';
+import { learnOfPurchase, type TabRaffle } from '@/lib/raffles/tab';
+import { AnswerTo, Checkbox, Details, StepForm, TermsText, type Answer } from './step-parts';
+import { StubLine, Ticket } from './ticket';
+
+const CODE_LOST = 'ERR_UNREACHABLE';
+
+/** The order takes no payment, or has one whose reference was lost. Another one is needed. */
+const NEEDS_ANOTHER = ['ERR_ORDER_RESERVATION_EXPIRED', 'ERR_ORDER_PAYMENT_PENDING'];
+
+const ticketsText = (quantity: number | string) => `${quantity} ${Number(quantity) === 1 ? 'boleto' : 'boletos'}`;
+
+export function PurchasePath({ raffle, person }: { raffle: TabRaffle; person: Person }) {
+  const id = raffle.raffle_id;
+  const purchase = raffle.purchases?.[person.id] ?? {};
+  const learn = (learned: Purchase | null) => learnOfPurchase(id, person.id, learned);
+
+  const [identity, registerIdentity] = useActionState(registerIdentityResult, null);
+  const [answer, dispatch, pending] = useActionState(
+    async (previous: Answer | null, { step, formData }: { step: PurchaseStep; formData: FormData }): Promise<Answer> => {
+      let sent = purchase;
+      const isNewAttempt = step === 'reserve' && !purchase.attempt;
+      if (isNewAttempt) {
+        // Kept before sending it: if the answer is lost, the same key asks for the same order.
+        const attempt = {
+          key: crypto.randomUUID(),
+          trace: crypto.randomUUID(),
+          quantity: String(formData.get('quantity') ?? '').trim(),
+        };
+        learn({ attempt });
+        sent = { ...purchase, attempt };
+      }
+      const lost = { ok: false, message: MAYBE_DONE, code: CODE_LOST, learned: undefined };
+      const { learned, ...said } = await takePurchaseStep(step, raffle, sent, formData).catch(() => lost);
+      if (learned) learn(learned);
+      // Without a code, it was refused before it reached the service.
+      else if (isNewAttempt && !said.code) learn({ attempt: null });
+      return { turn: (previous?.turn ?? 0) + 1, step, ...said };
+    },
+    null,
+  );
+
+  const form = (step: PurchaseStep) => ({
+    send: (formData: FormData) => startTransition(() => dispatch({ step, formData })),
+    sending: pending,
+    blocked: pending,
+  });
+  const said = (step: PurchaseStep) => <AnswerTo answer={answer} steps={[step]} />;
+
+  if (purchase.settled) return <Settled raffle={raffle} purchase={purchase} again={() => learn(null)} />;
+
+  const { attempt, order } = purchase;
+  const path = purchasePath(person.verified, purchase);
+  const step = path.find(({ state }) => state === 'current')?.id;
+  const isLost = Boolean(attempt) && !pending;
+
+  return (
+    <StepList
+      label="Camino de la compra"
+      path={path}
+      content={{
+        identity:
+          step === 'identity' ? (
+            <IdentityForm state={identity} action={registerIdentity} />
+          ) : (
+            identity?.ok && <Notice ok>{identity.message}</Notice>
+          ),
+        rules:
+          step === 'rules' ? (
+            <StepForm
+              {...form('rules')}
+              name="Reglamento"
+              hint="Es un documento de ensayo: el texto definitivo lo escribe el abogado."
+              submit="Aceptar reglamento"
+            >
+              <Checkbox name="accepted">Acepto el reglamento de los sorteos de Libox.</Checkbox>
+              {said('rules')}
+            </StepForm>
+          ) : (
+            said('rules')
+          ),
+        reserve:
+          step === 'reserve' ? (
+            <StepForm
+              {...form('reserve')}
+              name="Boletos"
+              hint={`Cada boleto cuesta ${solesOf(raffle.ticket_price)}. La venta termina el ${limaDateTime(raffle.ends_at)}.`}
+              submit={isLost ? 'Enviar la misma compra' : 'Reservar boletos'}
+            >
+              {isLost ? (
+                <p className="font-medium">{ticketsText(attempt?.quantity ?? '')}</p>
+              ) : (
+                <TextField name="quantity" label="¿Cuántos boletos?" inputMode="numeric" defaultValue="1" className="sm:w-28" />
+              )}
+              {raffle.terms && (
+                <Details summary="Leer las bases">
+                  <TermsText>{raffle.terms}</TermsText>
+                </Details>
+              )}
+              {/* After a reload the answer is gone, and the attempt is still there. */}
+              {isLost && answer?.step !== 'reserve' ? <Notice>{MAYBE_DONE}</Notice> : said('reserve')}
+            </StepForm>
+          ) : (
+            said('reserve')
+          ),
+        pay: step === 'pay' && order && (
+          <StepForm
+            {...form('pay')}
+            name="Pago"
+            hint="Aquí no hay pasarela de pago: al pulsar se simula que el cobro entró."
+            submit={`Pagar ${solesOf(order.cash_amount)}`}
+          >
+            <p className="font-medium">
+              {ticketsText(order.quantity)}, {solesOf(order.cash_amount)}
+              {order.reserved_until && (
+                <span className="block text-sm font-normal text-muted-foreground">
+                  Reservados hasta las {limaTime(order.reserved_until)}.
+                </span>
+              )}
+            </p>
+            {said('pay')}
+            {answer?.code && NEEDS_ANOTHER.includes(answer.code) && (
+              <Button variant="outline" onClick={() => learn(null)} className="w-full sm:w-auto sm:justify-self-start">
+                Empezar otra compra
+              </Button>
+            )}
+          </StepForm>
+        ),
+      }}
+    />
+  );
+}
+
+/** How it ended. Money that came in without a ticket is said as it is. */
+function Settled({ raffle, purchase, again }: { raffle: Raffle; purchase: Purchase; again: () => void }) {
+  const { settled, order } = purchase;
+  if (!settled || !order) return null;
+  if (!settled.applied) {
+    return (
+      <div className="grid gap-4">
+        <Notice>El pago entró, pero no se emitieron los boletos. No pagues otra vez.</Notice>
+        <p className="text-muted-foreground">
+          Entraron {solesOf(order.cash_amount)} por {ticketsText(order.quantity)}. La devolución todavía no se puede hacer
+          desde aquí.
+          {settled.rejection_code && <span className="block text-sm">Código para soporte: {settled.rejection_code}</span>}
+        </p>
+      </div>
+    );
+  }
+  return (
+    <div className="grid gap-5">
+      <Notice ok>Pago recibido. Ya participas en el sorteo.</Notice>
+      <Ticket
+        label="Tu compra"
+        stub={
+          <>
+            <StubLine label="Boletos" testId="bought-tickets">
+              {settled.ticket_ids.length}
+            </StubLine>
+            <StubLine label="Pagaste">{solesOf(order.cash_amount)}</StubLine>
+            <StubLine label="Código del sorteo">
+              <span className="select-all">{raffle.raffle_code}</span>
+            </StubLine>
+          </>
+        }
+      >
+        <div className="grid gap-1">
+          <h2 className="text-xl font-bold wrap-anywhere">{raffle.title}</h2>
+          <p className="wrap-anywhere text-muted-foreground">{raffle.prize_title}</p>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          La venta termina el {limaDateTime(raffle.ends_at)}. El número de cada boleto todavía no se puede mostrar.
+        </p>
+      </Ticket>
+      <Button variant="outline" onClick={again} className="w-full sm:w-auto sm:justify-self-start">
+        Comprar más boletos
+      </Button>
+    </div>
+  );
+}
