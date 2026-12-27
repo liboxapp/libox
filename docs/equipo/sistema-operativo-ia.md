@@ -35,7 +35,9 @@ guards, skills y agentes. Diseño completo en el
    `/libox-registrar-issue`, `/libox-pr`. El espejo automático hacia Outline se retiró el 2026-12-13.
 4. Si el trabajo se separa en piezas grandes e independientes, delégalas (siguiente sección)
    y comprueba el resultado contra los criterios del brief.
-5. Integra con `libox-pr`. `main` solo recibe PRs con rebase-and-merge.
+5. Integra con `libox-pr`. `main` solo recibe PRs con rebase-and-merge. Desde el 2026-12-27 el agente
+   integra los suyos con pruebas, salvo los que esperan a Diego
+   ([diseño](../superpowers/specs/2026-12-27-flujo-agente-integra-design.md)).
 
 ## Orquestación: Fable orquesta, Opus ejecuta
 
@@ -69,7 +71,7 @@ veredicto aprobar/cambios).
 | B2 | `git push` a `main` | Ninguna: abre PR. |
 | B3 | commit que toca `docs/linea-base/` o `verify_corpus.py` con fallos (CD-10) | Corregir hasta cero fallos. |
 | B4 | commit con correo fuera de `@liboxapp.com` | `git config user.email <tu>@liboxapp.com`. |
-| B5 | `gh pr merge`, `gh pr review --approve` y la integración o aprobación de un PR por `gh api` | Ninguna: integra Diego. |
+| B5 | `gh pr merge`, `gh pr review --approve`, la integración o aprobación de un PR por `gh api` y borrar o renombrar la etiqueta `espera-a-diego` | `LIBOX_AGENTE_INTEGRA=1`, que solo fija Diego en su equipo: deja pasar `gh pr merge <n> --rebase --match-head-commit <sha>` si el PR es de su cuenta, no toca rutas reservadas (`.sql`, línea base, las de E4, `.agents/`, `.codex/`, `CLAUDE.md`, `AGENTS.md`), nunca llevó la etiqueta y tiene los checks obligatorios en verde, con `app` entre ellos. Si no puede comprobarlo, deniega. |
 | E1 | editar in-place un archivo `_V<n>` existente del canon | `LIBOX_PERMITIR_INPLACE=1` (solo con acuerdo explícito). |
 | E2 | escribir fuera del allowlist de documentación/infraestructura: el código está [reservado a Diego y sus sesiones](../../.claude/rules/src-congelado.md); incluye `src/**`, `backend/**` y la configuración; `src/**/CLAUDE.md` exento | `LIBOX_DESCONGELAR_SRC=1`, que solo fija Diego en su equipo; no exime CI. |
 | E3 | escribir Sortibox/ALAZAR en contenido nuevo fuera de los archivos que enuncian la regla (`CLAUDE.md`, `CONTRIBUTING.md`, `.claude/rules\|agents\|skills`, `docs/equipo`, `docs/superpowers`) y de `docs/archive/` | `LIBOX_PERMITIR_LEGACY=1` (solo con acuerdo explícito). |

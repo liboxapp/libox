@@ -17,14 +17,17 @@ from pathlib import Path
 from corpus_check import verify_corpus
 from guard_paths import warn
 import guard_edit
+import guard_merge
 
 AI_RE = re.compile(r'co-authored-by\s*:.*(?:claude|codex|openai|chatgpt|copilot|gemini|cursor|\bbot\b)|generated\s+with|noreply@anthropic\.com', re.I)
 MSG_B1 = 'B1: co-autoría de IA detectada; reescriba el mensaje sin atribución automática.'
 MSG_B2 = 'B2: main solo recibe cambios por PR con rebase-and-merge.'
 MSG_B3 = 'B3: el corpus tiene fallos; ejecute verify_corpus.py antes del commit.\n{tail}'
 MSG_B4 = 'B4: correo fuera de la organización; use git config user.email <tu>@liboxapp.com.'
-MSG_B5 = ('B5: un agente no integra ni aprueba PR (sin aprobaciones obligatorias, nada más lo impide); '
-          'integra Diego. Deje el PR listo y avísele.')
+MSG_B5 = ('B5: un agente solo integra con `gh pr merge <n> --rebase --match-head-commit <sha>`, sin nada más '
+          'en la orden, y si Diego lo activó (LIBOX_AGENTE_INTEGRA). No aprueba PR ni borra o renombra la '
+          'etiqueta espera-a-diego. Si no procede, deje el PR listo y avísele.')
+MSG_B5_PR = 'B5: este PR lo integra Diego: {reason}. Déjelo listo y avísele.'
 ORG_DOMAIN = '@liboxapp.com'
 CANON_PREFIX = 'docs/linea-base/'
 CANON_FILES = {'verify_corpus.py'}
@@ -337,15 +340,19 @@ GH_TEXT_RE = re.compile(r'\bgh\s+(?:pr\s+merge\b|pr\s+review\b.*(?:--approve\b|\
 
 
 def gh_denial(tokens):
-    """`gh pr merge`, `gh pr review --approve` y `gh api` de merge o aprobación."""
+    """`gh pr merge`, `gh pr review --approve`, `gh api` de merge o aprobación y cambiar la etiqueta de B5."""
     try:
         start = next(i for i, t in enumerate(tokens) if os.path.basename(t) == 'gh')
     except StopIteration:
         return None
     words = tokens[start + 1:]
+    if words[:1] == ['pr'] and words[1:2] in (['-R'], ['--repo']):
+        words = words[:1] + words[3:]
     if words[:2] == ['pr', 'merge']:
         return 'deny', MSG_B5
     if words[:2] == ['pr', 'review'] and any(w in ('--approve', '-a') for w in words[2:]):
+        return 'deny', MSG_B5
+    if words[:2] in (['label', 'edit'], ['label', 'delete']) and guard_merge.LABEL in map(str.casefold, words[2:]):
         return 'deny', MSG_B5
     if words[:1] == ['api']:
         text = ' '.join(words[1:])
@@ -437,6 +444,10 @@ def check_segments(parsed_segments, ctx):
 
 
 def decide(command: str, ctx: Ctx):
+    merge = guard_merge.verdict(command, ctx.get('env', {}))
+    if merge is not None:
+        allowed, reason = merge
+        return ('allow', '') if allowed else ('deny', MSG_B5_PR.format(reason=reason))
     try:
         try:
             parsed, unparsed = list(segments(command)), []
