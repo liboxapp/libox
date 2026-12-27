@@ -23,26 +23,21 @@ que lo aplica Diego. `LIBOX_DESCONGELAR_SRC=1` levanta el guard en una sesión; 
 
 ## Antes de aplicarlo: el parche del CI
 
-`protected-paths` rechaza todo PR que toque `src/` mientras la regla exista en la rama base, y
-**rechaza también el PR que borra la regla**, aunque no toque nada más. Nadie puede integrar por encima:
+`protected-paths` rechazaba todo PR que tocara `src/` mientras la regla existiera en la rama base, y
+**también el PR que borra la regla**, aunque no tocara nada más. Nadie puede integrar por encima:
 el ruleset de `main` no admite excepciones, tampoco para un administrador (comprobado el 26/12/2026).
 
-`quitar-congelamiento-del-ci.patch` quita esa parte del control. El canon emitido sigue protegido igual.
-Relaja un control y adelanta D1, así que decidirlo es de Diego. El orden:
+`quitar-congelamiento-del-ci.patch` quitó esa parte del control. El canon emitido sigue protegido igual.
+Relaja un control y adelanta D1, así que lo decidió Diego. El orden:
 
-1. Un PR con `quitar-congelamiento-del-ci.patch`. El control de hoy lo deja pasar.
+1. **Hecho.** Diego integró `quitar-congelamiento-del-ci.patch` el 26/12/2026 en el
+   [PR 66](https://github.com/liboxapp/libox/pull/66).
 2. Rebasar sobre `main` el [PR 65](https://github.com/liboxapp/libox/pull/65) (MVP1).
 3. Otro PR con `levantar-congelamiento.patch`, que quita la regla y el guard local.
 
-Para el paso 1, desde la raíz del repositorio y en una rama propia sacada de `main`:
-
-```bash
-git apply docs/equipo/parches-mvp1-20261226/quitar-congelamiento-del-ci.patch
-```
-
-Se probó en una copia, con las ramas reales: el control de hoy admite el paso 1 y rechaza 27 archivos del PR 65;
-con el parche, no rechaza ninguno, ni tampoco el paso 3. La prueba nueva falla sin el parche. Pasan las 16 del CI
-y, con los tres pasos dados, las 90 de los guards.
+Se probó antes en una copia, con las ramas reales: el control de entonces admitía el paso 1 y rechazaba 27 archivos del
+PR 65; con el parche, ninguno, ni tampoco el paso 3. La prueba nueva falla sin el parche. Pasan las 16 del CI y,
+con los tres pasos dados, las 90 de los guards.
 
 ## Cómo se aplica
 
