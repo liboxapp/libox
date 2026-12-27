@@ -111,7 +111,7 @@ correcciones con prueba entraron el 2026-12-13; estos límites siguen abiertos.
   Las herramientas MCP no pasan por ningún guard.
 - **Fuera del repositorio no hay guards.** Los paquetes `LIBOX_LINEA_BASE_INTEGRADA_revN`
   viven en una carpeta local y E1 no los protege.
-- **CI no vigila las rutas de E4.** `protected-paths` cubre el canon y `src/`; para hooks,
+- **CI no vigila las rutas de E4.** `protected-paths` cubre el canon; para hooks,
   reglas, agentes y workflows la única barrera es local.
 
 Por eso la barrera común es el CI y la decisión de integrar, que es de Diego.

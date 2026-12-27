@@ -82,7 +82,7 @@ Los ocho checks obligatorios están activos desde A1:
 | `markdownlint`, `links` | Documentación y enlaces locales |
 | `verify` | Coherencia del corpus |
 | `test (3.9)`, `test (3.12)` | Hooks y políticas de CI |
-| `protected-paths`, `commit-policy` | Canon/freeze y autoría desde código de la base |
+| `protected-paths`, `commit-policy` | Canon y autoría desde código de la base |
 
 Por instrucción explícita de Diego, `required_approving_review_count` sigue en
 cero y la revisión obligatoria de CODEOWNERS está desactivada. Solo Diego puede
