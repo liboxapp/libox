@@ -13,7 +13,7 @@ Instrucción de Diego del 2026-12-26: los fallos del software se registran en Ou
 (id `a9877ec4-0161-4083-800c-b57089cd7863`), con un documento por fallo debajo del índice.
 
 La instrucción autoriza a crear y actualizar los `BUG-` y su índice sin preguntar cada vez. No
-autoriza a publicar en otros documentos.
+autoriza a publicar en otros documentos. Los pasos están en el skill `/libox-registrar-issue`.
 
 ## Cuándo se registra
 
