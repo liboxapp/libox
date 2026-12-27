@@ -1,7 +1,6 @@
 // Package raffles holds the use cases of a raffle, from its draft to a paid ticket. Each one calls
 // its operation in the database, which owns the money, the states and who may do what. Nothing is
-// kept here. A raffle and its valuation are read with functions of the database, which decide who
-// sees what; orders, payments and tickets cannot be read, so their answers carry all there is.
+// kept here. What is read comes from functions of the database, which decide who sees what.
 package raffles
 
 import (
@@ -214,7 +213,7 @@ type Summary struct {
 	CreatedAt    time.Time
 }
 
-// Page asks for the raffles after one of them, the last that was read, or for the first page.
+// Page asks for what comes after one of the list, the last that was read, or for the first page.
 type Page struct {
 	After *string
 	Limit int
@@ -248,6 +247,96 @@ type MarketReference struct {
 	AuthorParty string `json:"author_party"`
 }
 
+// Published is a raffle for anybody. It says nothing about its organizer nor about what it collects.
+type Published struct {
+	ID               string
+	Code             string
+	Slug             string
+	Title            string
+	Status           string
+	Currency         string
+	TicketPrice      Money
+	EndsAt           time.Time
+	PublishedAt      time.Time
+	TotalTickets     int
+	TicketsSold      int
+	TicketsAvailable int // to reserve now: the total without the sold ones and the reserved ones
+	MinimumTickets   *int
+	MinimumReached   *bool
+	Prize            *PublishedPrize
+	Terms            *PublishedTerms
+}
+
+type PublishedPrize struct {
+	Title         string
+	Description   *string
+	Category      string
+	Currency      string
+	ApprovedValue *Money
+}
+
+// PublishedTerms are the frozen ones.
+type PublishedTerms struct {
+	Version     int
+	Content     string
+	ContentHash string
+	FrozenAt    time.Time
+}
+
+// Purchase is an order for whoever made it. State is where the purchase is, worked out by the
+// database: Status alone does not tell a charge that is open from money that came in without a ticket.
+// The payment is the one with money in it, or the open one, or the last one.
+type Purchase struct {
+	ID               string
+	RaffleID         string
+	Quantity         int
+	Status           string
+	State            string
+	Currency         string
+	UnitPrice        Money
+	Cash             Money
+	ReservedUntil    *time.Time
+	CreatedAt        time.Time
+	PaidAt           *time.Time
+	TraceID          string // of the order, for its next steps
+	PaymentReference *string
+	PaymentStatus    *string
+	TicketNumbers    []int // the ones in force
+}
+
+// Holding is what somebody has in a raffle. There may be more tickets of their Own than Tickets.
+type Holding struct {
+	RaffleID     string
+	Code         string
+	Title        string
+	Status       string
+	EndsAt       time.Time
+	TotalTickets int
+	TicketsSold  int
+	Own          int
+	OwnInForce   int
+	Tickets      []Ticket
+}
+
+// Ticket is one of whoever reads it, also if it was voided.
+type Ticket struct {
+	ID      string  `json:"id"`
+	Number  int     `json:"ticket_number"`
+	Status  string  `json:"status"`
+	OrderID *string `json:"order_id"`
+}
+
+// PendingDocument is a legal document that stops an action. Without a version in force there is
+// nothing to accept, and the Reason says so.
+type PendingDocument struct {
+	Code          string  `json:"document_code"`
+	Title         string  `json:"title"`
+	VersionID     *string `json:"version_id"`
+	VersionNumber *int    `json:"version_number"`
+	BodyHash      *string `json:"body_hash"`
+	Reason        string  `json:"reason"`
+}
+
 // Service is what the HTTP layer needs. Rejections come back as *Error.
 type Service interface {
 	// Management and ReadValuation reject with ERR_RESOURCE_NOT_FOUND also what is somebody else's.
@@ -255,6 +344,14 @@ type Service interface {
 	ReadValuation(ctx context.Context, actor Actor, valuationID string) (ValuationDetail, error)
 	// ClientRaffles gives the last ones first, and none of an organizer that the actor may not see.
 	ClientRaffles(ctx context.Context, actor Actor, clientID string, page Page) ([]Summary, error)
+	// Published rejects a draft as if it did not exist.
+	Published(ctx context.Context, raffleID string) (Published, error)
+	// Purchases and Holdings give what is of the actor and nothing else, the last ones first.
+	Purchases(ctx context.Context, actor Actor, raffleID string, page Page) ([]Purchase, error)
+	Holdings(ctx context.Context, actor Actor, page Page) ([]Holding, error)
+	// PendingDocuments are the ones the actor has to accept before the action. Only the one of
+	// verifying an identity goes without a raffle.
+	PendingDocuments(ctx context.Context, actor Actor, action, raffleID string) ([]PendingDocument, error)
 	Create(ctx context.Context, actor Actor, traceID string, draft Draft) (Created, error)
 	// DraftTerms returns the id of the terms.
 	DraftTerms(ctx context.Context, actor Actor, raffleID, content, templateVersionID string) (string, error)

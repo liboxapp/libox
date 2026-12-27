@@ -37,7 +37,7 @@ func pageOf(query url.Values) (raffles.Page, error) {
 	if query.Has("limit") {
 		limit, err := strconv.Atoi(query.Get("limit"))
 		if err != nil || limit < 1 || limit > maxPage {
-			return raffles.Page{}, invalid("Pide entre 1 y 100 sorteos por página.")
+			return raffles.Page{}, invalid("Pide entre 1 y 100 por página.")
 		}
 		page.Limit = limit
 	}
@@ -186,14 +186,18 @@ func (s *server) listClientRaffles(r *http.Request) (any, error) {
 	for _, raffle := range found {
 		items = append(items, summaryBody(raffle))
 	}
-	// A page that is not full is the last one. After a full one there may be nothing left.
-	var next *string
-	if len(found) == page.Limit {
-		next = &found[len(found)-1].ID
-	}
 	return struct {
 		Raffles []summaryBody `json:"raffles"`
 		Next    *string       `json:"next_cursor"`
 		TraceID string        `json:"trace_id"`
-	}{items, next, traceOf(r)}, nil
+	}{items, nextOf(found, page, func(raffle raffles.Summary) string { return raffle.ID }), traceOf(r)}, nil
+}
+
+// nextOf is the cursor of the next page, if there may be one. A page that is not full is the last one.
+func nextOf[T any](found []T, page raffles.Page, idOf func(T) string) *string {
+	if len(found) < page.Limit {
+		return nil
+	}
+	last := idOf(found[len(found)-1])
+	return &last
 }

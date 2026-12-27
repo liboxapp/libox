@@ -57,6 +57,7 @@ func New(service clients.Service, raffleService raffles.Service, fixtures locale
 	mux.HandleFunc("POST /api/v2/local/identity-verifications", s.handle(http.StatusOK, s.verifyIdentity))
 	s.raffleRoutes(mux)
 	s.raffleReads(mux)
+	s.purchaseReads(mux)
 	mux.HandleFunc("/", s.handle(http.StatusOK, s.notFound))
 	return s.withTrace(mux)
 }
@@ -115,7 +116,7 @@ func (s *server) writeError(w http.ResponseWriter, r *http.Request, err error) {
 	}
 	result := failureOf(err)
 	level := slog.LevelInfo
-	if result.status == http.StatusInternalServerError {
+	if result.status == http.StatusInternalServerError || result.code == codeCatalogIncomplete {
 		level = slog.LevelError
 	}
 	s.logger.Log(r.Context(), level, "request rejected", "trace_id", traceOf(r), "code", result.code,
@@ -162,11 +163,16 @@ func (s *server) actorAndID(r *http.Request) (clients.Actor, string, error) {
 	if err != nil {
 		return clients.Actor{}, "", err
 	}
+	id, err := idOf(r)
+	return actor, id, err
+}
+
+func idOf(r *http.Request) (string, error) {
 	id := r.PathValue("id")
 	if !uuidPattern.MatchString(id) {
-		return clients.Actor{}, "", &clients.Error{Code: codeNotFound}
+		return "", &clients.Error{Code: codeNotFound}
 	}
-	return actor, id, nil
+	return id, nil
 }
 
 // decode reads one JSON object with no unknown fields and nothing after it.
