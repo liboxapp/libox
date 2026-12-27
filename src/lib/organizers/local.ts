@@ -21,7 +21,8 @@ async function askedAsLocalhost(): Promise<boolean> {
 const loadPeople = cache(fetchPeople);
 
 /**
- * Who acts: the person in the cookie or, without one that is known, the first of the list.
+ * Who acts: the person in the cookie or, without one that is known, the first of the staff, who
+ * sees every organizer from the start.
  * There is no person outside the local environment, so whatever asks for one ends in a 404.
  */
 export async function currentPerson(): Promise<Result<{ person: Person; people: Person[] }>> {
@@ -29,6 +30,9 @@ export async function currentPerson(): Promise<Result<{ person: Person; people: 
   const id = (await cookies()).get(ACTOR_COOKIE)?.value;
   const people = await loadPeople();
   if (!people.ok) return people;
-  const person = people.data.find((candidate) => candidate.id === id) ?? people.data[0];
+  const person =
+    people.data.find((candidate) => candidate.id === id) ??
+    people.data.find((candidate) => candidate.staff) ??
+    people.data[0];
   return { ok: true, data: { person, people: people.data } };
 }

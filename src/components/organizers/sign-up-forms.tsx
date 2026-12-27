@@ -2,17 +2,28 @@
 
 import { useActionState, useId } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { registerIdentityResult, signUp } from '@/app/organizadores/actions';
+import { registerIdentityResult, signUp, type IdentityState } from '@/app/organizadores/actions';
 import { cn } from '@/lib/utils';
 import { controlClass, Field, Notice, SubmitButton } from './form-parts';
+import { ShownActorField } from './shown-actor';
 
 const formClass = 'grid gap-5 rounded-lg bg-card p-5 shadow-(--shadow-card) sm:p-6';
 
-export function IdentityForm() {
+/** It stays mounted from one form to the next, so the answer to the first is seen in the second. */
+export function SignUpSteps({ verified }: { verified: boolean }) {
+  const [identity, registerIdentity] = useActionState(registerIdentityResult, null);
+  return verified ? (
+    <SignUpForm identity={identity} />
+  ) : (
+    <IdentityForm state={identity} action={registerIdentity} />
+  );
+}
+
+function IdentityForm({ state, action }: { state: IdentityState; action: (formData: FormData) => void }) {
   const id = useId();
-  const [state, action] = useActionState(registerIdentityResult, null);
   return (
     <form action={action} className={formClass}>
+      <ShownActorField />
       <Field
         id={id}
         label="Resultado de la verificación"
@@ -36,17 +47,19 @@ export function IdentityForm() {
           />
         </div>
       </Field>
-      {state && <Notice>{state.message}</Notice>}
+      {state && !state.ok && <Notice>{state.message}</Notice>}
       <SubmitButton>Registrar verificación</SubmitButton>
     </form>
   );
 }
 
-export function SignUpForm() {
+function SignUpForm({ identity }: { identity: IdentityState }) {
   const id = useId();
   const [state, action] = useActionState(signUp, null);
   return (
     <form action={action} className={formClass}>
+      <ShownActorField />
+      {identity?.ok && <Notice ok>{identity.message}</Notice>}
       <Field id={id} label="Nombre comercial" hint="Es el nombre con el que se conocerá al organizador.">
         <input
           id={id}

@@ -68,7 +68,8 @@ un organizador sin titular. Si la persona no tiene su prueba de vida, no queda n
 - **Local.** Sin `LIBOX_ENV=local` el servicio no arranca, y la pantalla da 404. Los dos rechazan
   toda petición cuyo `Host` no sea esta máquina, y el servicio, toda base que esté en otra. Escucha en
   `127.0.0.1`. La persona llega en la cabecera `X-Libox-Local-Actor`, que pone Next.js desde
-  una cookie.
+  una cookie. Cada formulario lleva además la persona que nombra la cabecera de la página: si no
+  es la de la cookie, porque cambió en otra pestaña, la acción no se hace y se avisa.
 
 | Rechazo de la base | HTTP |
 |---|---|
@@ -85,11 +86,12 @@ un entorno local con datos ficticios y sin cifrar. Arriba, quién actúa, con su
 
 - **Lista:** nombre, estado del organizador y del expediente. Botón «Dar de alta».
 - **Alta:** primero la verificación de identidad, simulada y con resultado a elegir; después, el
-  nombre comercial.
+  nombre comercial, que no admite caracteres invisibles.
 - **Ficha:** el estado, un recorrido de cuatro pasos y la acción que toca. La acción se
   enseña a cualquiera que vea la ficha: si no le corresponde aprobar o
   activar, lo dice la base. Presentar el expediente no pasa por una función de la base: que solo lo
-  presente el titular lo comprueba el servicio.
+  presente el titular lo comprueba el servicio. El vencimiento ofrece fechas desde el día siguiente
+  al de la base, que lo cuenta en UTC.
 
 ## Decisiones de esta sesión
 

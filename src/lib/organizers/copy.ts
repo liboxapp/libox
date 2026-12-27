@@ -56,3 +56,15 @@ export function defaultExpiry(now: Date): string {
   const monthAndDay = month === '02' && day === '29' ? '02-28' : `${month}-${day}`;
   return `${Number(year) + 1}-${monthAndDay}`;
 }
+
+/** The first day the database accepts: the one after today, which it counts in UTC. */
+export function earliestExpiry(now: Date): string {
+  const tomorrow = new Date(now);
+  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+  return tomorrow.toISOString().slice(0, 10);
+}
+
+/** `YYYY-MM-DD` as DD/MM/YYYY. */
+export function dateLabel(date: string): string {
+  return date.split('-').reverse().join('/');
+}

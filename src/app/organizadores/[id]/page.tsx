@@ -4,7 +4,7 @@ import { OrganizerSteps } from '@/components/organizers/organizer-steps';
 import { BackToList, ServiceFailure } from '@/components/organizers/page-parts';
 import { StatusBadge } from '@/components/organizers/status-badge';
 import { fetchOrganizer } from '@/lib/organizers/api';
-import { clientStatusCopy, defaultExpiry, kybStatusCopy } from '@/lib/organizers/copy';
+import { clientStatusCopy, defaultExpiry, earliestExpiry, kybStatusCopy } from '@/lib/organizers/copy';
 import { currentPerson } from '@/lib/organizers/local';
 
 /* Without the name: the title must not tell what the person may not see. */
@@ -21,6 +21,7 @@ export default async function OrganizerPage({ params }: PageProps<'/organizadore
     return <ServiceFailure message={found.message} />;
   }
   const organizer = found.data;
+  const now = new Date();
 
   return (
     <div className="grid gap-8 lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-14">
@@ -44,7 +45,11 @@ export default async function OrganizerPage({ params }: PageProps<'/organizadore
           </div>
         </dl>
       </div>
-      <OrganizerSteps organizer={organizer} defaultExpiry={defaultExpiry(new Date())} />
+      <OrganizerSteps
+        organizer={organizer}
+        defaultExpiry={defaultExpiry(now)}
+        earliestExpiry={earliestExpiry(now)}
+      />
     </div>
   );
 }
