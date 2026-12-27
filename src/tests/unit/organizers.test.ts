@@ -11,7 +11,9 @@ import {
 } from '@/lib/organizers/api';
 import {
   clientStatusCopy,
+  dateLabel,
   defaultExpiry,
+  earliestExpiry,
   kybStatusCopy,
   organizerPath,
   personLabel,
@@ -98,6 +100,22 @@ describe('defaultExpiry', () => {
 
   it('moves February 29 to a date that exists', () => {
     expect(defaultExpiry(new Date('2028-02-29T15:00:00Z'))).toBe('2029-02-28');
+  });
+});
+
+describe('earliestExpiry', () => {
+  it.each([
+    ['in the afternoon of Lima', '2026-12-26T20:00:00Z', '2026-12-27'],
+    ['at night in Lima, when the day of the database is already the next one', '2026-12-27T01:16:00Z', '2026-12-28'],
+    ['on the last day of the year', '2026-12-31T12:00:00Z', '2027-01-01'],
+  ])('is the day after the one of the database, %s', (_when, now, expected) => {
+    expect(earliestExpiry(new Date(now))).toBe(expected);
+  });
+});
+
+describe('dateLabel', () => {
+  it('writes the date as it is read in Peru', () => {
+    expect(dateLabel('2026-12-28')).toBe('28/12/2026');
   });
 });
 

@@ -4,9 +4,10 @@ import { useActionState, useId, type ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import { takeStep } from '@/app/organizadores/actions';
 import type { Organizer } from '@/lib/organizers/api';
-import { organizerPath, type PathStep, type StepId } from '@/lib/organizers/copy';
+import { dateLabel, organizerPath, type PathStep, type StepId } from '@/lib/organizers/copy';
 import { cn } from '@/lib/utils';
 import { controlClass, Field, Notice, SubmitButton } from './form-parts';
+import { ShownActorField } from './shown-actor';
 
 const STATE_TEXT: Record<PathStep['state'], string> = {
   done: 'Hecho',
@@ -21,9 +22,11 @@ const STATE_TEXT: Record<PathStep['state'], string> = {
 export function OrganizerSteps({
   organizer,
   defaultExpiry,
+  earliestExpiry,
 }: {
   organizer: Organizer;
   defaultExpiry: string;
+  earliestExpiry: string;
 }) {
   const [answer, action, pending] = useActionState(takeStep, null);
   const { status, kyb_status: kybStatus } = organizer;
@@ -35,6 +38,7 @@ export function OrganizerSteps({
 
   const hidden = (step: StepId) => (
     <>
+      <ShownActorField />
       <input type="hidden" name="step" value={step} />
       <input type="hidden" name="organizer" value={organizer.client_id} />
     </>
@@ -58,7 +62,10 @@ export function OrganizerSteps({
         <StepForm action={action} name="Aprobar expediente" hint="Revisa el expediente antes de aprobarlo.">
           {hidden('approve')}
           <ReasonField defaultValue={answer?.typed.approve?.reason} />
-          <ExpiryField defaultValue={answer?.typed.approve?.expiresOn ?? defaultExpiry} />
+          <ExpiryField
+            defaultValue={answer?.typed.approve?.expiresOn ?? defaultExpiry}
+            earliest={earliestExpiry}
+          />
           {notice('approve')}
           <SubmitButton blocked={pending}>Aprobar expediente</SubmitButton>
         </StepForm>
@@ -170,15 +177,17 @@ function ReasonField({ defaultValue }: { defaultValue?: string }) {
   );
 }
 
-function ExpiryField({ defaultValue }: { defaultValue: string }) {
+function ExpiryField({ defaultValue, earliest }: { defaultValue: string; earliest: string }) {
   const id = useId();
   return (
-    <Field id={id} label="Vence el">
+    <Field id={id} label="Vence el" hint={`A partir del ${dateLabel(earliest)}.`}>
       <input
         id={id}
         name="expires_on"
         type="date"
+        min={earliest}
         defaultValue={defaultValue}
+        aria-describedby={`${id}-hint`}
         className={cn(controlClass, 'h-11 sm:w-52')}
       />
     </Field>

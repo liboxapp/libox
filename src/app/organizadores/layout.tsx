@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { FlaskConical } from 'lucide-react';
 import { LiboxLogo } from '@/components/libox-logo';
 import { ActorPicker } from '@/components/organizers/actor-picker';
+import { ShownActorProvider } from '@/components/organizers/shown-actor';
 import { currentPerson, isLocal, SECTION_PATH } from '@/lib/organizers/local';
 
 /* A plain title here would leave the pages below without the template of the root layout. */
@@ -17,6 +18,7 @@ export const dynamic = 'force-dynamic';
 export default async function OrganizersLayout({ children }: LayoutProps<'/organizadores'>) {
   if (!isLocal()) notFound();
   const current = await currentPerson();
+  const actorId = current.ok ? current.data.person.id : '';
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -43,10 +45,10 @@ export default async function OrganizersLayout({ children }: LayoutProps<'/organ
        * the previous one, and a «not found» that Next.js would otherwise keep on the same address.
        */}
       <main
-        key={current.ok ? current.data.person.id : 'none'}
+        key={actorId}
         className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:py-10"
       >
-        {children}
+        <ShownActorProvider id={actorId}>{children}</ShownActorProvider>
       </main>
     </div>
   );

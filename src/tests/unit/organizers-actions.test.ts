@@ -36,8 +36,10 @@ const answer = (status: number, body: unknown) =>
     .mockResolvedValueOnce(Response.json(PEOPLE))
     .mockResolvedValueOnce(Response.json(body, { status }));
 
+/** What a form sends: the person its page shows, Carmen unless told otherwise, and its fields. */
 const form = (fields: Record<string, string>) => {
   const data = new FormData();
+  data.set('actor', CARMEN);
   for (const [name, value] of Object.entries(fields)) data.set(name, value);
   return data;
 };
@@ -110,21 +112,67 @@ describe('chooseActor', () => {
 });
 
 describe('who acts', () => {
-  it('comes from the cookie, never from the form', async () => {
-    answer(200, { status: 'APPROVED' });
-
-    await takeStep(null, form({ step: 'approve', organizer: CLIENT, reason: 'Completo', actor: ROSA }));
-
-    expect(actorOfLastCall()).toBe(CARMEN);
-  });
-
-  it('is the first person when the cookie names nobody known', async () => {
-    jar.get.mockReturnValue({ value: 'nobody' });
+  it('is the person of the cookie', async () => {
+    jar.get.mockReturnValue({ value: ROSA });
     answer(200, { status: 'PENDING' });
 
-    await takeStep(null, form({ step: 'submit', organizer: CLIENT }));
+    await takeStep(null, form({ step: 'submit', organizer: CLIENT, actor: ROSA }));
 
     expect(actorOfLastCall()).toBe(ROSA);
+  });
+
+  it.each([undefined, { value: 'nobody' }])(
+    'is somebody of the staff, who sees every organizer, with the cookie %o',
+    async (cookie) => {
+      jar.get.mockReturnValue(cookie);
+      answer(200, { status: 'APPROVED' });
+
+      await takeStep(null, form({ step: 'approve', organizer: CLIENT }));
+
+      expect(actorOfLastCall()).toBe(CARMEN);
+    },
+  );
+});
+
+describe('a form of a tab that shows somebody else', () => {
+  const nothingWasDone = () => {
+    // The only call asks who the people are.
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    // Reading the page again would bring the other person in, and take the answer away.
+    expect(revalidatePath).not.toHaveBeenCalled();
+  };
+
+  beforeEach(() => {
+    fetchMock.mockResolvedValueOnce(Response.json(PEOPLE));
+  });
+
+  it('takes no step, says who acts now and keeps what was typed', async () => {
+    const state = await takeStep(
+      null,
+      form({ step: 'approve', organizer: CLIENT, reason: 'Completo', expires_on: '2027-12-26', actor: ROSA }),
+    );
+
+    expect(state).toEqual({
+      step: 'approve',
+      ok: false,
+      message: expect.stringContaining('Carmen Salas · Cumplimiento'),
+      typed: { approve: { reason: 'Completo', expiresOn: '2027-12-26' } },
+    });
+    nothingWasDone();
+  });
+
+  it('registers no identity check', async () => {
+    const state = await registerIdentityResult(null, form({ result: 'PASS', actor: ROSA }));
+
+    expect(state).toEqual({ ok: false, message: expect.stringContaining('otra pestaña') });
+    nothingWasDone();
+  });
+
+  it('signs up no organizer, and keeps the name', async () => {
+    const state = await signUp(null, form({ display_name: 'Sorteos Rosa', actor: ROSA }));
+
+    expect(state).toEqual({ message: expect.stringContaining('otra pestaña'), displayName: 'Sorteos Rosa' });
+    nothingWasDone();
   });
 });
 
@@ -174,6 +222,15 @@ describe('sign-up', () => {
     const state = await registerIdentityResult(null, form({ result: 'FAIL' }));
 
     expect(state?.message).toContain('no pasó');
+  });
+
+  it('says that the identity check passed, and reads the page again', async () => {
+    answer(200, { verified: true, trace_id: 't' });
+
+    const state = await registerIdentityResult(null, form({ result: 'PASS' }));
+
+    expect(state).toEqual({ ok: true, message: 'Tu identidad quedó verificada.' });
+    expect(revalidatePath).toHaveBeenCalledWith('/organizadores', 'layout');
   });
 
   it('opens the page of the new organizer', async () => {

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { trailOf } from './database';
+import { queryAsOwner, trailOf } from './database';
 
 const ROSA = 'Rosa Quispe · Titular';
 const LUIS = 'Luis Mamani · Titular';
@@ -30,6 +30,12 @@ const kybStatus = (page: Page) => page.getByTestId('kyb-status');
 
 test.describe.configure({ mode: 'default' });
 
+test('the first visit shows the organizer that waits', async ({ page }) => {
+  await page.goto('/organizadores');
+
+  await expect(page.getByRole('main').getByRole('listitem')).toHaveText(new RegExp(`${SEEDED}.*Pendiente`));
+});
+
 test('an organizer goes from sign-up to «Activo»', async ({ page }) => {
   await page.goto('/organizadores');
   await actAs(page, ROSA);
@@ -37,7 +43,11 @@ test('an organizer goes from sign-up to «Activo»', async ({ page }) => {
   await page.getByRole('link', { name: 'Dar de alta un organizador' }).click();
   await page.getByLabel('Resultado de la verificación').selectOption({ label: 'Pasa' });
   await page.getByRole('button', { name: 'Registrar verificación' }).click();
-  await page.getByLabel('Nombre comercial').fill('Sorteos Rosa');
+  // The first form is gone: its answer takes the focus, one Tab away from the name.
+  await expect(page.getByRole('main').getByRole('status')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('Sorteos Rosa');
+  await expect(page.getByLabel('Nombre comercial')).toHaveValue('Sorteos Rosa');
   await page.getByRole('button', { name: 'Dar de alta' }).click();
 
   await expect(page.getByRole('heading', { name: 'Sorteos Rosa', level: 1 })).toBeVisible();
@@ -119,6 +129,45 @@ test('changing person hides the organizer of somebody else, and brings it back',
 
   await actAs(page, RISK.option);
   await expect(page.getByRole('heading', { name: SEEDED, level: 1 })).toBeVisible();
+});
+
+for (const [shown, acting] of [
+  [COMPLIANCE.option, RISK.option],
+  [RISK.option, COMPLIANCE.option],
+]) {
+  test(`a tab that shows ${shown} does nothing when ${acting} acts since another tab`, async ({ context }) => {
+    const page = await context.newPage();
+    await page.goto('/organizadores');
+    await actAs(page, shown);
+    // The page of the organizer may be read after the change: what counts is who the header names.
+    const other = await context.newPage();
+    await other.goto('/organizadores');
+    await actAs(other, acting);
+    await page.getByRole('link', { name: SEEDED }).click();
+    await expect(page.getByTestId('current-actor')).toHaveText(shown);
+
+    await submitWithReason(page, 'Aprobar expediente', 'Expediente completo, revisado');
+
+    await expect(page.getByRole('main').getByRole('alert')).toContainText(acting);
+    await expect(page.getByTestId('current-actor')).toHaveText(shown);
+    await expect(page.getByRole('form', { name: 'Aprobar expediente' }).getByLabel('Motivo')).toHaveValue('Expediente completo, revisado');
+    expect(trailOf(SEEDED)).toEqual([]);
+
+    await page.reload();
+    await expect(page.getByTestId('current-actor')).toHaveText(acting);
+  });
+}
+
+test('the expiry offers no date that the database rejects', async ({ page }) => {
+  await page.goto('/organizadores');
+  await actAs(page, COMPLIANCE.option);
+  await openOrganizer(page, SEEDED);
+
+  const [{ earliest }] = queryAsOwner<{ earliest: string }>('SELECT kyb_calendar_day() + 1 AS earliest');
+  await expect(page.getByLabel('Vence el')).toHaveAttribute('min', earliest);
+  await expect(page.getByLabel('Vence el')).toHaveAccessibleDescription(
+    `A partir del ${earliest.split('-').reverse().join('/')}.`,
+  );
 });
 
 test('two approvals at once leave one transition', async ({ browser }) => {

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { BackToList, ServiceFailure } from '@/components/organizers/page-parts';
-import { IdentityForm, SignUpForm } from '@/components/organizers/sign-up-forms';
+import { SignUpSteps } from '@/components/organizers/sign-up-forms';
 import { currentPerson } from '@/lib/organizers/local';
 
 export const metadata: Metadata = { title: 'Dar de alta un organizador' };
@@ -21,7 +21,7 @@ export default async function NewOrganizerPage() {
             : 'Paso 1 de 2. Verifica tu identidad; después le pondrás nombre al organizador.'}
         </p>
       </div>
-      {person.verified ? <SignUpForm /> : <IdentityForm />}
+      <SignUpSteps verified={person.verified} />
     </div>
   );
 }
