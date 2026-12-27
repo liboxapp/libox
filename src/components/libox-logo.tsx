@@ -98,13 +98,14 @@ export function LiboxLogo({
    * that padding ever changes.
    */
   return (
-    <span className={cn('flex items-center gap-1', className)}>
+    // The color goes here and not on the drawing: in high contrast an <svg> keeps a color of its own.
+    <span className={cn('flex items-center gap-1', variant === 'inverse' ? 'text-white' : 'text-navy', className)}>
       <LiboxIsotype className="h-9 w-9 shrink-0" />
       <svg
         viewBox="0 0 410.3 100"
         role="img"
         aria-label="Libox"
-        className={cn('h-[0.9rem] w-auto shrink-0 overflow-visible', variant === 'inverse' ? 'text-white' : 'text-navy')}
+        className="h-[0.9rem] w-auto shrink-0 overflow-visible"
       >
         <path d={WORDMARK_PATH} fill="currentColor" fillRule="evenodd" />
       </svg>

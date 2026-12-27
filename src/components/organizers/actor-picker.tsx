@@ -36,15 +36,15 @@ export function ActorPicker({ people, current }: { people: Person[]; current: Pe
   }
 
   return (
-    <div className="flex w-full items-center gap-3 sm:w-auto">
+    <div className="flex w-full items-center gap-2 sm:w-auto sm:gap-3">
       <label htmlFor={id} className="shrink-0 text-caption text-secondary-foreground">
         Quién actúa
       </label>
-      <div className="relative flex h-11 min-w-0 flex-1 items-center gap-2 rounded-lg border border-input bg-card pr-3 pl-3.5 transition-colors hover:border-foreground has-focus-visible:border-ring has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring">
+      <div className="relative flex h-11 min-w-0 flex-1 items-center gap-1 rounded-lg border border-input bg-card pr-2 pl-3 sm:gap-2 sm:pr-3 sm:pl-3.5 transition-colors hover:border-foreground has-focus-visible:border-ring has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring">
         <span
           aria-hidden="true"
           data-testid="current-actor"
-          className={cn('truncate font-medium transition-opacity', pending && 'opacity-50')}
+          className={cn('truncate text-caption font-medium transition-opacity', pending && 'opacity-50')}
         >
           {personLabel(current)}
         </span>

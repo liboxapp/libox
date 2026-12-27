@@ -30,24 +30,30 @@ aplicación, y contraste comprobado por una prueba.
 
 - **Letra:** diez tamaños con nombre (`text-display` a `text-probability`), con su medida de móvil y
   la de escritorio desde 1024 px. Los tamaños de Tailwind (`text-sm`, `text-3xl`…) ya no existen.
+- **Nada más que lo declarado:** los colores, tamaños, pesos, radios y sombras de Tailwind se han
+  quitado de la hoja. Una clase que no esté en ella no pinta nada.
 - **Pesos:** de 400 a 700. El 800 es solo del logotipo, que ahora es un dibujo y no texto.
-- **Estados:** cada uno es una pareja de texto y fondo (`bg-success-bg text-success`). No se mezclan
-  colores con opacidad.
+- **Estados:** cada uno es una pareja de texto y fondo (`bg-success-bg text-success`). No se les
+  pone opacidad, porque su contraste se midió sin ella.
 - **Foco:** un contorno de 2 px separado 2 px, puesto una vez para toda la aplicación.
 - **Sombras:** `shadow-card` y `shadow-hover` en la portada, y `shadow-decision` en lo demás.
 - **Texto atenuado** (`text-muted-foreground`): solo etiquetas y datos sobre blanco o sobre el fondo
-  de decisión. Las frases usan `text-secondary-foreground`. En la zona de atracción y sobre gris no
-  llega a 4.5:1.
+  de decisión. Las frases usan `text-secondary-foreground`. Sobre gris no llega a 4.5:1 y no se usa.
+  En la zona de atracción tampoco llega, y allí la clase toma sola el color secundario.
 - **Campos bajo el dedo:** 16 px aunque la escala pida menos, porque iOS amplía la página si no.
 
 ## Qué lo comprueba
 
 `src/tests/unit/design-tokens.test.ts`, dentro de `npm test`:
 
-1. Cada valor de la hoja contra el JSON de L4 más reciente de la línea base. Si se emite otra
-   versión, la prueba dice qué cambió.
-2. El contraste de cada pareja de texto y fondo: 4.5:1 el texto y 3:1 los bordes y el foco.
-3. Que ninguna pantalla use un tamaño, un peso, un color o un anillo de foco fuera del sistema.
+1. Cada valor de la hoja, y el color que acaba pintando cada clase, contra el JSON de L4 más reciente
+   de la línea base. Si se emite otra versión, la prueba dice qué cambió.
+2. El contraste de las parejas de texto y fondo previstas: 4.5:1 el texto y 3:1 los bordes y el foco.
+3. Que las pantallas solo usen colores, tamaños, pesos, radios y sombras que la hoja declara, y que
+   ninguna quite el foco común.
+
+No ve lo que solo se sabe con la página pintada: por ejemplo, un texto atenuado dentro de una caja gris
+escrita en otro componente.
 
 ## Qué falta
 
@@ -55,6 +61,8 @@ aplicación, y contraste comprobado por una prueba.
   necesita una dependencia nueva.
 - **Comparación visual** entre versiones, con `toHaveScreenshot`.
 - **Recortar la fuente:** el archivo aún contiene pesos que la aplicación no declara, hasta el 800.
+- **Letras de otros idiomas:** el subconjunto latino cubre el español. En un nombre como «Kovačević»,
+  la «č» y la «ć» salen con la fuente del sistema.
 - **Cuenta atrás en días y horas** (L4, CD-04). Hoy enseña segundos: es comportamiento, no un valor.
 - **Letra ampliada en el móvil:** varias pantallas se salen por la derecha, registrado como BUG-028.
 - **Tema oscuro:** L4 no lo define.
