@@ -15,7 +15,9 @@ const (
 	codeInvalidCredentials = "ERR_AUTH_INVALID_CREDENTIALS"
 	codeInternal           = "ERR_INTERNAL"
 
-	codeArgument = "ERR_OPER_ARGUMENT" // from the database
+	// From the database.
+	codeArgument          = "ERR_OPER_ARGUMENT"
+	codeCatalogIncomplete = "ERR_LEGAL_GATE_CATALOG_INCOMPLETE"
 )
 
 const (
@@ -79,6 +81,9 @@ var rules = map[string]rule{
 
 	// Raffles. The status of each one is the one of L3 V27, §7, when it has one.
 	"ERR_MARKET_SUSPENDED": {http.StatusServiceUnavailable, "Esto no está disponible ahora mismo. Inténtalo más tarde."},
+
+	// An action without documents in the catalog. It lets nobody go on, and somebody at Libox has to fix it.
+	codeCatalogIncomplete: {http.StatusServiceUnavailable, "Esto no está disponible ahora mismo. Inténtalo más tarde."},
 
 	"ERR_RAFFLE_INVALID_TRANSITION":     {http.StatusConflict, "El sorteo cambió de estado y ya no admite esta acción."},
 	"ERR_OPER_STATE":                    {http.StatusConflict, "El sorteo cambió de estado y ya no admite esta acción."},

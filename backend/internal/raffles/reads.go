@@ -54,15 +54,72 @@ func (p *Postgres) ReadValuation(ctx context.Context, actor Actor, valuationID s
 
 // ClientRaffles implements Service.
 func (p *Postgres) ClientRaffles(ctx context.Context, actor Actor, clientID string, page Page) ([]Summary, error) {
-	var found []Summary
+	return list[Summary](ctx, p, `SELECT raffle_id::text, raffle_code, title, status, end_at, published_at, total_tickets, tickets_sold, created_at
+	  FROM read_client_raffles($1, $2, $3, NULL, $4, $5)`, actor.ID, roleOf(actor), clientID, page.After, page.Limit)
+}
+
+// list reads rows whose columns are the fields of T, in order.
+func list[T any](ctx context.Context, p *Postgres, sql string, args ...any) ([]T, error) {
+	var found []T
 	err := p.InTx(ctx, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT raffle_id::text, raffle_code, title, status, end_at, published_at, total_tickets, tickets_sold, created_at
-		  FROM read_client_raffles($1, $2, $3, NULL, $4, $5)`, actor.ID, roleOf(actor), clientID, page.After, page.Limit)
+		rows, err := tx.Query(ctx, sql, args...)
 		if err != nil {
 			return err
 		}
-		found, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Summary])
+		found, err = pgx.CollectRows(rows, pgx.RowToStructByPos[T])
 		return err
 	})
 	return found, err
+}
+
+// Published implements Service.
+func (p *Postgres) Published(ctx context.Context, raffleID string) (Published, error) {
+	var (
+		r                         Published
+		title, category, currency *string
+		prize                     PublishedPrize
+		version                   *int
+		content, hash             *string
+		frozenAt                  *time.Time
+	)
+	err := p.call(ctx, `SELECT raffle_id::text, raffle_code, slug, title, status, currency, ticket_price, end_at, published_at, total_tickets, tickets_sold,
+	    tickets_available, viability_tickets, viability_reached, prize_title, prize_description, prize_category, prize_currency, prize_approved_value,
+	    terms_version, terms_content, terms_content_hash, terms_frozen_at
+	  FROM read_public_raffle($1)`,
+		[]any{raffleID},
+		&r.ID, &r.Code, &r.Slug, &r.Title, &r.Status, &r.Currency, &r.TicketPrice, &r.EndsAt, &r.PublishedAt, &r.TotalTickets, &r.TicketsSold,
+		&r.TicketsAvailable, &r.MinimumTickets, &r.MinimumReached, &title, &prize.Description, &category, &currency, &prize.ApprovedValue,
+		&version, &content, &hash, &frozenAt)
+	if err != nil {
+		return Published{}, store.OrNotFound(err)
+	}
+	if title != nil {
+		prize.Title, prize.Category, prize.Currency = *title, *category, *currency
+		r.Prize = &prize
+	}
+	if version != nil {
+		r.Terms = &PublishedTerms{*version, *content, *hash, *frozenAt}
+	}
+	return r, nil
+}
+
+// Purchases implements Service.
+func (p *Postgres) Purchases(ctx context.Context, actor Actor, raffleID string, page Page) ([]Purchase, error) {
+	return list[Purchase](ctx, p, `SELECT order_id::text, raffle_id::text, quantity, status, purchase_state, currency, unit_price, cash_amount, reserved_until,
+	    created_at, paid_at, trace_id::text, payment_provider_reference, payment_status, ticket_numbers
+	  FROM read_buyer_orders($1, $2, $3, $4)`, actor.ID, raffleID, page.After, page.Limit)
+}
+
+// Holdings implements Service.
+func (p *Postgres) Holdings(ctx context.Context, actor Actor, page Page) ([]Holding, error) {
+	return list[Holding](ctx, p, `SELECT raffle_id::text, raffle_code, title, status, end_at, total_tickets, tickets_sold, own_tickets, own_tickets_in_force, tickets
+	  FROM read_owner_tickets($1, $2, $3)`, actor.ID, page.After, page.Limit)
+}
+
+// PendingDocuments implements Service. No row means that there is no such raffle for them; a row
+// without documents, that nothing is missing.
+func (p *Postgres) PendingDocuments(ctx context.Context, actor Actor, action, raffleID string) ([]PendingDocument, error) {
+	var missing []PendingDocument
+	err := p.call(ctx, `SELECT documents FROM read_legal_pending($1, $2, $3)`, []any{actor.ID, action, store.NullIfEmpty(raffleID)}, &missing)
+	return missing, store.OrNotFound(err)
 }

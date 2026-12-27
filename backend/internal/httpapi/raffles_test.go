@@ -44,6 +44,10 @@ type fakeRaffles struct {
 	managed    raffles.Managed
 	valuation  raffles.ValuationDetail
 	found      []raffles.Summary
+	published  raffles.Published
+	purchases  []raffles.Purchase
+	holdings   []raffles.Holding
+	pending    []raffles.PendingDocument
 }
 
 func (f *fakeRaffles) record(method string, args ...any) error {
@@ -106,6 +110,22 @@ func (f *fakeRaffles) ReadValuation(_ context.Context, actor raffles.Actor, valu
 
 func (f *fakeRaffles) ClientRaffles(_ context.Context, actor raffles.Actor, client string, page raffles.Page) ([]raffles.Summary, error) {
 	return f.found, f.record("ClientRaffles", actor, client, page)
+}
+
+func (f *fakeRaffles) Published(_ context.Context, raffle string) (raffles.Published, error) {
+	return f.published, f.record("Published", raffle)
+}
+
+func (f *fakeRaffles) Purchases(_ context.Context, actor raffles.Actor, raffle string, page raffles.Page) ([]raffles.Purchase, error) {
+	return f.purchases, f.record("Purchases", actor, raffle, page)
+}
+
+func (f *fakeRaffles) Holdings(_ context.Context, actor raffles.Actor, page raffles.Page) ([]raffles.Holding, error) {
+	return f.holdings, f.record("Holdings", actor, page)
+}
+
+func (f *fakeRaffles) PendingDocuments(_ context.Context, actor raffles.Actor, action, raffle string) ([]raffles.PendingDocument, error) {
+	return f.pending, f.record("PendingDocuments", actor, action, raffle)
 }
 
 const draftBody = `{"client_id": "` + clientID + `", "title": " Sorteo de prueba ", "slug": "sorteo-de-prueba",
