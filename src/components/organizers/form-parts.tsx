@@ -101,16 +101,16 @@ export function ReasonField({ defaultValue }: { defaultValue?: string }) {
   );
 }
 
-/** The form that was sent disappears with a success: its notice takes the focus, and is read aloud. */
+/** The form that was sent disappears, with a success above all: the notice takes the focus, and is read aloud. */
 const focusOnMount = (node: HTMLElement | null) => node?.focus();
 
 /** What the service answered. */
-export function Notice({ ok = false, children }: { ok?: boolean; children: ReactNode }) {
+export function Notice({ ok = false, focus = ok, children }: { ok?: boolean; focus?: boolean; children: ReactNode }) {
   const Icon = ok ? CircleCheck : CircleAlert;
   return (
     <p
-      ref={ok ? focusOnMount : undefined}
-      tabIndex={ok ? -1 : undefined}
+      ref={focus ? focusOnMount : undefined}
+      tabIndex={focus ? -1 : undefined}
       role={ok ? 'status' : 'alert'}
       className={cn(
         'flex items-start gap-2 rounded-md px-3 py-2.5 text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50',

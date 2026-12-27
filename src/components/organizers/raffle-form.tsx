@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { ChevronDown } from 'lucide-react';
 import { createRaffle, type RaffleState } from '@/app/organizadores/actions';
 import { rafflePage } from '@/lib/organizers/copy';
-import type { DraftFields } from '@/lib/organizers/raffle-draft';
+import { DRAFT_FIELDS, type DraftFields } from '@/lib/organizers/raffle-draft';
+import { MAYBE_CREATED } from '@/lib/raffles/raffle';
 import { keepRaffle } from '@/lib/raffles/tab';
 import { cn } from '@/lib/utils';
 import { controlClass, Field, MoneyField, Notice, SubmitButton, TextField } from './form-parts';
@@ -15,7 +16,11 @@ import { ShownActorField } from './shown-actor';
 export function RaffleForm({ organizer, saleEnd }: { organizer: string; saleEnd: string }) {
   const router = useRouter();
   const [state, action] = useActionState(async (previous: RaffleState, formData: FormData) => {
-    const next = await createRaffle(previous, formData);
+    // The answer can also be lost between the browser and the web.
+    const next = await createRaffle(previous, formData).catch(() => ({
+      message: MAYBE_CREATED,
+      typed: Object.fromEntries(DRAFT_FIELDS.map((name) => [name, String(formData.get(name) ?? '')])) as DraftFields,
+    }));
     if (next && 'created' in next) {
       keepRaffle(next.created);
       // Going back leads to the organizer, and not to a form that was already sent.

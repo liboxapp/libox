@@ -2,7 +2,7 @@
 
 import { createHash } from 'node:crypto';
 import { notFound } from 'next/navigation';
-import { CODE_UNREACHABLE, type Failure, type Result } from '@/lib/organizers/api';
+import type { Failure, Result } from '@/lib/organizers/api';
 import { actingPerson, text } from '@/lib/organizers/local';
 import { centsOf, solesOf } from '@/lib/organizers/raffle-draft';
 import {
@@ -24,6 +24,7 @@ import {
   BAND_APPROVABLE,
   deadEnd,
   MAYBE_DONE,
+  NOT_CHARGED,
   type Purchase,
   type PurchaseStep,
   type Raffle,
@@ -52,12 +53,18 @@ const evidenceOf = (document: string) => ({
 const ALREADY_MOVED = ['ERR_RAFFLE_INVALID_TRANSITION', 'ERR_OPER_STATE'];
 
 const TICK_THE_BOX = 'Marca la casilla para aceptarlo.';
+const SENT_ELSEWHERE = 'Este sorteo ya se envió a revisión, y desde esta pestaña no se puede seguir.';
 
 type Known = StepResult<Raffle>;
 
-function refused({ code, message }: Failure, learned?: Partial<Raffle>): Known {
-  return { ok: false, code, message: code === CODE_UNREACHABLE ? MAYBE_DONE : message, learned };
+function refused<Of>(failure: Failure, learned?: Partial<Of>): StepResult<Of> {
+  const { code, message } = failure;
+  return maybeDone(failure)
+    ? { ok: false, code, message: MAYBE_DONE, fate: 'lost', learned }
+    : { ok: false, code, message, learned };
 }
+
+const unsent = (message: string, code?: string) => ({ ok: false, message, code, fate: 'unsent' }) as const;
 
 /** A change of status. If the answer to it was lost before, finding it made is a success. */
 async function moveOn(
@@ -68,17 +75,17 @@ async function moveOn(
   message: string,
 ): Promise<Known> {
   const result = await call;
-  const wasMade = !result.ok && raffle.unsure === step && ALREADY_MOVED.includes(result.code);
+  const wasMade = !result.ok && raffle.attempt?.step === step && ALREADY_MOVED.includes(result.code);
   if (result.ok || wasMade) {
     return { ok: true, message, learned: { status: result.ok ? result.data.status : next } };
   }
-  return refused(result, maybeDone(result) ? { unsure: step } : undefined);
+  return refused(result);
 }
 
 async function addPrice(caller: Caller, raffle: Raffle, formData: FormData): Promise<Known> {
   const cents = centsOf(text(formData, 'price'));
   if (cents === null) {
-    return { ok: false, message: 'Revisa el precio. Escribe el importe en soles, con punto para los céntimos: 1250.50.' };
+    return unsent('Revisa el precio. Escribe el importe en soles, con punto para los céntimos: 1250.50.');
   }
   let { valuation } = raffle;
   if (!valuation) {
@@ -107,16 +114,17 @@ async function addPrice(caller: Caller, raffle: Raffle, formData: FormData): Pro
 async function decide(caller: Caller, raffle: Raffle, formData: FormData): Promise<Known> {
   const { valuation, declared_value: declared } = raffle;
   if (!valuation) notFound();
-  const cents = centsOf(text(formData, 'approved_value'));
+  const typed = text(formData, 'approved_value');
+  const cents = centsOf(typed);
   if (cents === null) {
-    return { ok: false, message: 'Revisa el valor. Escribe el importe en soles, con punto para los céntimos: 1250.50.' };
+    return unsent('Revisa el valor. Escribe el importe en soles, con punto para los céntimos: 1250.50.');
   }
-  if (BigInt(cents) < BigInt(declared.amount) && !formData.has('confirm_lower')) {
-    return {
-      ok: false,
-      code: 'CONFIRM_LOWER',
-      message: `Es menos de lo declarado, ${solesOf(declared)}. Baja el mínimo del sorteo, puede impedir publicarlo y no se podrá cambiar.`,
-    };
+  // What is confirmed is an amount, and not any lower one.
+  if (BigInt(cents) < BigInt(declared.amount) && text(formData, 'confirm_lower') !== typed) {
+    return unsent(
+      `Es menos de lo declarado, ${solesOf(declared)}. Baja el mínimo del sorteo, puede impedir publicarlo y no se podrá cambiar.`,
+      'CONFIRM_LOWER',
+    );
   }
   const result = await approveValue(caller, valuation.id, { amount: cents, currency: 'PEN' }, text(formData, 'reason'));
   if (!result.ok) return refused(result);
@@ -134,10 +142,13 @@ const STEPS: Record<RaffleStep, Take> = {
     // The browser writes the lines of a form with CRLF. What goes out is what is kept.
     const terms = text(formData, 'content').replaceAll('\r\n', '\n');
     const result = await sendTerms(caller, raffle.raffle_id, terms, TERMS_TEMPLATE);
-    return result.ok ? { ok: true, message: 'Guardaste las bases.', learned: { terms } } : refused(result);
+    if (result.ok) return { ok: true, message: 'Guardaste las bases.', learned: { terms } };
+    // A raffle that is created again with the same data is given back, also when it was already sent.
+    if (result.code === 'ERR_OPER_STATE') return { ok: false, code: result.code, message: SENT_ELSEWHERE };
+    return refused(result);
   },
   async affidavit(caller, raffle, formData) {
-    if (!formData.has('accepted')) return { ok: false, message: TICK_THE_BOX };
+    if (!formData.has('accepted')) return unsent(TICK_THE_BOX);
     const result = await acceptDocument(caller, {
       ...evidenceOf(TITLE_AFFIDAVIT),
       client_id: raffle.organizer,
@@ -162,10 +173,9 @@ const STEPS: Record<RaffleStep, Take> = {
 export async function takeRaffleStep(step: RaffleStep, raffle: Raffle, formData: FormData): Promise<Known> {
   const acting = await actingPerson(formData);
   if (!Object.hasOwn(STEPS, step)) notFound();
-  if (!acting.ok) return acting;
+  if (!acting.ok) return unsent(acting.message);
 
-  const result = await STEPS[step]({ actor: acting.person.id, trace: raffle.trace_id }, raffle, formData);
-  return result.ok ? { ...result, learned: { ...result.learned, unsure: null } } : result;
+  return STEPS[step]({ actor: acting.person.id, trace: raffle.trace_id }, raffle, formData);
 }
 
 type Bought = StepResult<Purchase>;
@@ -173,11 +183,9 @@ type Buy = (actor: string, raffle: Raffle, purchase: Purchase, formData: FormDat
 
 const PURCHASE_STEPS: Record<PurchaseStep, Buy> = {
   async rules(actor, _raffle, _purchase, formData) {
-    if (!formData.has('accepted')) return { ok: false, message: TICK_THE_BOX };
+    if (!formData.has('accepted')) return unsent(TICK_THE_BOX);
     const result = await acceptDocument({ actor }, evidenceOf(RAFFLE_RULES));
-    if (!result.ok && result.code !== 'ERR_LEGAL_ALREADY_ACCEPTED') {
-      return { ok: false, code: result.code, message: result.message };
-    }
+    if (!result.ok && result.code !== 'ERR_LEGAL_ALREADY_ACCEPTED') return refused(result);
     return { ok: true, message: 'Aceptaste el reglamento.', learned: { rules: true } };
   },
 
@@ -185,42 +193,44 @@ const PURCHASE_STEPS: Record<PurchaseStep, Buy> = {
     if (!attempt) notFound();
     const { key, trace, quantity } = attempt;
     if (!/^[1-9]\d{0,5}$/.test(quantity)) {
-      return { ok: false, message: 'Escribe cuántos boletos quieres, con un número entero.', learned: { attempt: null } };
+      return unsent('Escribe cuántos boletos quieres, con un número entero.');
     }
     const result = await createOrder({ actor, trace }, key, raffle.raffle_id, Number(quantity));
     if (!result.ok) {
-      if (maybeDone(result)) {
-        return {
-          ok: false,
-          code: result.code,
-          message: 'El servicio no responde, y puede que la reserva ya exista. Vuelve a enviar la misma compra: no se hará dos veces.',
-        };
-      }
-      return { ok: false, code: result.code, message: result.message, learned: { attempt: null } };
+      const refusal = refused<Purchase>(result);
+      return refusal.fate === 'lost'
+        ? { ...refusal, message: 'No llegó la respuesta, y puede que la reserva ya exista. Vuelve a enviar la misma compra: no se hará dos veces.' }
+        : refusal;
     }
     const { order_id, cash_amount, reserved_until } = result.data;
     const order = { order_id, quantity: result.data.quantity, cash_amount, reserved_until, trace };
-    return { ok: true, message: 'Reservaste tus boletos.', learned: { order, attempt: null } };
+    return { ok: true, message: 'Reservaste tus boletos.', learned: { order } };
   },
 
-  async pay(actor, _raffle, { order, reference: opened }) {
+  /** Charges nothing yet: the tab keeps the reference first. */
+  async open(actor, _raffle, { order }) {
     if (!order) notFound();
-    const caller = { actor, trace: order.trace };
-    let reference = opened;
-    if (!reference) {
-      const payment = await openPayment(caller, order.order_id);
-      if (!payment.ok) return { ok: false, code: payment.code, message: payment.message };
-      reference = payment.data.provider_reference;
-    }
-    const result = await approvePayment(caller, reference, order.cash_amount);
-    if (!result.ok) return { ok: false, code: result.code, message: result.message, learned: { reference } };
+    const result = await openPayment({ actor, trace: order.trace }, order.order_id);
+    if (result.ok) return { ok: true, message: 'Se abrió el cobro.', learned: { reference: result.data.provider_reference } };
+    const refusal = refused<Purchase>(result);
+    if (refusal.fate === 'lost') return { ...refusal, message: NOT_CHARGED };
+    return result.code === 'ERR_ORDER_PAYMENT_PENDING'
+      ? { ...refusal, message: 'Esta compra ya tiene un cobro abierto, y esta pestaña no puede seguirlo. Empieza otra compra.' }
+      : refusal;
+  },
+
+  /** The same notice can be given again: it is applied once. */
+  async pay(actor, _raffle, { order, reference }) {
+    if (!order || !reference) notFound();
+    const result = await approvePayment({ actor, trace: order.trace }, reference, order.cash_amount);
+    if (!result.ok) return refused(result);
     const { applied, rejection_code, ticket_ids } = result.data;
     return {
       ok: applied,
       message: applied
         ? 'Pago recibido.'
         : 'El pago entró, pero no se emitieron los boletos. No pagues otra vez.',
-      learned: { reference, settled: { applied, rejection_code, ticket_ids } },
+      learned: { settled: { applied, rejection_code, ticket_ids } },
     };
   },
 };
@@ -233,7 +243,7 @@ export async function takePurchaseStep(
 ): Promise<Bought> {
   const acting = await actingPerson(formData);
   if (!Object.hasOwn(PURCHASE_STEPS, step)) notFound();
-  if (!acting.ok) return acting;
+  if (!acting.ok) return unsent(acting.message);
 
   return PURCHASE_STEPS[step](acting.person.id, raffle, purchase, formData);
 }

@@ -9,14 +9,22 @@ import { StepList } from '@/components/organizers/step-list';
 import { Button } from '@/components/ui/button';
 import type { Person } from '@/lib/organizers/api';
 import { limaDateTime, limaTime, solesOf } from '@/lib/organizers/raffle-draft';
-import { MAYBE_DONE, purchasePath, type Purchase, type PurchaseStep, type Raffle } from '@/lib/raffles/raffle';
+import {
+  attemptAfter,
+  MAYBE_DONE,
+  NOT_CHARGED,
+  purchasePath,
+  type Fate,
+  type Purchase,
+  type PurchaseStep,
+  type Raffle,
+  type StepResult,
+} from '@/lib/raffles/raffle';
 import { learnOfPurchase, type TabRaffle } from '@/lib/raffles/tab';
-import { AnswerTo, Checkbox, Details, StepForm, TermsText, type Answer } from './step-parts';
+import { AnswerTo, Checkbox, Details, focusNextStep, StepForm, takeDueFocus, TermsText, type Answer } from './step-parts';
 import { StubLine, Ticket } from './ticket';
 
-const CODE_LOST = 'ERR_UNREACHABLE';
-
-/** The order takes no payment, or has one whose reference was lost. Another one is needed. */
+/** The order takes no payment, or has one whose reference was lost before charging it. Another one is needed. */
 const NEEDS_ANOTHER = ['ERR_ORDER_RESERVATION_EXPIRED', 'ERR_ORDER_PAYMENT_PENDING'];
 
 const ticketsText = (quantity: number | string) => `${quantity} ${Number(quantity) === 1 ? 'boleto' : 'boletos'}`;
@@ -25,28 +33,53 @@ export function PurchasePath({ raffle, person }: { raffle: TabRaffle; person: Pe
   const id = raffle.raffle_id;
   const purchase = raffle.purchases?.[person.id] ?? {};
   const learn = (learned: Purchase | null) => learnOfPurchase(id, person.id, learned);
+  const startAgain = () => {
+    focusNextStep();
+    learn(null);
+  };
 
   const [identity, registerIdentity] = useActionState(registerIdentityResult, null);
   const [answer, dispatch, pending] = useActionState(
     async (previous: Answer | null, { step, formData }: { step: PurchaseStep; formData: FormData }): Promise<Answer> => {
-      let sent = purchase;
-      const isNewAttempt = step === 'reserve' && !purchase.attempt;
-      if (isNewAttempt) {
+      // The answer can also be lost between the browser and the web.
+      const take = (next: PurchaseStep, sent: Purchase): Promise<StepResult<Purchase>> =>
+        takePurchaseStep(next, raffle, sent, formData).catch(() => ({
+          ok: false,
+          message: next === 'open' ? NOT_CHARGED : MAYBE_DONE,
+          fate: 'lost' as Fate,
+        }));
+      const answerWith = ({ ok, message, code }: StepResult<Purchase>) => ({
+        turn: (previous?.turn ?? 0) + 1,
+        step,
+        ok,
+        message,
+        code,
+      });
+
+      if (step === 'reserve') {
         // Kept before sending it: if the answer is lost, the same key asks for the same order.
-        const attempt = {
+        const attempt = purchase.attempt ?? {
           key: crypto.randomUUID(),
           trace: crypto.randomUUID(),
           quantity: String(formData.get('quantity') ?? '').trim(),
         };
         learn({ attempt });
-        sent = { ...purchase, attempt };
+        const result = await take('reserve', { ...purchase, attempt });
+        learn({ ...result.learned, attempt: attemptAfter(result.fate, attempt, purchase.attempt) });
+        return answerWith(result);
       }
-      const lost = { ok: false, message: MAYBE_DONE, code: CODE_LOST, learned: undefined };
-      const { learned, ...said } = await takePurchaseStep(step, raffle, sent, formData).catch(() => lost);
-      if (learned) learn(learned);
-      // Without a code, it was refused before it reached the service.
-      else if (isNewAttempt && !said.code) learn({ attempt: null });
-      return { turn: (previous?.turn ?? 0) + 1, step, ...said };
+
+      let sent = purchase;
+      if (step === 'pay' && !purchase.reference) {
+        const opened = await take('open', purchase);
+        if (!opened.ok) return answerWith(opened);
+        // Kept before charging it: whatever happens next, the same payment can be asked for.
+        learn({ ...opened.learned });
+        sent = { ...purchase, ...opened.learned };
+      }
+      const result = await take(step, sent);
+      if (result.learned) learn(result.learned);
+      return answerWith(result);
     },
     null,
   );
@@ -58,9 +91,9 @@ export function PurchasePath({ raffle, person }: { raffle: TabRaffle; person: Pe
   });
   const said = (step: PurchaseStep) => <AnswerTo answer={answer} steps={[step]} />;
 
-  if (purchase.settled) return <Settled raffle={raffle} purchase={purchase} again={() => learn(null)} />;
+  if (purchase.settled) return <Settled raffle={raffle} purchase={purchase} again={startAgain} />;
 
-  const { attempt, order } = purchase;
+  const { attempt, order, reference } = purchase;
   const path = purchasePath(person.verified, purchase);
   const step = path.find(({ state }) => state === 'current')?.id;
   const isLost = Boolean(attempt) && !pending;
@@ -72,7 +105,9 @@ export function PurchasePath({ raffle, person }: { raffle: TabRaffle; person: Pe
       content={{
         identity:
           step === 'identity' ? (
-            <IdentityForm state={identity} action={registerIdentity} />
+            <div ref={takeDueFocus} tabIndex={-1} role="group" aria-label="Identidad" className="rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+              <IdentityForm state={identity} action={registerIdentity} />
+            </div>
           ) : (
             identity?.ok && <Notice ok>{identity.message}</Notice>
           ),
@@ -129,9 +164,9 @@ export function PurchasePath({ raffle, person }: { raffle: TabRaffle; person: Pe
                 </span>
               )}
             </p>
-            {said('pay')}
-            {answer?.code && NEEDS_ANOTHER.includes(answer.code) && (
-              <Button variant="outline" onClick={() => learn(null)} className="w-full sm:w-auto sm:justify-self-start">
+            {reference && !pending && answer?.step !== 'pay' ? <Notice>{MAYBE_DONE}</Notice> : said('pay')}
+            {!reference && answer?.code && NEEDS_ANOTHER.includes(answer.code) && (
+              <Button variant="outline" onClick={startAgain} className="w-full sm:w-auto sm:justify-self-start">
                 Empezar otra compra
               </Button>
             )}
@@ -149,7 +184,7 @@ function Settled({ raffle, purchase, again }: { raffle: Raffle; purchase: Purcha
   if (!settled.applied) {
     return (
       <div className="grid gap-4">
-        <Notice>El pago entró, pero no se emitieron los boletos. No pagues otra vez.</Notice>
+        <Notice focus>El pago entró, pero no se emitieron los boletos. No pagues otra vez.</Notice>
         <p className="text-muted-foreground">
           Entraron {solesOf(order.cash_amount)} por {ticketsText(order.quantity)}. La devolución todavía no se puede hacer
           desde aquí.

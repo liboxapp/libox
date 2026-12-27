@@ -16,6 +16,9 @@ export type Stage = 'terms' | 'affidavit' | 'submit' | 'valuation' | 'valuation_
 /** What a person sends. Within the valuation, a price or the decision. */
 export type RaffleStep = Exclude<Stage, 'valuation'> | 'reference' | 'decision';
 
+/** A step that was sent, with what was typed in its form. */
+export type Attempt = { step: RaffleStep; fields: Record<string, string> };
+
 export type Raffle = RaffleAccounts & {
   /** One for the whole raffle. */
   trace_id: string;
@@ -34,8 +37,8 @@ export type Raffle = RaffleAccounts & {
   valuation?: { id: string; band: string };
   references?: Reference[];
   decision?: { outcome: string; minimum: Minimum | null };
-  /** The step whose answer was lost: it may have been taken. */
-  unsure?: RaffleStep | null;
+  /** Kept before it is sent, and until there is an answer. Meanwhile it can only be sent as it was. */
+  attempt?: Attempt | null;
 };
 
 export type Purchase = {
@@ -43,27 +46,47 @@ export type Purchase = {
   /** Kept before it is sent, and until there is an answer: the same key never makes two orders. */
   attempt?: { key: string; trace: string; quantity: string } | null;
   order?: { order_id: string; quantity: number; cash_amount: Money; reserved_until: string | null; trace: string };
+  /** Of the payment. Kept before charging it, for the same one to be sent again. */
   reference?: string;
   settled?: { applied: boolean; rejection_code: string | null; ticket_ids: string[] };
 };
 
-/**
- * What a step answers. `learned` goes over what was known, also when the step failed halfway. What is
- * to be forgotten comes as `null`: an `undefined` does not get from the server to the browser.
- */
-export type StepResult<Known> = { ok: boolean; message: string; code?: string; learned?: Partial<Known> };
+/** `lost`: nobody knows whether it was done. `unsent`: it never went out. Otherwise there is an answer. */
+export type Fate = 'lost' | 'unsent';
+
+/** What a step answers. `learned` goes over what was known, also when the step failed halfway. */
+export type StepResult<Known> = {
+  ok: boolean;
+  message: string;
+  code?: string;
+  fate?: Fate;
+  learned?: Partial<Known>;
+};
+
+/** The attempt to keep once `now` was sent, when `before` was waiting for an answer. */
+export function attemptAfter<A, B>(fate: Fate | undefined, now: A, before: B): A | NonNullable<B> | null {
+  if (fate === 'lost') return now;
+  return fate === 'unsent' ? (before ?? null) : null;
+}
 
 /** For a step that can be sent again as it was. */
-export const MAYBE_DONE = 'El servicio no responde, y puede que ya esté hecho. Vuelve a enviarlo: no se hará dos veces.';
+export const MAYBE_DONE = 'No llegó la respuesta, y puede que ya esté hecho. Vuelve a enviarlo: no se hará dos veces.';
+
+export const NOT_CHARGED = 'No llegó la respuesta, y todavía no se cobró nada. Vuelve a intentarlo.';
+
+/** The database gives the same raffle back to the same request, and refuses another with its address. */
+export const MAYBE_CREATED =
+  'No llegó la respuesta, y puede que el sorteo ya exista. Vuelve a enviarlo sin cambiar nada.';
 
 const OUTCOME_APPROVED = 'APPROVED';
 /** The only band that the service can approve. */
 export const BAND_APPROVABLE = 'V1';
 
-export function currentStep({ status, terms, affidavit, decision }: Raffle): Stage | null {
+export function currentStep({ status, terms, affidavit, decision, attempt }: Raffle): Stage | null {
   switch (status) {
     case 'DRAFT':
-      if (terms === undefined) return 'terms';
+      // Publishing compares the text: until it is known which one the database has, nothing goes on.
+      if (terms === undefined || attempt?.step === 'terms') return 'terms';
       return affidavit ? 'submit' : 'affidavit';
     case 'PENDING_VALUATION':
       return decision?.outcome === OUTCOME_APPROVED ? 'valuation_gate' : 'valuation';
@@ -127,8 +150,9 @@ export function rafflePath(raffle: Raffle): PathStep<RafflePathId>[] {
   );
 }
 
-export type PurchaseStep = 'rules' | 'reserve' | 'pay';
-export type PurchasePathId = 'identity' | PurchaseStep;
+export type PurchasePathId = 'identity' | 'rules' | 'reserve' | 'pay';
+/** Paying takes two: opening the payment, and charging it once its reference is kept. */
+export type PurchaseStep = Exclude<PurchasePathId, 'identity'> | 'open';
 
 export function purchasePath(verified: boolean, { rules, order, settled }: Purchase): PathStep<PurchasePathId>[] {
   const step = () => {
