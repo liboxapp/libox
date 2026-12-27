@@ -78,6 +78,9 @@ export type PublishedRaffle = {
   tickets_sold: number;
   /** To reserve now. `null` when its tickets are not paid for. */
   tickets_available: number | null;
+  /** Below it the raffle is cancelled. */
+  minimum_tickets: number | null;
+  minimum_reached: boolean | null;
   claim_sla_days: number;
   delivery_sla_days: number;
   /** When nobody claims the prize: `REDRAW` or `CANCEL`. */
@@ -345,6 +348,12 @@ export const ticketsText = (quantity: number | string) => `${quantity} ${Number(
 
 const wasGivenBack = ({ payment_status }: Order) => payment_status === 'REFUNDED' || payment_status === 'CHARGEBACK';
 
+const CLOSED: Record<string, string> = {
+  CANCELLED: 'se canceló',
+  REFUNDED: 'se devolvió',
+  CHARGEBACK: 'se cerró, porque el cobro se revirtió',
+};
+
 /** What the database has of an order after trying to pay it. */
 export function outcomeOf(order: Order): StepResult {
   switch (order.purchase_state) {
@@ -355,17 +364,11 @@ export function outcomeOf(order: Order): StepResult {
     case 'RESERVATION_EXPIRED':
       return { ok: false, message: wasGivenBack(order) ? 'Tu reserva venció, y lo que pagaste se devolvió.' : 'Tu reserva venció, y no se cobró nada.' };
     case 'CLOSED':
-      return { ok: false, message: 'Esta compra ya está cerrada.' };
+      return { ok: false, message: `Tu compra ${CLOSED[order.status] ?? 'ya está cerrada'}.` };
     default:
       return { ok: false, message: 'Algo falló, y el pago todavía no consta. Vuelve a intentarlo: no se cobrará dos veces.' };
   }
 }
-
-const CLOSED: Record<string, string> = {
-  CANCELLED: 'se canceló',
-  REFUNDED: 'se devolvió',
-  CHARGEBACK: 'se cerró, porque el cobro se revirtió',
-};
 
 /** How a purchase ended, when it left no tickets and there is nothing else to do with it. */
 export function howItEnded(order: Order): string | null {

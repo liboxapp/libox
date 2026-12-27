@@ -1,29 +1,36 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { takePurchaseStep } from '@/app/organizadores/sorteos/actions';
 import { PurchasePath } from '@/components/raffles/purchase-path';
 import type { Answer } from '@/components/raffles/step-parts';
-import type { Order, PendingDocument, PublishedRaffle } from '@/lib/raffles/raffle';
+import type { Attempt, Order, PendingDocument, PublishedRaffle } from '@/lib/raffles/raffle';
+import { keepAttempt } from '@/lib/raffles/tab';
 
 /** What the last step was answered, which React keeps between one reading of the page and the next. */
-const state = vi.hoisted(() => ({ answer: null as unknown }));
+const state = vi.hoisted(() => ({ answer: null as unknown, attempt: null as unknown, send: null as unknown }));
 vi.mock('react', async (original) => {
   const react = await original<typeof import('react')>();
   return {
     ...react,
-    useActionState: (action: unknown) => [vi.isMockFunction(action) ? null : state.answer, vi.fn(), false],
+    useActionState: (action: unknown) => {
+      if (vi.isMockFunction(action)) return [null, vi.fn(), false];
+      state.send = action;
+      return [state.answer, vi.fn(), false];
+    },
   };
 });
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('@/app/organizadores/actions', () => ({ chooseActor: vi.fn(), registerIdentityResult: vi.fn() }));
 vi.mock('@/app/organizadores/sorteos/actions', () => ({ takePurchaseStep: vi.fn() }));
+vi.mock('@/lib/raffles/tab', () => ({ keepAttempt: vi.fn(), useAttempt: () => state.attempt }));
 
 const pen = (amount: string) => ({ amount, currency: 'PEN' });
 const RAFFLE: PublishedRaffle = {
   raffle_id: 'r1', raffle_code: 'LBX-202612-AB12C', title: 'Sorteo de una bicicleta', status: 'ACTIVE', ticket_price: pen('1000'),
   ends_at: '2027-01-05T23:00:00Z', prize: { title: 'Bicicleta', description: null }, terms: { content: 'Bases' },
-  total_tickets: 100, tickets_sold: 5, tickets_available: 90, claim_sla_days: 7, delivery_sla_days: 30, unclaimed_route: 'CANCEL', shipping_paid_by: 'WINNER',
+  total_tickets: 100, tickets_sold: 5, tickets_available: 90, minimum_tickets: 63, minimum_reached: false, claim_sla_days: 7, delivery_sla_days: 30, unclaimed_route: 'CANCEL', shipping_paid_by: 'WINNER',
 };
 const ORDER: Order = {
   order_id: 'o1', quantity: 2, status: 'PENDING_PAYMENT', purchase_state: 'RESERVED', cash_amount: pen('2000'), reserved_until: '2026-12-27T20:00:00Z',
@@ -32,12 +39,13 @@ const ORDER: Order = {
 const RULES: PendingDocument = { document_code: 'RAFFLE_RULES', title: 'Reglamento', version_id: 'v1', body_hash: 'h1', reason: 'NO_ACEPTADA' };
 const order = (purchase_state: string, known: Partial<Order> = {}) => ({ ...ORDER, purchase_state, ...known });
 
-type Shown = { orders?: Order[]; documents?: PendingDocument[] | string; status?: string; raffle?: Partial<PublishedRaffle>; answer?: Partial<Answer> };
+type Shown = { orders?: Order[]; documents?: PendingDocument[] | string; status?: string; raffle?: Partial<PublishedRaffle>; answer?: Partial<Answer>; attempt?: Attempt };
 const NOW = '2026-12-27T19:00:00Z';
 const EXPIRED = { reserved_until: '2026-12-27T18:00:00Z' };
 
 /** What the page says, without its marks. */
-function shown({ orders = [], documents = [], status = 'ACTIVE', raffle, answer }: Shown) {
+function shown({ orders = [], documents = [], status = 'ACTIVE', raffle, answer, attempt }: Shown) {
+  state.attempt = attempt ?? null;
   state.answer = answer ? { turn: 1, ok: false, message: 'Una respuesta.', ...answer } : null;
   const person = { id: 'elena', name: 'Elena Rojas', role: 'Compradora', verified: true, staff: false };
   const html = renderToStaticMarkup(createElement(PurchasePath, { raffle: { ...RAFFLE, status, ...raffle }, person, orders, documents, now: NOW }));
@@ -83,6 +91,9 @@ describe('what the page of a purchase offers', () => {
   const openPayment = order('PAYMENT_OPEN', EXPIRED);
   const pay = (known: Partial<Answer>) => ({ step: 'pay', ...known });
   const PAID = 'Pago recibido';
+  const ATTEMPT = { key: 'k', trace: 'another', quantity: '4' };
+  const other = (purchase_state: string, known: Partial<Order> = {}) => order(purchase_state, { ...B, order_trace_id: 't2', ...known });
+  const NOT_YET = 'Vuelve a intentarlo';
 
   it.each<[string, Shown, string[], string[]]>([
     ['the other reservation expired while it was being paid',
@@ -110,9 +121,30 @@ describe('what the page of a purchase offers', () => {
       ['Tu reserva de 3 boletos venció', 'Tu número'], [MORE, RESERVE]],
     ['more tickets were asked for when the sale was over', { orders: [paid()], status: 'ENDED_TIME', answer: { step: 'reserve', message: 'El sorteo no vende.' } },
       ['El sorteo no vende.', 'Tu número'], [RESERVE]],
-    ['nobody knew whether it was reserved, and the sale is over', { status: 'ENDED_TIME', answer: { step: 'reserve', fate: 'lost', message: 'Vuelve a enviar' } },
-      ['tu reserva no consta'], ['Vuelve a enviar', RESERVE]],
-    ['what was reserved a moment ago expired', { orders: [order('RESERVATION_EXPIRED')], answer: { step: 'reserve', ok: true, message: 'Reservaste' } }, ['venció', RESERVE], ['Reservaste']],
+    ['nobody knew whether it was reserved, and the sale is over', { status: 'ENDED_TIME', attempt: ATTEMPT, answer: { step: 'reserve', fate: 'lost', message: 'Vuelve a enviar' } },
+      ['Tu reserva no consta'], ['Vuelve a enviar', RESERVE]],
+    ['the same, after a reload', { status: 'ENDED_TIME', attempt: ATTEMPT }, ['Tu reserva no consta'], [RESERVE]],
+    ['what was reserved a moment ago expired', { orders: [order('RESERVATION_EXPIRED')], answer: { step: 'reserve', trace: 't', ok: true, message: 'Reservaste' } }, ['venció', RESERVE], ['Reservaste']],
+    ['the oldest of two reservations was the one just paid',
+      { orders: [paid({ ...B, ticket_numbers: [21, 22, 23], tickets_in_force: 3 }), paid({ ticket_numbers: [31, 32], tickets_in_force: 2 })], answer: pay({ order: 'o1', ok: true, message: 'Pago recibido.' }) },
+      [PAID, '31', 'S/ 20.00'], ['21', 'S/ 30.00']],
+    ['another reservation came while one was being paid', { orders: [other('RESERVED'), order('PAYMENT_OPEN')], answer: pay({ order: 'o1', message: NOT_YET }) },
+      [NOT_YET, 'Pagar S/ 20.00', 'otra reserva sin pagar'], ['Pagar S/ 30.00']],
+    ['what was being paid cannot be any more, and there is another reservation',
+      { orders: [other('RESERVED'), order('PAYMENT_OPEN', { status: 'CANCELLED' })], answer: pay({ order: 'o1', message: NOT_YET }) },
+      ['cobro de S/ 20.00', 'sin resolver', 'Pagar S/ 30.00'], [NOT_YET]],
+    ['the payment came in while the page was being read', { orders: [paid()], answer: pay({ order: 'o1', message: NOT_YET }) }, [PAID, 'Tu número'], [NOT_YET]],
+    ['the reservation expired while the page was being read', { orders: [order('RESERVATION_EXPIRED')], answer: pay({ order: 'o1', message: NOT_YET }) },
+      ['Tu reserva venció, y no se cobró nada', RESERVE], [NOT_YET]],
+    ['money without tickets next to a reservation, which is another purchase', { orders: [other('RESERVED'), stuck] }, [AGAIN, 'Es otra compra', 'Pagar S/ 30.00'], []],
+    ['money without tickets next to a reservation that was never found', { orders: [stuck], attempt: ATTEMPT }, [AGAIN, 'Tu reserva no consta'], ['La venta terminó', RESERVE]],
+    ['what was sent again had expired', { orders: [order('RESERVATION_EXPIRED')], answer: { step: 'reserve', trace: 't', message: 'Tu reserva venció, y no se cobró nada.' } },
+      ['Tu reserva de 2 boletos venció', RESERVE], ['Tu reserva venció']],
+    ['what was sent again had been charged without tickets', { orders: [stuck], answer: { step: 'reserve', trace: 't', message: 'Una respuesta.' } }, [AGAIN], ['Una respuesta.']],
+    ['one was paid, and an earlier one was never found', { orders: [paid()], attempt: ATTEMPT, answer: pay({ order: 'o1', ok: true, message: 'Pago recibido.' }) },
+      [PAID, 'Tu número'], ['Enviar la misma compra']],
+    ['an earlier one that was never found', { orders: [paid()], attempt: ATTEMPT }, ['4 boletos', 'Enviar la misma compra', 'puede que ya esté hecho'], []],
+    ['what was being paid had been given back', { orders: [order('CLOSED', { status: 'REFUNDED' })], answer: pay({ order: 'o1', message: 'x' }) }, ['Tu compra se devolvió'], []],
     ['a purchase that was given back', { orders: [order('CLOSED', { status: 'REFUNDED' })], status: 'ENDED_TIME' }, ['Tu compra de 2 boletos se devolvió'], [RESERVE]],
     ['a reservation whose money was given back', { orders: [order('RESERVATION_EXPIRED', { payment_status: 'REFUNDED' })] }, ['se devolvió', RESERVE], ['no se cobró']],
   ])('tells apart: %s', (_name, known, says, hides) => {
@@ -123,7 +155,65 @@ describe('what the page of a purchase offers', () => {
 
   it('says what a person has to know before reserving', () => {
     const text = shown({});
-    for (const said of ['100 en total, 5 vendidos', '7 días para reclamar', '30 días', 'El sorteo se cancela', 'Lo paga quien gana', 'no se informa cuánto cuesta']) expect(text).toContain(said);
+    for (const said of ['100 en total, 5 vendidos. Quedan 90 por reservar', '63 boletos. Con menos, el sorteo se cancela', '7 días para reclamar', '30 días', 'El sorteo se cancela', 'Lo paga quien gana', 'no se informa cuánto cuesta']) expect(text).toContain(said);
     expect(shown({ raffle: { unclaimed_route: 'REDRAW', shipping_paid_by: 'CLIENT' } })).toMatch(/Se sortea otra vez.*Lo paga el organizador/);
+    expect(shown({ raffle: { tickets_available: 0, minimum_reached: true } })).toMatch(/No queda ninguno por reservar.*Ya se alcanzó/);
+  });
+});
+
+describe('what the page sends', () => {
+  type Sending = { step: string; formData: FormData; order?: string };
+  const take = vi.mocked(takePurchaseStep);
+  const send = (known: Shown, sending: Partial<Sending>) => {
+    shown(known);
+    const formData = new FormData();
+    formData.set('quantity', ' 3 ');
+    return (state.send as (previous: null, sending: Sending) => Promise<Answer>)(null, { step: 'reserve', formData, ...sending });
+  };
+  const kept = () => vi.mocked(keepAttempt).mock.calls.map(([, , attempt]) => attempt);
+  const EARLIER = { key: 'k', trace: 'x', quantity: '4' };
+
+  afterEach(() => {
+    vi.resetAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('pays the order of its form, and the answer says which', async () => {
+    take.mockResolvedValue({ ok: true, message: 'Hecho.' });
+    expect(await send({ orders: [order('RESERVED'), order('RESERVED', { order_id: 'o2' })] }, { step: 'pay', order: 'o2' })).toMatchObject({ order: 'o2', ok: true });
+    expect(take).toHaveBeenCalledWith('pay', { raffle_id: 'r1', order_id: 'o2' }, expect.any(FormData));
+  });
+
+  it('keeps the attempt before sending it, and lets it go with an answer', async () => {
+    take.mockImplementation(async (_step, { attempt }) => {
+      expect(kept()).toEqual([attempt]);
+      return { ok: true, message: 'Hecho.' };
+    });
+    const { trace } = await send({}, {});
+    expect(kept()).toEqual([{ key: expect.any(String), trace, quantity: '3' }, null]);
+  });
+
+  it('sends again what nobody knew about', async () => {
+    take.mockResolvedValue({ ok: false, message: 'x', fate: 'lost' });
+    await send({ attempt: EARLIER }, {});
+    expect(take).toHaveBeenCalledWith('reserve', { raffle_id: 'r1', attempt: EARLIER }, expect.any(FormData));
+    expect(kept()).toEqual([EARLIER, EARLIER]);
+  });
+
+  it('keeps no attempt of what is no quantity', async () => {
+    take.mockResolvedValue({ ok: false, message: 'x', fate: 'unsent' });
+    const formData = new FormData();
+    formData.set('quantity', 'dos');
+    await send({}, { formData });
+    expect(kept()).toEqual([]);
+  });
+
+  it('does not say that it was done when the connection is lost', async () => {
+    vi.stubGlobal('window', { location: { href: 'http://localhost:3000/' } });
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    take.mockRejectedValue(new Error('offline'));
+    expect(await send({}, {})).toMatchObject({ ok: false, fate: 'lost' });
+    expect(kept()).toHaveLength(2);
+    expect(kept()[1]).toEqual(kept()[0]);
   });
 });

@@ -50,15 +50,19 @@ type Props = {
   now: string;
 };
 
-/** What nobody knew when it was answered, the orders of the page may know now. */
-function settled(answer: Answer | null, orders: Order[], trace?: string): Answer | null {
-  if (answer?.fate !== 'lost') return answer;
-  const known = (result: StepResult) => ({ ...answer, fate: undefined, code: undefined, ...result });
-  if (answer.step === 'reserve') {
-    return orders.some(({ order_trace_id }) => order_trace_id === trace) ? known({ ok: true, message: RESERVED }) : answer;
+/**
+ * An answer next to what the page read after it, which may be newer. `null` when the page already says
+ * how the purchase is.
+ */
+function settled(answer: Answer | null, orders: Order[]): Answer | null {
+  if (answer?.step === 'reserve') {
+    const order = orders.find(({ order_trace_id }) => order_trace_id === answer.trace);
+    if (!order) return answer;
+    return isLive(order) ? { ...answer, ok: true, message: RESERVED, fate: undefined } : null;
   }
+  if (answer?.step !== 'pay' || answer.ok) return answer;
   const order = orders.find(({ order_id }) => order_id === answer.order);
-  return order && !isLive(order) ? known(outcomeOf(order)) : answer;
+  return order && !isLive(order) ? { ...answer, fate: undefined, ...outcomeOf(order) } : answer;
 }
 
 export function PurchasePath({ raffle, person, orders, documents, now }: Props) {
@@ -67,11 +71,8 @@ export function PurchasePath({ raffle, person, orders, documents, now }: Props) 
   const isOnSale = isSelling(raffle, new Date(now));
   const isPayable = (order: Order) => takesPayment(raffle, order, new Date(now));
 
-  const lives = orders.filter(isLive);
-  const live = lives.find(isPayable) ?? lives.at(0);
-  const stuck = orders.filter(isStuck);
-  const bought = orders.find(({ purchase_state }) => purchase_state === 'PAID');
   const last = orders.at(0);
+  const stuck = orders.filter(isStuck);
 
   /** An order that was sent. Once the database has it, nothing is left to find out. */
   const kept = useAttempt(id, person.id);
@@ -87,7 +88,7 @@ export function PurchasePath({ raffle, person, orders, documents, now }: Props) 
           if (await isWebThere()) router.refresh();
           return { ok: false, message: MAYBE_DONE, fate: 'lost' };
         });
-      const answerWith = (result: StepResult) => ({ turn: (previous?.turn ?? 0) + 1, step, order, ...result });
+      const answerWith = (result: StepResult, trace?: string) => ({ turn: (previous?.turn ?? 0) + 1, step, order, trace, ...result });
 
       if (step === 'documents') return answerWith(await take({ documents: typeof documents === 'string' ? [] : documents }));
       if (step === 'pay') return answerWith(await take({ order_id: order }));
@@ -103,11 +104,18 @@ export function PurchasePath({ raffle, person, orders, documents, now }: Props) 
       if (isKept) keepAttempt(id, person.id, sending);
       const result = await take({ attempt: sending });
       if (isKept) keepAttempt(id, person.id, attemptAfter(result.fate, sending, attempt));
-      return answerWith(result);
+      return answerWith(result, sending.trace);
     },
     null,
   );
-  const answer = settled(answered, orders, kept?.trace);
+  const answer = settled(answered, orders);
+
+  /** What was just being paid goes first: its answer is not to be read as the one of another purchase. */
+  const isAnswered = ({ order_id }: Order) => answer?.step === 'pay' && order_id === answer.order;
+  const lives = orders.filter(isLive);
+  const live = lives.find((order) => isAnswered(order) && isPayable(order)) ?? lives.find(isPayable) ?? lives.at(0);
+  const paid = orders.filter(({ purchase_state }) => purchase_state === 'PAID');
+  const bought = paid.find(isAnswered) ?? paid.at(0);
 
   /** What is being sent had been sent before: the page goes on showing it. */
   const [isAgain, setIsAgain] = useState(false);
@@ -123,15 +131,28 @@ export function PurchasePath({ raffle, person, orders, documents, now }: Props) 
   });
   const said = (step: PurchaseStep) => <AnswerTo answer={answer} steps={[step]} />;
 
-  /** The payment that was just answered, unless its own form is still there to say it. */
-  const paying = answer?.step === 'pay' && answer.order !== live?.order_id ? answer : null;
-  const isOfPaying = ({ order_id }: Order) => order_id === paying?.order;
-  const ended = !live && last && !isOfPaying(last) ? howItEnded(last) : null;
-  const told = (paying || stuck.length > 0 || ended) && (
+  /** One that would not give its tickets any more. */
+  const unpayable = (order: Order) => {
+    const { quantity, cash_amount, purchase_state } = order;
+    return (
+      <Notice key={order.order_id} focus={isAnswered(order)}>
+        {purchase_state === 'PAYMENT_OPEN'
+          ? `Abriste un cobro de ${solesOf(cash_amount)} por ${ticketsText(quantity)} y sigue sin resolver. Pagarlo ahora ya no daría los boletos.`
+          : `Tienes ${ticketsText(quantity)} sin pagar, y este sorteo no admite pagos ahora.`}
+      </Notice>
+    );
+  };
+
+  /** The payment that was just answered, unless something else on the page says it. */
+  const paying = answer?.step === 'pay' && ![...lives, ...stuck].some(isAnswered) ? answer : null;
+  const left = lives.find((order) => isAnswered(order) && order !== live);
+  const ended = !live && last && !isAnswered(last) ? howItEnded(last) : null;
+  const told = (paying || left || stuck.length > 0 || ended) && (
     <>
-      {paying && !stuck.some(isOfPaying) && said('pay')}
+      {paying && <AnswerTo answer={paying} steps={['pay']} focus />}
+      {left && unpayable(left)}
       {stuck.map((order) => (
-        <Stuck key={order.order_id} order={order} focus={isOfPaying(order)} code={isOfPaying(order) ? paying?.code : undefined} />
+        <Stuck key={order.order_id} order={order} focus={isAnswered(order)} code={isAnswered(order) ? answer?.code : undefined} />
       ))}
       {ended && <p className="text-muted-foreground">{ended}</p>}
     </>
@@ -139,17 +160,16 @@ export function PurchasePath({ raffle, person, orders, documents, now }: Props) 
 
   // Buying again is not offered to whoever paid and got nothing.
   const canBuy = isOnSale && stuck.length === 0;
-  const isBuying = canBuy && (!bought || after === bought.order_id || attempt !== null);
+  const isBuying = canBuy && (!bought || after === bought.order_id || (attempt !== null && !isAnswered(bought)));
   if (!live && !isBuying) {
     const buyMore = () => {
       focusNextStep();
       setAfter(bought?.order_id ?? null);
     };
-    const isUnfound = answer?.step === 'reserve' && answer.fate === 'lost';
     return (
       <div className="grid gap-8">
         {told}
-        {isUnfound ? <Notice>La venta terminó, y tu reserva no consta. No se cobró nada.</Notice> : !answer?.ok && said('reserve')}
+        {attempt && !paying?.ok ? <Notice>Tu reserva no consta, y no se cobró nada.</Notice> : said('reserve')}
         {bought && <Bought raffle={raffle} order={bought} buyMore={canBuy ? buyMore : undefined} />}
       </div>
     );
@@ -209,22 +229,14 @@ export function PurchasePath({ raffle, person, orders, documents, now }: Props) 
         </Details>
       )}
       {/* After a reload the answer is gone, and the attempt is still there. */}
-      {isLost && answer?.step !== 'reserve' ? <Notice>{MAYBE_DONE}</Notice> : !answer?.ok && said('reserve')}
+      {isLost && answer?.step !== 'reserve' ? <Notice>{MAYBE_DONE}</Notice> : said('reserve')}
     </StepForm>
   );
 
   const payStep = (order: Order) => {
     const { order_id, quantity, cash_amount, reserved_until } = order;
     const isOpen = order.purchase_state === 'PAYMENT_OPEN';
-    if (!isPayable(order)) {
-      return (
-        <Notice>
-          {isOpen
-            ? `Abriste un cobro de ${solesOf(cash_amount)} por ${ticketsText(quantity)} y sigue sin resolver. Pagarlo ahora ya no daría los boletos.`
-            : `Tienes ${ticketsText(quantity)} sin pagar, y este sorteo no admite pagos ahora.`}
-        </Notice>
-      );
-    }
+    if (!isPayable(order)) return unpayable(order);
     return (
       <StepForm
         // The key: what was answered to one is not for the next.
@@ -241,10 +253,11 @@ export function PurchasePath({ raffle, person, orders, documents, now }: Props) 
               ? 'El cobro ya se abrió y no consta que entrara. Al pagar se sigue con ese mismo.'
               : reserved_until && `Reservados hasta las ${limaTime(reserved_until)}.`}
             {bought && ' Es otra compra, aparte de la que ya pagaste.'}
+            {!bought && stuck.length > 0 && ' Es otra compra, aparte de la que se cobró sin boletos.'}
             {lives.length > 1 && ' Tienes además otra reserva sin pagar en este sorteo.'}
           </span>
         </p>
-        {!paying && said('pay')}
+        {isAnswered(order) && said('pay')}
       </StepForm>
     );
   };
@@ -276,10 +289,16 @@ export function PurchasePath({ raffle, person, orders, documents, now }: Props) 
 
 /** What a person has to know before paying. What the prize costs to receive is not known, and that is said. */
 function Conditions({ raffle }: { raffle: PublishedRaffle }) {
-  const { total_tickets, tickets_sold, claim_sla_days: claim, delivery_sla_days: delivery } = raffle;
+  const { total_tickets, tickets_sold, tickets_available: free, minimum_tickets: minimum, claim_sla_days: claim, delivery_sla_days: delivery } = raffle;
   const days = (count: number) => `${count} ${count === 1 ? 'día' : 'días'}`;
   const facts = [
-    ['Boletos', `${total_tickets} en total, ${tickets_sold} ${tickets_sold === 1 ? 'vendido' : 'vendidos'}.`],
+    [
+      'Boletos',
+      `${total_tickets} en total, ${tickets_sold} ${tickets_sold === 1 ? 'vendido' : 'vendidos'}.` +
+        // Not the total without the sold ones: others may have some reserved.
+        (free === null ? '' : free === 0 ? ' No queda ninguno por reservar ahora.' : ` ${free === 1 ? 'Queda' : 'Quedan'} ${free} por reservar.`),
+    ],
+    ...(minimum === null ? [] : [['Mínimo', `${ticketsText(minimum)}. ${raffle.minimum_reached ? 'Ya se alcanzó.' : 'Con menos, el sorteo se cancela.'}`]]),
     ['Si ganas', `Tienes ${days(claim)} para reclamar el premio. La entrega puede tardar ${days(delivery)}.`],
     ['Si nadie lo reclama', raffle.unclaimed_route === 'REDRAW' ? 'Se sortea otra vez.' : 'El sorteo se cancela.'],
     ['Envío', raffle.shipping_paid_by === 'CLIENT' ? 'Lo paga el organizador.' : 'Lo paga quien gana. Aquí todavía no se informa cuánto cuesta.'],
