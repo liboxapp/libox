@@ -399,6 +399,7 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
     await expect(visitor).toHaveURL(new RegExp(`${buying}$`));
     await visitor.context().close();
     await page.goto(buying);
+    await expect(page.getByText('Premio: Bicicleta urbana')).toBeVisible();
   });
 
   await test.step('an order that did not get there is asked for again, and is only one', async () => {
