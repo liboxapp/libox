@@ -60,7 +60,7 @@ const STUCK = 'El pago entró, pero no se emitieron los boletos.';
 
 describe('what the page of a purchase offers', () => {
   it.each<[string, Shown, string[], string[]]>([
-    ['nothing bought yet', {}, [RESERVE], [PAY, AGAIN, MORE]],
+    ['nothing bought yet', {}, [RESERVE, 'La venta cierra el 5 de enero a las 18:00'], [PAY, AGAIN, MORE]],
     ['a document is missing', { documents: [RULES] }, ['Acepto «Reglamento»', 'Aceptar documento'], [RESERVE]],
     ['a document has no version', { documents: [RULES, { ...RULES, document_code: 'X', reason: 'SIN_VERSION_VIGENTE', version_id: null, body_hash: null }] },
       ['versión vigente'], [RESERVE, 'Aceptar documento']],
@@ -77,6 +77,7 @@ describe('what the page of a purchase offers', () => {
     ['money without tickets', { orders: [order('CHARGED_WITHOUT_TICKETS')] }, [AGAIN, 'o1'], [RESERVE, PAY, MORE]],
     ['money without tickets behind a purchase that was paid', { orders: [order('PAID', { order_id: 'o2' }), order('CHARGED_WITHOUT_TICKETS')] }, [AGAIN, 'Ver mis boletos'], [RESERVE, MORE]],
     ['money without tickets and another reservation', { orders: [order('RESERVED', { order_id: 'o2' }), order('CHARGED_WITHOUT_TICKETS')] }, [AGAIN, PAY], [RESERVE]],
+    ['tickets paid, and the sale over', { orders: [order('PAID', { ticket_numbers: [7], tickets_in_force: 1 })], status: 'ENDED_TIME' }, ['La venta cerró el 5 de enero a las 18:00'], ['La venta cierra']],
     ['nothing bought, and nothing for sale', { status: 'CANCELLED' }, ['No tienes compras en este sorteo.'], [RESERVE, PAY]],
     ['tickets paid while the sale goes on', { orders: [order('PAID', { ticket_numbers: [7], tickets_in_force: 1 })] }, ['La venta cierra el 5 de enero a las 18:00'], ['No tienes compras']],
     ['tickets paid of a raffle that was cancelled', { orders: [order('PAID', { ticket_numbers: [7], tickets_in_force: 1 })], status: 'CANCELLED' }, ['Tu número'], ['La venta c', 'No tienes compras']],
@@ -101,6 +102,7 @@ describe('what the page of a purchase offers', () => {
   const ATTEMPT = { key: 'k', trace: 'another', quantity: '4' };
   const other = (purchase_state: string, known: Partial<Order> = {}) => order(purchase_state, { ...B, order_trace_id: 't2', ...known });
   const NOT_YET = 'Vuelve a intentarlo';
+  const NOTHING = 'No tienes compras';
 
   it.each<[string, Shown, string[], string[]]>([
     ['the other reservation expired while it was being paid',
@@ -131,9 +133,14 @@ describe('what the page of a purchase offers', () => {
     ['more tickets were asked for when the sale was over', { orders: [paid()], status: 'ENDED_TIME', answer: { step: 'reserve', message: 'El sorteo no vende.' } },
       ['El sorteo no vende.', 'Tu número'], [RESERVE]],
     ['nobody knew whether it was reserved, and the sale is over', { status: 'ENDED_TIME', attempt: ATTEMPT, answer: { step: 'reserve', fate: 'lost', message: 'Vuelve a enviar' } },
-      ['Tu reserva de 4 boletos no consta'], ['Vuelve a enviar', RESERVE]],
+      ['Tu reserva de 4 boletos no consta'], ['Vuelve a enviar', RESERVE, NOTHING]],
     ['nobody knew whether it was reserved, and no ticket is left', { raffle: { tickets_available: 0 }, attempt: ATTEMPT }, ['Enviar la misma compra'], []],
-    ['the same as before that, after a reload', { status: 'ENDED_TIME', attempt: ATTEMPT }, ['Tu reserva de 4 boletos no consta'], [RESERVE]],
+    ['nobody knew whether it was reserved, and they were all sold', { raffle: { tickets_available: 0, tickets_sold: 100 }, attempt: ATTEMPT }, ['Enviar la misma compra'], ['La venta c', 'La venta termina']],
+    ['the same as before that, after a reload', { status: 'ENDED_TIME', attempt: ATTEMPT }, ['Tu reserva de 4 boletos no consta'], [RESERVE, NOTHING]],
+    ['it was refused because the sale was over', { status: 'ENDED_TIME', answer: { step: 'reserve', message: 'El sorteo no vende.' } }, ['El sorteo no vende.'], [NOTHING]],
+    ['a reservation that expired, and no sale', { orders: [order('RESERVATION_EXPIRED')], status: 'ENDED_TIME' }, ['Tu reserva de 2 boletos venció'], [NOTHING]],
+    ['nobody knew whether it was reserved, and the documents cannot be read', { documents: 'El servicio no responde.', attempt: ATTEMPT }, ['El servicio no responde.', 'Tu reserva de 4 boletos no consta'], ['Enviar la misma compra']],
+    ['nobody knew whether it was reserved, and a document is missing', { documents: [RULES], attempt: ATTEMPT }, ['Aceptar documento', 'Tu reserva de 4 boletos no consta'], []],
     ['what was reserved a moment ago expired', { orders: [order('RESERVATION_EXPIRED')], answer: { step: 'reserve', trace: 't', ok: true, message: 'Reservaste' } }, ['venció', RESERVE], ['Reservaste']],
     ['the oldest of two reservations was the one just paid',
       { orders: [paid({ ...B, ticket_numbers: [21, 22, 23], tickets_in_force: 3 }), paid({ ticket_numbers: [31, 32], tickets_in_force: 2 })], answer: pay({ order: 'o1', ok: true, message: 'Pago recibido.' }) },
@@ -169,12 +176,13 @@ describe('what the page of a purchase offers', () => {
       ['Tu compra se devolvió', 'Tu número'], [PAID]],
     ['a dispute that was won, with the money still in', { orders: [order('CLOSED', { status: 'CHARGEBACK', payment_status: 'CHARGEBACK_REVERSED' })] },
       ['Tu compra de 2 boletos se cerró tras una disputa del cobro, y ya no tiene boletos'], ['se revirtió', 'no se cobró']],
-    ['a purchase that was given back', { orders: [order('CLOSED', { status: 'REFUNDED' })], status: 'ENDED_TIME' }, ['Tu compra de 2 boletos se devolvió'], [RESERVE]],
+    ['a purchase that was given back', { orders: [order('CLOSED', { status: 'REFUNDED' })], status: 'ENDED_TIME' }, ['Tu compra de 2 boletos se devolvió'], [RESERVE, NOTHING]],
     ['a reservation whose money was given back', { orders: [order('RESERVATION_EXPIRED', { payment_status: 'REFUNDED' })] }, ['se devolvió', RESERVE], ['no se cobró']],
   ])('tells apart: %s', (_name, known, says, hides) => {
     const text = shown(known);
     for (const said of says) expect(text).toContain(said);
     for (const hidden of hides) expect(text).not.toContain(hidden);
+    expect(text.split('no consta, y por ella').length).toBeLessThanOrEqual(2);
   });
 
   it('says of each purchase only what is its own, whatever the other one is', () => {

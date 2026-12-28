@@ -36,6 +36,7 @@ const RAFFLE_STATUS = new Map<string, StatusCopy>([
   ['SCHEDULED', { text: 'Programado', tone: 'waiting' }],
   ['ACTIVE', { text: 'A la venta', tone: 'good' }],
   ['PAUSED', { text: 'En pausa', tone: 'waiting' }],
+  ['MARKET_CLOSED', { text: 'Sin venta ahora', tone: 'waiting' }],
   ['SUSPENDED_MARKET', { text: 'Suspendido', tone: 'bad' }],
   ['SOLD_OUT', { text: 'Agotado', tone: 'good' }],
   ['ENDED_TIME', { text: 'Venta terminada', tone: 'neutral' }],

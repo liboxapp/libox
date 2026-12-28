@@ -77,6 +77,11 @@ describe('the address of a raffle', () => {
     expect(new Set(asked())).toEqual(new Set(['http://127.0.0.1:9999/api/v2/raffles/una-bici']));
   });
 
+  it('knows what hour it is', async () => {
+    answers(200, { ...RAFFLE, ends_at: '2020-01-05T23:00:00Z', sale_open: false, payment_open: false, market_open: false });
+    expect(textOf(await PublicRafflePage(raffleProps))).toContain('Venta terminada');
+  });
+
   it('is not found only when the service says so', async () => {
     refuses(404, 'No existe.');
     await expect(PublicRafflePage(raffleProps)).rejects.toThrow('NOT_FOUND');

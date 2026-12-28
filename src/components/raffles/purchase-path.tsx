@@ -168,6 +168,7 @@ export function PurchasePath({ raffle, person, orders, documents, now }: Props) 
 
   // Buying again is not offered to whoever paid and got nothing.
   // What was sent and never answered can be asked for again: its tickets may be the ones that are gone.
+  const closing = saleHour(raffle, new Date(now));
   const canBuy = raffle.sale_open && stuck.length === 0 && (attempt !== null || !whyNotForSale(raffle, new Date(now)));
   const isBuying = canBuy && (!bought || after === paid[0].order_id || (attempt !== null && !isAnswered(bought)));
   if (!live && !isBuying) {
@@ -224,7 +225,7 @@ export function PurchasePath({ raffle, person, orders, documents, now }: Props) 
     <StepForm
       {...form('reserve')}
       name="Boletos"
-      hint={`Cada boleto cuesta ${solesOf(raffle.ticket_price)}. La venta termina el ${limaDateTime(raffle.ends_at)}.`}
+      hint={`Cada boleto cuesta ${solesOf(raffle.ticket_price)}.${closing ? ` ${closing} el ${limaDateTime(raffle.ends_at)}.` : ''}`}
       submit={isLost ? 'Enviar la misma compra' : 'Reservar boletos'}
     >
       {isLost ? (
@@ -275,6 +276,7 @@ export function PurchasePath({ raffle, person, orders, documents, now }: Props) 
   return (
     <div className="grid gap-8">
       {told}
+      {!live && step !== 'reserve' && unfound}
       <StepList
         label="Camino de la compra"
         path={path}
