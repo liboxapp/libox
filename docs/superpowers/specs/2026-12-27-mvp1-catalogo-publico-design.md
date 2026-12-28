@@ -39,6 +39,7 @@ Los nombres salen de V22 (`listRaffles`, `getRaffle`). El servicio no calcula, n
   mínimo, los plazos, quién paga el envío y las bases con su huella. Un botón lleva a la compra.
 - **Un sorteo que ya no vende** conserva su página y dice en qué estado está. No ofrece comprar.
 - **La lista de la pestaña desaparece.** Quien compra llega por el catálogo.
+- **Cada sorteo se ve como un boleto:** el premio en la cara, y el precio y el cierre en el talón.
 
 ## Decisiones
 
@@ -53,13 +54,13 @@ Los nombres salen de V22 (`listRaffles`, `getRaffle`). El servicio no calcula, n
 - **Sin la probabilidad.** El diseño la pide junto al precio; falta que Adrián diga cómo se expresa mientras se
   siguen vendiendo boletos. Se dan los vendidos y el total.
 - **Sin ganador.** El sorteo todavía no se ejecuta.
-- **Los sellos de la portada no cambian.** Dicen que solo organizan personas y empresas «con RUC activo» y que el
+- **Los sellos de la portada no cambian,** salvo «rifas» por «sorteos». Dicen que solo organizan personas y empresas «con RUC activo» y que el
   dinero va por «pasarelas reguladas»; hoy ninguna de las dos se comprueba. El texto es de Adrián
   `[LEGAL→ABOGADO]`.
 
 ## Fuera
 
-Buscador, filtros por precio, directorio y perfil de organizadores, ganadores y la imagen del premio, que la
+Que la página se actualice sola cada 30 segundos, como pide la L3. Buscador, filtros por precio, directorio y perfil de organizadores, ganadores y la imagen del premio, que la
 base no guarda.
 
 ## Cómo se comprobará

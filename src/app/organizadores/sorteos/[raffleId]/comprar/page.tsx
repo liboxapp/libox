@@ -1,14 +1,13 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { BackLink, BackToList, ServiceFailure } from '@/components/organizers/page-parts';
-import { KeepForSale } from '@/components/raffles/for-sale';
+import { BackLink, ServiceFailure } from '@/components/organizers/page-parts';
 import { PurchasePath } from '@/components/raffles/purchase-path';
 import { TurnOf } from '@/components/raffles/step-parts';
 import type { Person } from '@/lib/organizers/api';
-import { rafflePage } from '@/lib/organizers/copy';
+import { publicPage, rafflePage } from '@/lib/organizers/copy';
 import { currentPerson } from '@/lib/organizers/local';
 import { fetchManagement, fetchMissing, fetchOrders, fetchPublished } from '@/lib/raffles/api';
-import { forSale, isSelling } from '@/lib/raffles/raffle';
+import { isSelling } from '@/lib/raffles/raffle';
 
 export const metadata: Metadata = { title: 'Comprar boletos' };
 
@@ -38,7 +37,6 @@ export default async function PurchasePage({ params }: PageProps<'/organizadores
         <h1 className="text-h1">Comprar boletos</h1>
         <p className="text-secondary-foreground">{isOnSale ? refusal : NOT_ON_SALE}</p>
       </div>
-      {raffle.published_at && <KeepForSale raffle={forSale(raffle)} />}
       {isOnSale && <TurnOf person={people.find(({ role }) => role === 'Compradora')} />}
     </div>
   );
@@ -56,18 +54,16 @@ async function Purchase({ raffleId, person }: { raffleId: string; person: Person
     return <ServiceFailure message={raffle.message} />;
   }
   if (!orders.ok) return <ServiceFailure message={orders.message} />;
-  const { title, status } = raffle.data;
+  const { title, slug } = raffle.data;
   const now = new Date();
 
   return (
     <div className="grid max-w-2xl gap-8">
       <div className="grid gap-2">
-        <BackToList />
+        <BackLink href={publicPage(slug)}>{title}</BackLink>
         <h1 className="text-h1">Comprar boletos</h1>
-        <p className="wrap-anywhere text-secondary-foreground">{title}</p>
         {!isSelling(raffle.data, now) && <p className="text-secondary-foreground">{NOT_ON_SALE}</p>}
       </div>
-      <KeepForSale raffle={{ raffle_id: raffleId, title, status }} buyer={person.id} />
       <PurchasePath
         raffle={raffle.data}
         person={person}

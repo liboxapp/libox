@@ -1,5 +1,6 @@
 import { request, type Failure, type Money, type Result } from '@/lib/organizers/api';
 import type {
+  CatalogRaffle,
   Holding,
   Management,
   Minimum,
@@ -48,7 +49,13 @@ export function fetchRaffles(actor: string, organizer: string, cursor?: string) 
   return request<{ raffles: RaffleSummary[]; next_cursor: string | null }>(`/clients/${id(organizer)}/raffles${page}`, { actor });
 }
 
-/** Any raffle that was published. Nobody has to say who they are. */
+/** What is for sale, the first to close first, or the page that a cursor leads to. Nobody has to say who they are. */
+export function fetchCatalog(cursor?: string) {
+  const page = cursor === undefined ? '' : `?cursor=${id(cursor)}`;
+  return request<{ items: CatalogRaffle[]; next_cursor: string | null }>(`/raffles${page}`, {});
+}
+
+/** Any raffle that was published, by its id or by its address. */
 export function fetchPublished(raffle: string) {
   return request<PublishedRaffle>(`/raffles/${id(raffle)}`, {});
 }

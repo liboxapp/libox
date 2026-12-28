@@ -7,7 +7,6 @@ import {
   currentStep,
   deadEnd,
   enoughPrices,
-  forSale,
   isDone,
   isLive,
   isSelling,
@@ -161,14 +160,6 @@ describe('enoughPrices', () => {
     const own = { ...PRICE, author_party: 'CLIENT' };
     expect(enoughPrices([PRICE, own, own])).toBe(false);
     expect(enoughPrices([PRICE, { ...PRICE, source_name: 'Comercio Dos' }, own])).toBe(true);
-  });
-});
-
-describe('forSale', () => {
-  it('leaves out what a buyer may not know', () => {
-    expect(forSale({ ...DRAFT, ...PUBLISHED, terms: TERMS })).toEqual({
-      raffle_id: 'r1', client_id: 'c1', title: 'Sorteo de una bicicleta', status: 'ACTIVE',
-    });
   });
 });
 

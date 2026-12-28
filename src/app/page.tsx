@@ -1,8 +1,9 @@
 import { BadgeCheck, ShieldCheck, Lock } from 'lucide-react';
-import { CatalogSection } from '@/components/catalog-section';
+import { Notice } from '@/components/organizers/form-parts';
+import { Catalog, CatalogSection } from '@/components/raffles/catalog';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
-import { mockRaffles } from '@/lib/mock/raffles';
+import { fetchCatalog } from '@/lib/raffles/api';
 
 const TRUST_SEALS = [
   {
@@ -13,7 +14,7 @@ const TRUST_SEALS = [
   {
     icon: BadgeCheck,
     title: 'Organizadores con RUC',
-    text: 'Solo personas y empresas verificadas con RUC activo pueden crear rifas.',
+    text: 'Solo personas y empresas verificadas con RUC activo pueden crear sorteos.',
   },
   {
     icon: Lock,
@@ -22,7 +23,11 @@ const TRUST_SEALS = [
   },
 ];
 
-export default function HomePage() {
+export default async function HomePage({ searchParams }: PageProps<'/'>) {
+  const { desde } = await searchParams;
+  const cursor = typeof desde === 'string' ? desde : undefined;
+  const found = await fetchCatalog(cursor);
+
   return (
     <div data-zone="attraction" className="flex min-h-dvh flex-col bg-background">
       <SiteHeader />
@@ -32,7 +37,7 @@ export default function HomePage() {
             Tu próxima <span className="text-primary">oportunidad</span>.
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-secondary-foreground">
-            Participa en rifas digitales por premios reales, con sorteos
+            Participa en sorteos digitales por premios reales, con sorteos
             verificables y organizadores verificados en el Perú.
           </p>
           <ul className="mx-auto mt-10 grid max-w-4xl grid-cols-1 gap-4 text-left sm:grid-cols-3">
@@ -48,7 +53,13 @@ export default function HomePage() {
             ))}
           </ul>
         </section>
-        <CatalogSection raffles={mockRaffles} />
+        {found.ok ? (
+          <Catalog raffles={found.data.items} next={found.data.next_cursor} isFirst={cursor === undefined} />
+        ) : (
+          <CatalogSection>
+            <Notice>{found.message}</Notice>
+          </CatalogSection>
+        )}
       </main>
       <SiteFooter />
     </div>
