@@ -323,7 +323,7 @@ export function whyNotForSale(raffle: PublishedRaffle, now: Date): string | null
   const status = shownStatus(raffle, now);
   if (status === 'CANCELLED') return 'Este sorteo se canceló.';
   if (status === 'SOLD_OUT') return 'Se vendieron todos los boletos.';
-  if (status === 'SUSPENDED_MARKET' && !raffle.market_open) return 'La venta de boletos está suspendida por ahora en todo Libox.';
+  if (status === 'SUSPENDED_MARKET' && !raffle.market_open) return 'Por ahora no se venden boletos en ningún sorteo de Libox.';
   if (!raffle.sale_open) return 'Este sorteo no vende boletos ahora.';
   return raffle.tickets_available === 0 ? 'Ahora no queda ningún boleto por reservar. Pueden volver a quedar si vence una reserva.' : null;
 }

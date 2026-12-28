@@ -81,7 +81,7 @@ describe('the public page of a raffle', () => {
     const suspended = { sale_open: false, payment_open: false, market_open: false };
     const text = textOf(page(suspended));
     expect(text).toContain('Suspendido');
-    expect(text).toContain('La venta de boletos está suspendida por ahora en todo Libox.');
+    expect(text).toContain('Por ahora no se venden boletos en ningún sorteo de Libox.');
     expect(text).not.toMatch(/Comprar boletos|A la venta|La venta cerró|no vende boletos/);
     // It would not sell either way.
     expect(textOf(page({ ...suspended, status: 'CANCELLED' }))).toContain('Este sorteo se canceló.');

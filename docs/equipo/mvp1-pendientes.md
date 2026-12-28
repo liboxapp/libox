@@ -33,7 +33,12 @@ para que lo use alguien de verdad.
 - **Hora de cierre.** Lo público la enseña con las pausas sumadas. «Mis boletos» y las páginas del organizador
   todavía enseñan la que se puso al crear el sorteo, sin ellas: tras una pausa se ven dos horas distintas.
 - **Mercado suspendido.** La portada sale vacía y no dice por qué; la página de cada sorteo sí. La página de compra
-  no ofrece un pago que no daría boletos, pero si el mercado se suspende mientras se paga, el dinero puede entrar igual.
+  no ofrece un pago que no daría boletos.
+- **Cobros que entran sin boletos.** Al abrir un cobro, la base no comprueba lo que comprobará al aprobarlo. El
+  dinero puede entrar sin boletos si, entre reservar y aprobar, se suspende el mercado o cambia el sorteo, si la
+  reserva vence con la venta ya cerrada, o si la persona deja de poder comprar. Esto último pasa hoy con dos
+  reservas de la misma persona, al pagar la segunda. La página lo dice y pide no pagar otra vez; evitarlo es de
+  la base (Diego), y con un proveedor real hará falta un margen antes de que venza la reserva.
 - **Los tres sellos de la portada** afirman cosas que hoy no se comprueban: la prueba criptográfica de cada
   sorteo, el RUC activo y las pasarelas reguladas. El texto es de Adrián `[LEGAL→ABOGADO]`.
 
