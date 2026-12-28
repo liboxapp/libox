@@ -122,9 +122,9 @@ func (p *Postgres) Published(ctx context.Context, ref string) (Published, error)
 	)
 	err := p.InTx(ctx, func(tx pgx.Tx) (err error) {
 		r.Listed, err = scanListedAnd(tx.QueryRow(ctx, `SELECT `+listedColumns+`, prize_description, published_at, claim_sla_days,
-		    delivery_sla_days, unclaimed_route, shipping_paid_by, sale_open, terms_version, terms_content, terms_content_hash, terms_frozen_at FROM `+from,
+		    delivery_sla_days, unclaimed_route, shipping_paid_by, sale_open, payment_open, market_open, terms_version, terms_content, terms_content_hash, terms_frozen_at FROM `+from,
 			store.Market, ref),
-			&description, &r.PublishedAt, &r.ClaimDays, &r.DeliveryDays, &r.UnclaimedRoute, &r.ShippingPaidBy, &r.SaleOpen, &version, &content, &hash, &frozenAt)
+			&description, &r.PublishedAt, &r.ClaimDays, &r.DeliveryDays, &r.UnclaimedRoute, &r.ShippingPaidBy, &r.SaleOpen, &r.PaymentOpen, &r.MarketOpen, &version, &content, &hash, &frozenAt)
 		return err
 	})
 	if err != nil {

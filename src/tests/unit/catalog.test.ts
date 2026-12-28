@@ -13,7 +13,7 @@ const LISTED: CatalogRaffle = {
 const RAFFLE: PublishedRaffle = {
   ...LISTED, raffle_code: 'LBX-202612-AB12C', prize: { title: 'Bicicleta urbana', description: 'De aluminio.', approved_value: pen('50000') },
   terms: { content: 'Bases del sorteo.\nSe entrega en Lima.', content_hash: 'a1b2c3' }, tickets_available: 1190, minimum_tickets: 63, minimum_reached: false,
-  claim_sla_days: 7, delivery_sla_days: 30, unclaimed_route: 'CANCEL', shipping_paid_by: 'WINNER', sale_open: true,
+  claim_sla_days: 7, delivery_sla_days: 30, unclaimed_route: 'CANCEL', shipping_paid_by: 'WINNER', sale_open: true, payment_open: true, market_open: true,
 };
 const NOW = '2026-12-27T19:00:00Z';
 
@@ -21,7 +21,7 @@ const textOf = (html: string) => html.replaceAll(/<[^>]+>/g, ' ').replaceAll(/\s
 const catalog = (known: Partial<Parameters<typeof Catalog>[0]>) =>
   renderToStaticMarkup(createElement(Catalog, { raffles: [LISTED], next: null, isFirst: true, ...known }));
 const page = (known: Partial<PublishedRaffle> = {}) =>
-  renderToStaticMarkup(createElement(PublicRaffle, { raffle: { ...RAFFLE, ...known }, now: new Date(NOW) }));
+  renderToStaticMarkup(createElement(PublicRaffle, { raffle: { ...RAFFLE, ...known } }));
 
 describe('the catalog', () => {
   it('says of a raffle what it takes to choose it, and leads to its page', () => {
@@ -68,7 +68,6 @@ describe('the public page of a raffle', () => {
     ['is paused', { status: 'PAUSED', sale_open: false }, 'En pausa'],
     ['was cancelled', { status: 'CANCELLED', sale_open: false }, 'Cancelado'],
     ['has its hour behind, before its status says so', { ends_at: NOW, sale_open: false }, 'Venta terminada'],
-    ['is in a market that was suspended', { sale_open: false }, 'Suspendido'],
   ])('offers no purchase when it %s', (_name, known, status) => {
     const text = textOf(page(known));
     expect(text).toContain(status);
@@ -76,6 +75,16 @@ describe('the public page of a raffle', () => {
     expect(text).not.toMatch(/Comprar boletos|A la venta|por reservar/);
     // Whoever reserved before may still have it to pay.
     expect(page(known)).toContain('href="/organizadores/sorteos/r1/comprar"');
+  });
+
+  it('says that the sale is suspended everywhere when it is, and not as if it were of this raffle', () => {
+    const suspended = { sale_open: false, payment_open: false, market_open: false };
+    const text = textOf(page(suspended));
+    expect(text).toContain('Suspendido');
+    expect(text).toContain('La venta de boletos está suspendida por ahora en todo Libox.');
+    expect(text).not.toMatch(/Comprar boletos|A la venta|La venta cerró|no vende boletos/);
+    // It would not sell either way.
+    expect(textOf(page({ ...suspended, status: 'CANCELLED' }))).toContain('Este sorteo no vende boletos ahora.');
   });
 
   it('offers no purchase when every ticket is reserved', () => {

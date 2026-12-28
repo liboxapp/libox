@@ -287,6 +287,8 @@ type Published struct {
 	UnclaimedRoute string // when nobody claims it
 	ShippingPaidBy string // WINNER or CLIENT
 	SaleOpen       bool   // by its status, its hour and its market, whether there are tickets left or not
+	PaymentOpen    bool   // paying a reservation in force would give its tickets
+	MarketOpen     bool   // whatever its own status is
 	Terms          *PublishedTerms
 }
 

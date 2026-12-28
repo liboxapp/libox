@@ -523,7 +523,7 @@ describe('buying', () => {
   });
 
   describe('paying', () => {
-    const onSale: [number, unknown] = [200, { status: 'ACTIVE', sale_open: true, ends_at: '2099-12-27T20:00:00Z', tickets_available: 90 }];
+    const onSale: [number, unknown] = [200, { status: 'ACTIVE', payment_open: true, ends_at: '2099-12-27T20:00:00Z', tickets_available: 90 }];
     const settled = { applied: true, rejection_code: null, ticket_ids: ['b1', 'b2'] };
     const opened: Order = { ...order, purchase_state: 'PAYMENT_OPEN', payment_reference: 'LOCAL-1' };
     const pay = () => takePurchaseStep('pay', { raffle_id, order_id: 'o1' }, form());
@@ -560,20 +560,20 @@ describe('buying', () => {
     });
 
     it.each([order, opened])('charges nothing when the raffle would give no tickets', async (pending) => {
-      answers(orders(pending), [200, { status: 'CANCELLED', ends_at: '2099-12-27T20:00:00Z', tickets_available: 90 }]);
+      answers(orders(pending), [200, { status: 'CANCELLED', payment_open: false, ends_at: '2099-12-27T20:00:00Z', tickets_available: 90 }]);
 
       expect(await pay()).toMatchObject({ ok: false, message: expect.stringContaining('no daría los boletos') });
       expect(written()).toEqual([]);
     });
 
     it('charges nothing while the market is suspended', async () => {
-      answers(orders(opened), [200, { status: 'ACTIVE', sale_open: false, ends_at: '2099-12-27T20:00:00Z', tickets_available: 90 }]);
+      answers(orders(opened), [200, { status: 'ACTIVE', payment_open: false, ends_at: '2099-12-27T20:00:00Z', tickets_available: 90 }]);
       expect(await pay()).toMatchObject({ ok: false, message: expect.stringContaining('no daría los boletos') });
       expect(written()).toEqual([]);
     });
 
     it('charges nothing that would come too late for its tickets', async () => {
-      answers(orders({ ...opened, reserved_until: '2026-01-01T00:00:00Z' }), [200, { status: 'ENDED_TIME', ends_at: '2026-01-01T00:00:00Z', tickets_available: 90 }]);
+      answers(orders({ ...opened, reserved_until: '2026-01-01T00:00:00Z' }), [200, { status: 'ENDED_TIME', payment_open: true, ends_at: '2026-01-01T00:00:00Z', tickets_available: 90 }]);
       expect(await pay()).toMatchObject({ ok: false, message: expect.stringContaining('no daría los boletos') });
       expect(written()).toEqual([]);
     });

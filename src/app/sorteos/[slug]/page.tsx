@@ -28,7 +28,7 @@ export default async function PublicRafflePage({ params }: PageProps<'/sorteos/[
       <SiteHeader />
       <main className="mx-auto w-full max-w-6xl grow px-4 py-6 sm:py-10">
         {found.ok ? (
-          <PublicRaffle raffle={found.data} now={new Date()} />
+          <PublicRaffle raffle={found.data} />
         ) : (
           <div className="grid max-w-xl justify-items-start gap-4">
             <h1 className="text-h1">No pudimos cargar este sorteo</h1>

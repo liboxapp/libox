@@ -83,6 +83,9 @@ export type PublishedRaffle = CatalogRaffle & {
   raffle_code: string;
   /** By its status, its hour and its market, as the database tells. There may be no tickets left. */
   sale_open: boolean;
+  /** Paying a reservation in force would give its tickets, by the status of the raffle and its market. */
+  payment_open: boolean;
+  market_open: boolean;
   prize: { description: string | null } | null;
   terms: { content: string; content_hash: string } | null;
   /** To reserve now. `null` when its tickets are not paid for. */
@@ -316,32 +319,34 @@ export const isSelling = ({ status, ends_at }: { status: string; ends_at: string
   SELLING.includes(status) && new Date(ends_at) > now;
 
 /** Why nothing can be reserved now, or null. All the tickets may be reserved, and some let go later. */
-export function whyNotForSale({ sale_open, tickets_available }: PublishedRaffle): string | null {
-  if (!sale_open) return 'Este sorteo no vende boletos ahora.';
+export function whyNotForSale({ status, sale_open, market_open, tickets_available }: PublishedRaffle): string | null {
+  if (!sale_open) {
+    return SELLING.includes(status) && !market_open
+      ? 'La venta de boletos está suspendida por ahora en todo Libox.'
+      : 'Este sorteo no vende boletos ahora.';
+  }
   return tickets_available === 0 ? 'Ahora no queda ningún boleto por reservar. Pueden volver a quedar si vence una reserva.' : null;
 }
 
 /** The status to show: the hour and the market can close a sale before its own status changes. */
-export function shownStatus({ status, ends_at, sale_open }: PublishedRaffle, now: Date): string {
+export function shownStatus({ status, sale_open, market_open }: PublishedRaffle): string {
   if (sale_open || !SELLING.includes(status)) return status;
-  return new Date(ends_at) <= now ? 'ENDED_TIME' : 'SUSPENDED_MARKET';
+  return market_open ? 'ENDED_TIME' : 'SUSPENDED_MARKET';
 }
 
-type Sale = Pick<PublishedRaffle, 'status' | 'ends_at' | 'sale_open' | 'tickets_available'>;
+type Sale = Pick<PublishedRaffle, 'status' | 'ends_at' | 'payment_open' | 'tickets_available'>;
 
 /**
  * Whether a payment would give its tickets, as far as can be known before trying: the database decides.
  * One that comes too late is charged all the same, so it is not offered.
  */
-export function takesPayment({ status, ends_at, sale_open, tickets_available }: Sale, order: Order, now: Date): boolean {
+export function takesPayment({ status, ends_at, payment_open, tickets_available }: Sale, order: Order, now: Date): boolean {
   const isLetGo = order.status === 'EXPIRED';
   if (order.status !== 'PENDING_PAYMENT' && !isLetGo) return false;
-  if (![...SELLING, ...OVER, 'PAUSED'].includes(status)) return false;
+  if (!payment_open) return false;
   if (OVER.includes(status) || new Date(ends_at) <= now) {
     return !isLetGo && order.reserved_until !== null && new Date(order.reserved_until) > now;
   }
-  // It would sell but for its market: the money would come in, and no tickets out.
-  if (SELLING.includes(status) && !sale_open) return false;
   return !isLetGo || tickets_available === null || order.quantity <= tickets_available;
 }
 

@@ -182,15 +182,14 @@ describe('isSelling', () => {
 
 describe('takesPayment', () => {
   const now = new Date('2026-12-27T19:00:00Z');
-  const raffle = { status: 'ACTIVE', sale_open: true, ends_at: '2027-01-05T23:00:00Z', tickets_available: 2 as number | null };
+  const raffle = { status: 'ACTIVE', payment_open: true, ends_at: '2027-01-05T23:00:00Z', tickets_available: 2 as number | null };
   const late = { reserved_until: '2026-12-27T18:00:00Z' };
-  const closed = { sale_open: false };
-  const over = { ...closed, ends_at: '2026-12-27T19:00:00Z' };
+  const over = { ends_at: '2026-12-27T19:00:00Z' };
   it.each<[string, Partial<typeof raffle>, Partial<Order>, boolean]>([
     ['a raffle that sells', {}, {}, true],
     ['its minimum reached', { status: 'THRESHOLD_REACHED' }, {}, true],
-    ['a pause', { ...closed, status: 'PAUSED' }, late, true],
-    ['the sale over and the reservation in time', { ...closed, status: 'ENDED_TIME' }, {}, true],
+    ['a pause', { status: 'PAUSED' }, late, true],
+    ['the sale over and the reservation in time', { status: 'ENDED_TIME' }, {}, true],
     ['the hour gone and the reservation in time', over, {}, true],
     ['the sale over and the reservation late', { status: 'SOLD_OUT' }, late, false],
     ['the hour gone and the reservation late', over, late, false],
@@ -200,10 +199,9 @@ describe('takesPayment', () => {
     ['a reservation let go, and room for it', {}, { status: 'EXPIRED', ...late }, true],
     ['a reservation let go, and no room for it', { tickets_available: 1 }, { status: 'EXPIRED', ...late }, false],
     ['an order that was cancelled', {}, { status: 'CANCELLED' }, false],
-    ['the market suspended', closed, {}, false],
-    ['the raffle suspended with its market', { ...closed, status: 'SUSPENDED_MARKET' }, {}, false],
-    ['the raffle cancelled', { status: 'CANCELLED' }, {}, false],
-    ['the raffle drawn', { status: 'DRAW_EXECUTED' }, {}, false],
+    ['what the database says that takes no payment', { payment_open: false }, {}, false],
+    ['a pause that takes no payment', { payment_open: false, status: 'PAUSED' }, {}, false],
+    ['the sale over, no payment taken and the reservation in time', { payment_open: false, status: 'ENDED_TIME' }, {}, false],
   ])('knows whether there would be tickets with %s', (_name, known, order, takes) => {
     expect(takesPayment({ ...raffle, ...known }, { ...ORDER, ...order }, now)).toBe(takes);
   });

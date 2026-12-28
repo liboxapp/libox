@@ -12,9 +12,9 @@ import { StubLine, Ticket } from './ticket';
 import { TicketsSold } from './tickets-sold';
 
 /** What anybody may know of a raffle. The cost and the tickets come before the way to buy (PRD, PU-03). */
-export function PublicRaffle({ raffle, now }: { raffle: PublishedRaffle; now: Date }) {
+export function PublicRaffle({ raffle }: { raffle: PublishedRaffle }) {
   const { prize, terms } = raffle;
-  const status = shownStatus(raffle, now);
+  const status = shownStatus(raffle);
   const closing = raffle.sale_open ? 'Cierra' : status === 'ENDED_TIME' ? 'La venta cerró' : null;
   const notForSale = whyNotForSale(raffle);
 
