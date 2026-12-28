@@ -30,21 +30,21 @@ func TestAPublishedRaffleIsForAnybody(t *testing.T) {
 	const start = `{"raffle_id": "` + raffleID + `", "raffle_code": "LBX-202612-AB12C", "slug": "sorteo", "title": "Sorteo", "status": "ACTIVE",
 		"ticket_price": {"amount": "1000", "currency": "PEN"}, "ends_at": "2099-01-05T12:00:00Z", "published_at": "2099-01-05T12:00:00Z",
 		"total_tickets": 100, "tickets_sold": 3, "tickets_available": 90, "claim_sla_days": 7, "delivery_sla_days": 30,
-		"unclaimed_route": "CANCEL", "shipping_paid_by": "WINNER", "sale_open": true, "trace_id": "` + traceID + `", `
+		"unclaimed_route": "CANCEL", "shipping_paid_by": "WINNER", "trace_id": "` + traceID + `", `
 
 	api := newTestAPI()
 	published := raffles.Published{Listed: raffles.Listed{ID: raffleID, Code: "LBX-202612-AB12C", Slug: "sorteo", Title: "Sorteo", Status: "ACTIVE", Currency: "PEN", TicketPrice: 1000,
 		EndsAt: instant, TotalTickets: 100, TicketsSold: 3, TicketsAvailable: pointer(90)},
-		PublishedAt: instant, ClaimDays: 7, DeliveryDays: 30, UnclaimedRoute: "CANCEL", ShippingPaidBy: "WINNER", SaleOpen: true}
+		PublishedAt: instant, ClaimDays: 7, DeliveryDays: 30, UnclaimedRoute: "CANCEL", ShippingPaidBy: "WINNER"}
 	api.raffles.published = published
-	assertJSON(t, api.do("GET", publicURL, "", ""), http.StatusOK, start+`"prize": null, "terms": null, "minimum_tickets": null, "minimum_reached": null}`)
+	assertJSON(t, api.do("GET", publicURL, "", ""), http.StatusOK, start+`"sale_open": false, "prize": null, "terms": null, "minimum_tickets": null, "minimum_reached": null}`)
 	assertRaffleCalls(t, api, raffleCall{"Published", []any{raffleID}})
 
 	published.Prize = &raffles.PublishedPrize{Title: "Bicicleta", Description: pointer("Nueva"), Category: "P_A", Currency: "PEN", ApprovedValue: pointer(raffles.Money(50000))}
 	published.Terms = &raffles.PublishedTerms{Version: 2, Content: " Bases \n", ContentHash: evidence, FrozenAt: instant}
-	published.MinimumTickets, published.MinimumReached = pointer(63), pointer(false)
+	published.MinimumTickets, published.MinimumReached, published.SaleOpen = pointer(63), pointer(false), true
 	api.raffles.published = published
-	assertJSON(t, api.do("GET", publicURL, "", ""), http.StatusOK, start+`
+	assertJSON(t, api.do("GET", publicURL, "", ""), http.StatusOK, start+`"sale_open": true,
 		"prize": {"title": "Bicicleta", "description": "Nueva", "category": "P_A", "approved_value": {"amount": "50000", "currency": "PEN"}},
 		"terms": {"version": 2, "content": " Bases \n", "content_hash": "`+evidence+`", "frozen_at": "2099-01-05T12:00:00Z"},
 		"minimum_tickets": 63, "minimum_reached": false}`)

@@ -4,7 +4,7 @@ import { StatusBadge } from '@/components/organizers/status-badge';
 import { buttonVariants } from '@/components/ui/button';
 import { catalogPage, purchasePage, raffleStatusCopy } from '@/lib/organizers/copy';
 import { limaDateTime, solesOf } from '@/lib/organizers/raffle-draft';
-import { shownStatus, type PublishedRaffle } from '@/lib/raffles/raffle';
+import { shownStatus, whyNotForSale, type PublishedRaffle } from '@/lib/raffles/raffle';
 import { cn } from '@/lib/utils';
 import { Conditions } from './conditions';
 import { TermsText } from './step-parts';
@@ -13,23 +13,26 @@ import { TicketsSold } from './tickets-sold';
 
 /** What anybody may know of a raffle. The cost and the tickets come before the way to buy (PRD, PU-03). */
 export function PublicRaffle({ raffle, now }: { raffle: PublishedRaffle; now: Date }) {
-  const { prize, terms, sale_open: isOnSale } = raffle;
+  const { prize, terms } = raffle;
+  const status = shownStatus(raffle, now);
+  const closing = raffle.sale_open ? 'Cierra' : status === 'ENDED_TIME' ? 'La venta cerró' : null;
+  const notForSale = whyNotForSale(raffle);
 
   return (
     <article className="grid gap-8">
       <header className="grid justify-items-start gap-2">
         <BackLink href={catalogPage()}>Sorteos</BackLink>
         <h1 className="text-h1 wrap-anywhere">{raffle.title}</h1>
-        <StatusBadge status={raffleStatusCopy(shownStatus(raffle, now))} testId="raffle-status" />
+        <StatusBadge status={raffleStatusCopy(status)} testId="raffle-status" />
       </header>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-14">
         <div className="lg:sticky lg:top-24 lg:order-last lg:self-start">
           <Ticket
-            label="Tu boleto"
+            label="El boleto"
             stacked
             stub={
               <>
-                <StubLine label={isOnSale ? 'Cierra' : 'Cierre de la venta'}>{limaDateTime(raffle.ends_at)}</StubLine>
+                {closing && <StubLine label={closing}>{limaDateTime(raffle.ends_at)}</StubLine>}
                 <StubLine label="Código público" testId="raffle-code">
                   <span className="select-all">{raffle.raffle_code}</span>
                 </StubLine>
@@ -41,13 +44,10 @@ export function PublicRaffle({ raffle, now }: { raffle: PublishedRaffle; now: Da
               <span className="text-money tabular-nums">{solesOf(raffle.ticket_price)}</span>
             </p>
             <TicketsSold sold={raffle.tickets_sold} total={raffle.total_tickets} />
-            {isOnSale ? (
-              <Link href={purchasePage(raffle.raffle_id)} className={cn(buttonVariants(), 'w-full')}>
-                Comprar boletos
-              </Link>
-            ) : (
-              <p className="text-secondary-foreground">Este sorteo no vende boletos ahora.</p>
-            )}
+            {notForSale && <p className="text-secondary-foreground">{notForSale}</p>}
+            <Link href={purchasePage(raffle.raffle_id)} className={cn(buttonVariants({ variant: notForSale ? 'outline' : 'default' }), 'w-full')}>
+              {notForSale ? 'Ver mi compra' : 'Comprar boletos'}
+            </Link>
           </Ticket>
         </div>
         <div className="grid content-start gap-8">

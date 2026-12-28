@@ -17,8 +17,8 @@ const manrope = localFont({
 
 export const metadata: Metadata = {
   title: {
-    default: 'Libox — Tu próxima oportunidad',
-    template: '%s · Libox',
+    default: 'Libox, tu próxima oportunidad',
+    template: '%s en Libox',
   },
   description:
     'Marketplace de sorteos digitales verificables. Participa por premios reales con organizadores verificados en el Perú.',

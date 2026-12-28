@@ -566,6 +566,12 @@ describe('buying', () => {
       expect(written()).toEqual([]);
     });
 
+    it('charges nothing while the market is suspended', async () => {
+      answers(orders(opened), [200, { status: 'ACTIVE', sale_open: false, ends_at: '2099-12-27T20:00:00Z', tickets_available: 90 }]);
+      expect(await pay()).toMatchObject({ ok: false, message: expect.stringContaining('no daría los boletos') });
+      expect(written()).toEqual([]);
+    });
+
     it('charges nothing that would come too late for its tickets', async () => {
       answers(orders({ ...opened, reserved_until: '2026-01-01T00:00:00Z' }), [200, { status: 'ENDED_TIME', ends_at: '2026-01-01T00:00:00Z', tickets_available: 90 }]);
       expect(await pay()).toMatchObject({ ok: false, message: expect.stringContaining('no daría los boletos') });

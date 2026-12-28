@@ -9,6 +9,7 @@ import { Notice, TextField } from '@/components/organizers/form-parts';
 import { IdentityForm } from '@/components/organizers/sign-up-forms';
 import { StepList } from '@/components/organizers/step-list';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { formatCount } from '@/lib/format';
 import type { Person } from '@/lib/organizers/api';
 import { ticketsPage } from '@/lib/organizers/copy';
 import { limaDateTime, limaTime, solesOf } from '@/lib/organizers/raffle-draft';
@@ -26,6 +27,7 @@ import {
   STUCK,
   takesPayment,
   ticketsText,
+  whyNotForSale,
   whyBlocked,
   type Order,
   type PendingDocument,
@@ -67,7 +69,6 @@ function settled(answer: Answer | null, orders: Order[]): Answer | null {
 export function PurchasePath({ raffle, person, orders, documents, now }: Props) {
   const router = useRouter();
   const id = raffle.raffle_id;
-  const isOnSale = raffle.sale_open;
   const isPayable = (order: Order) => takesPayment(raffle, order, new Date(now));
 
   const last = orders.at(0);
@@ -165,7 +166,8 @@ export function PurchasePath({ raffle, person, orders, documents, now }: Props) 
   );
 
   // Buying again is not offered to whoever paid and got nothing.
-  const canBuy = isOnSale && stuck.length === 0;
+  // What was sent and never answered can be asked for again: its tickets may be the ones that are gone.
+  const canBuy = raffle.sale_open && stuck.length === 0 && (attempt !== null || !whyNotForSale(raffle));
   const isBuying = canBuy && (!bought || after === paid[0].order_id || (attempt !== null && !isAnswered(bought)));
   if (!live && !isBuying) {
     const buyMore = () => {
@@ -343,7 +345,7 @@ function Bought({ raffle, order, buyMore }: { raffle: PublishedRaffle; order: Or
         <TicketNumbers label={count === 1 ? 'Tu número' : 'Tus números'} numbers={numbers} />
         <p className="text-caption text-secondary-foreground">
           Cierre de la venta: {limaDateTime(raffle.ends_at)}.
-          {count > numbers.length && ` Aquí se ven los primeros ${numbers.length} de ${count} números.`}
+          {count > numbers.length && ` Aquí se ven los primeros ${formatCount(numbers.length)} de ${formatCount(count)} números.`}
         </p>
       </Ticket>
       <div className="flex flex-wrap gap-3">
