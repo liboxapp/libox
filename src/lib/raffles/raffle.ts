@@ -320,19 +320,21 @@ export function shownStatus({ status, ends_at, sale_open }: PublishedRaffle, now
   return new Date(ends_at) <= now ? 'ENDED_TIME' : 'SUSPENDED_MARKET';
 }
 
-type Sale = Pick<PublishedRaffle, 'status' | 'ends_at' | 'tickets_available'>;
+type Sale = Pick<PublishedRaffle, 'status' | 'ends_at' | 'sale_open' | 'tickets_available'>;
 
 /**
  * Whether a payment would give its tickets, as far as can be known before trying: the database decides.
  * One that comes too late is charged all the same, so it is not offered.
  */
-export function takesPayment({ status, ends_at, tickets_available }: Sale, order: Order, now: Date): boolean {
+export function takesPayment({ status, ends_at, sale_open, tickets_available }: Sale, order: Order, now: Date): boolean {
   const isLetGo = order.status === 'EXPIRED';
   if (order.status !== 'PENDING_PAYMENT' && !isLetGo) return false;
   if (![...SELLING, ...OVER, 'PAUSED'].includes(status)) return false;
   if (OVER.includes(status) || new Date(ends_at) <= now) {
     return !isLetGo && order.reserved_until !== null && new Date(order.reserved_until) > now;
   }
+  // It would sell but for its market: the money would come in, and no tickets out.
+  if (SELLING.includes(status) && !sale_open) return false;
   return !isLetGo || tickets_available === null || order.quantity <= tickets_available;
 }
 

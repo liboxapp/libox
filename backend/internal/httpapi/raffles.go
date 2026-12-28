@@ -196,7 +196,7 @@ func (s *server) createRaffle(r *http.Request) (any, error) {
 			DeclaredValue: f.price(input.Prize.DeclaredValue, "el valor del premio"),
 		},
 	}
-	f.require(len(draft.Slug) <= maxSlugBytes && slugPattern.MatchString(draft.Slug),
+	f.require(len(draft.Slug) <= maxSlugBytes && slugPattern.MatchString(draft.Slug) && !store.IsUUID(draft.Slug),
 		"Escribe la dirección del sorteo con minúsculas, números y guiones, hasta 160 caracteres.")
 	f.oneOf(draft.UnclaimedRoute, unclaimedRoutes, "qué pasa si nadie reclama el premio")
 	f.oneOf(draft.Prize.Category, prizeCategories, "la categoría del premio")

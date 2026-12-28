@@ -435,18 +435,20 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
       .toEqual([{ quantity: 2, orders: 1 }, { quantity: 3, orders: 1 }, { quantity: 4, orders: 1 }]);
   });
 
-  await test.step('a payment that was left open goes on, and money without tickets is said as it is', async () => {
+  await test.step('nobody pays while the market is suspended, and money that comes in without tickets is said as it is', async () => {
     const [{ id: order }] = queryAsOwner<{ id: string }>(`SELECT id FROM orders WHERE raffle_id = '${raffle}' AND quantity = 4`);
-    await poster(page.request)(ELENA.id, `/local/orders/${order}/payments`);
+    const post = poster(page.request);
+    const { provider_reference } = await post(ELENA.id, `/local/orders/${order}/payments`);
     await page.reload();
     await expect(form(page, 'Pago')).toContainText('El cobro ya se abrió');
     setMarket('SUSPENDED_L1');
     try {
       await pay('S/ 40.00').click();
-      const alert = page.getByRole('main').getByRole('alert');
-      await expect(alert).toContainText('No pagues otra vez');
-      await expect(alert).toBeFocused();
-      await expect(page.getByText('ERR_MARKET_SUSPENDED')).toBeVisible();
+      await expect(page.getByRole('main').getByRole('alert')).toContainText('Pagarlo ahora no daría los boletos');
+      await expect(page.getByRole('button', { name: /^(Pagar|Reservar)/ })).toHaveCount(0);
+      expect(queryAsOwner(`SELECT count(*) AS charged FROM payments WHERE order_id = '${order}' AND status = 'APPROVED'`)).toEqual([{ charged: 0 }]);
+      // The provider had already charged it.
+      await post(ELENA.id, '/local/payment-approvals', { provider_reference, amount: { amount: '4000', currency: 'PEN' } });
     } finally {
       setMarket('ACTIVE');
     }

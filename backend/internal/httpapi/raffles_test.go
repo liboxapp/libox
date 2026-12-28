@@ -279,6 +279,7 @@ func TestRaffleRequestsWithABadFormNeverReachTheService(t *testing.T) {
 		{"/raffles", draft("Sorteo de prueba", "Sor\u200bteo")},
 		{"/raffles", draft("sorteo-de-prueba", "Sorteo de prueba")},
 		{"/raffles", draft("sorteo-de-prueba", "-sorteo")},
+		{"/raffles", draft("sorteo-de-prueba", raffleID)}, // its page would be asked for by an id
 		{"/raffles", draft("sorteo-de-prueba", strings.Repeat("a", 161))},
 		{"/raffles", draft(`"80000"`, `80000`)},
 		{"/raffles", draft(`"80000"`, `"800.00"`)},
