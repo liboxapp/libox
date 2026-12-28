@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { formatPEN } from '@/lib/format';
+import { formatCount, formatPEN } from '@/lib/format';
+
+describe('formatCount', () => {
+  it('separates the thousands as in Peru', () => {
+    expect([formatCount(5), formatCount(1200)]).toEqual(['5', '1,200']);
+  });
+});
 
 describe('formatPEN', () => {
   it('formats whole soles from cents', () => {

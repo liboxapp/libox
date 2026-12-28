@@ -12,3 +12,8 @@ export function formatPEN(cents: number): string {
   // Covers both U+00A0 (NBSP) and U+202F (narrow NBSP), which ICU may emit.
   return penFormatter.format(cents / 100).replace(/[\u00A0\u202F]/g, ' ');
 }
+
+const countFormatter = new Intl.NumberFormat('es-PE');
+
+/** A number of things, e.g. 1200 -> "1,200". */
+export const formatCount = (count: number): string => countFormatter.format(count);
