@@ -2,6 +2,7 @@ package raffles
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -70,6 +71,12 @@ func list[T any](ctx context.Context, p *Postgres, sql string, args ...any) ([]T
 		return err
 	})
 	return found, err
+}
+
+// OnSale implements Service.
+// PROVISIONAL: the function does not exist yet in the database.
+func (p *Postgres) OnSale(ctx context.Context, page Page) ([]Listed, error) {
+	return nil, errors.New("read_public_raffles is not there yet")
 }
 
 // Published implements Service.

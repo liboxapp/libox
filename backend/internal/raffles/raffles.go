@@ -247,8 +247,9 @@ type MarketReference struct {
 	AuthorParty string `json:"author_party"`
 }
 
-// Published is a raffle for anybody. It says nothing about its organizer nor about what it collects.
-type Published struct {
+// Listed is a raffle for sale as anybody may read it. It says nothing about its organizer nor about
+// what it collects.
+type Listed struct {
 	ID               string
 	Code             string
 	Slug             string
@@ -257,23 +258,28 @@ type Published struct {
 	Currency         string
 	TicketPrice      Money
 	EndsAt           time.Time
-	PublishedAt      time.Time
 	TotalTickets     int
 	TicketsSold      int
 	TicketsAvailable *int // to reserve now: the total without the sold ones and the reserved ones
 	MinimumTickets   *int
 	MinimumReached   *bool
-	ClaimDays        int    // to claim the prize
-	DeliveryDays     int    // to deliver it
-	UnclaimedRoute   string // when nobody claims it
-	ShippingPaidBy   string // WINNER or CLIENT
 	Prize            *PublishedPrize
-	Terms            *PublishedTerms
+}
+
+// Published is a raffle that anybody may read, whether it still sells or not.
+type Published struct {
+	Listed
+	PublishedAt    time.Time
+	ClaimDays      int    // to claim the prize
+	DeliveryDays   int    // to deliver it
+	UnclaimedRoute string // when nobody claims it
+	ShippingPaidBy string // WINNER or CLIENT
+	Terms          *PublishedTerms
 }
 
 type PublishedPrize struct {
 	Title         string
-	Description   *string
+	Description   *string // not in a list
 	Category      string
 	Currency      string
 	ApprovedValue *Money
@@ -349,8 +355,10 @@ type Service interface {
 	ReadValuation(ctx context.Context, actor Actor, valuationID string) (ValuationDetail, error)
 	// ClientRaffles gives the last ones first, and none of an organizer that the actor may not see.
 	ClientRaffles(ctx context.Context, actor Actor, clientID string, page Page) ([]Summary, error)
-	// Published rejects a draft as if it did not exist.
-	Published(ctx context.Context, raffleID string) (Published, error)
+	// OnSale gives what can be bought now, the first to close first.
+	OnSale(ctx context.Context, page Page) ([]Listed, error)
+	// Published goes by the id, the slug or the code, and rejects a draft as if it did not exist.
+	Published(ctx context.Context, ref string) (Published, error)
 	// Purchases and Holdings give what is of the actor and nothing else, the last ones first.
 	Purchases(ctx context.Context, actor Actor, raffleID string, page Page) ([]Purchase, error)
 	Holdings(ctx context.Context, actor Actor, page Page) ([]Holding, error)

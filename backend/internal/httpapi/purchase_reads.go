@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"net/http"
+	"regexp"
 	"time"
 
 	"github.com/liboxapp/libox/backend/internal/raffles"
@@ -11,7 +12,8 @@ import (
 var needsRaffle = map[string]bool{"PURCHASE": true, "PUBLISH_RAFFLE": true, "IDENTITY_VERIFICATION": false}
 
 func (s *server) purchaseReads(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/v2/raffles/{id}", s.handle(http.StatusOK, s.getPublished))
+	mux.HandleFunc("GET /api/v2/raffles", s.handle(http.StatusOK, s.listOnSale))
+	mux.HandleFunc("GET /api/v2/raffles/{ref}", s.handle(http.StatusOK, s.getPublished))
 	mux.HandleFunc("GET /api/v2/me/orders/{id}", s.handle(http.StatusOK, s.listPurchases))
 	mux.HandleFunc("GET /api/v2/me/tickets", s.handle(http.StatusOK, s.listHoldings))
 	mux.HandleFunc("GET /api/v2/legal/gate", s.handle(http.StatusOK, s.getLegalGate))
@@ -23,11 +25,65 @@ type pageBody[T any] struct {
 	TraceID string  `json:"trace_id"`
 }
 
-type publishedPrizeBody struct {
+// offerBody is what a list and a page of a raffle both say.
+type offerBody struct {
+	RaffleID         string    `json:"raffle_id"`
+	Code             string    `json:"raffle_code"`
+	Slug             string    `json:"slug"`
+	Title            string    `json:"title"`
+	Status           string    `json:"status"`
+	TicketPrice      moneyBody `json:"ticket_price"`
+	EndsAt           time.Time `json:"ends_at"`
+	TotalTickets     int       `json:"total_tickets"`
+	TicketsSold      int       `json:"tickets_sold"`
+	TicketsAvailable *int      `json:"tickets_available"`
+	MinimumTickets   *int      `json:"minimum_tickets"`
+	MinimumReached   *bool     `json:"minimum_reached"`
+}
+
+func offerOf(l raffles.Listed) offerBody {
+	return offerBody{l.ID, l.Code, l.Slug, l.Title, l.Status, amountIn(l.Currency, l.TicketPrice), l.EndsAt,
+		l.TotalTickets, l.TicketsSold, l.TicketsAvailable, l.MinimumTickets, l.MinimumReached}
+}
+
+type listedPrizeBody struct {
 	Title         string     `json:"title"`
-	Description   *string    `json:"description"`
 	Category      string     `json:"category"`
 	ApprovedValue *moneyBody `json:"approved_value"`
+}
+
+func prizeOf(p *raffles.PublishedPrize) *listedPrizeBody {
+	if p == nil {
+		return nil
+	}
+	return &listedPrizeBody{p.Title, p.Category, optionalAmount(p.Currency, p.ApprovedValue)}
+}
+
+type listedBody struct {
+	offerBody
+	Prize *listedPrizeBody `json:"prize"`
+}
+
+// listOnSale and getPublished are the only reads without an actor: they have only what is public.
+func (s *server) listOnSale(r *http.Request) (any, error) {
+	page, err := pageOf(r.URL.Query())
+	if err != nil {
+		return nil, err
+	}
+	found, err := s.raffles.OnSale(r.Context(), page)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]listedBody, 0, len(found))
+	for _, l := range found {
+		items = append(items, listedBody{offerOf(l), prizeOf(l.Prize)})
+	}
+	return pageBody[listedBody]{items, nextOf(found, page, func(l raffles.Listed) string { return l.ID }), traceOf(r)}, nil
+}
+
+type publishedPrizeBody struct {
+	listedPrizeBody
+	Description *string `json:"description"`
 }
 
 type publishedTermsBody struct {
@@ -37,45 +93,34 @@ type publishedTermsBody struct {
 	FrozenAt    time.Time `json:"frozen_at"`
 }
 
-// getPublished is the only read without an actor: it has only what is public.
+// refPattern has the ids, the slugs and the codes. Nothing else names a raffle.
+var refPattern = regexp.MustCompile(`^[A-Za-z0-9-]{1,160}$`)
+
 func (s *server) getPublished(r *http.Request) (any, error) {
-	raffleID, err := idOf(r)
-	if err != nil {
-		return nil, err
+	ref := r.PathValue("ref")
+	if !refPattern.MatchString(ref) {
+		return nil, &raffles.Error{Code: codeNotFound}
 	}
-	p, err := s.raffles.Published(r.Context(), raffleID)
+	p, err := s.raffles.Published(r.Context(), ref)
 	if err != nil {
 		return nil, err
 	}
 	body := struct {
-		RaffleID         string              `json:"raffle_id"`
-		Code             string              `json:"raffle_code"`
-		Slug             string              `json:"slug"`
-		Title            string              `json:"title"`
-		Status           string              `json:"status"`
-		TicketPrice      moneyBody           `json:"ticket_price"`
-		EndsAt           time.Time           `json:"ends_at"`
-		PublishedAt      time.Time           `json:"published_at"`
-		TotalTickets     int                 `json:"total_tickets"`
-		TicketsSold      int                 `json:"tickets_sold"`
-		TicketsAvailable *int                `json:"tickets_available"`
-		MinimumTickets   *int                `json:"minimum_tickets"`
-		MinimumReached   *bool               `json:"minimum_reached"`
-		ClaimDays        int                 `json:"claim_sla_days"`
-		DeliveryDays     int                 `json:"delivery_sla_days"`
-		UnclaimedRoute   string              `json:"unclaimed_route"`
-		ShippingPaidBy   string              `json:"shipping_paid_by"`
-		Prize            *publishedPrizeBody `json:"prize"`
-		Terms            *publishedTermsBody `json:"terms"`
-		TraceID          string              `json:"trace_id"`
+		offerBody
+		PublishedAt    time.Time           `json:"published_at"`
+		ClaimDays      int                 `json:"claim_sla_days"`
+		DeliveryDays   int                 `json:"delivery_sla_days"`
+		UnclaimedRoute string              `json:"unclaimed_route"`
+		ShippingPaidBy string              `json:"shipping_paid_by"`
+		Prize          *publishedPrizeBody `json:"prize"`
+		Terms          *publishedTermsBody `json:"terms"`
+		TraceID        string              `json:"trace_id"`
 	}{
-		RaffleID: p.ID, Code: p.Code, Slug: p.Slug, Title: p.Title, Status: p.Status, TicketPrice: amountIn(p.Currency, p.TicketPrice), EndsAt: p.EndsAt,
-		PublishedAt: p.PublishedAt, TotalTickets: p.TotalTickets, TicketsSold: p.TicketsSold, TicketsAvailable: p.TicketsAvailable,
-		MinimumTickets: p.MinimumTickets, MinimumReached: p.MinimumReached, ClaimDays: p.ClaimDays, DeliveryDays: p.DeliveryDays,
+		offerBody: offerOf(p.Listed), PublishedAt: p.PublishedAt, ClaimDays: p.ClaimDays, DeliveryDays: p.DeliveryDays,
 		UnclaimedRoute: p.UnclaimedRoute, ShippingPaidBy: p.ShippingPaidBy, TraceID: traceOf(r),
 	}
-	if p.Prize != nil {
-		body.Prize = &publishedPrizeBody{p.Prize.Title, p.Prize.Description, p.Prize.Category, optionalAmount(p.Prize.Currency, p.Prize.ApprovedValue)}
+	if prize := prizeOf(p.Prize); prize != nil {
+		body.Prize = &publishedPrizeBody{*prize, p.Prize.Description}
 	}
 	if p.Terms != nil {
 		terms := publishedTermsBody(*p.Terms)

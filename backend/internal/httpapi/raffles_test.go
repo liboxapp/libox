@@ -45,6 +45,7 @@ type fakeRaffles struct {
 	valuation  raffles.ValuationDetail
 	found      []raffles.Summary
 	published  raffles.Published
+	listed     []raffles.Listed
 	purchases  []raffles.Purchase
 	holdings   []raffles.Holding
 	pending    []raffles.PendingDocument
@@ -110,6 +111,10 @@ func (f *fakeRaffles) ReadValuation(_ context.Context, actor raffles.Actor, valu
 
 func (f *fakeRaffles) ClientRaffles(_ context.Context, actor raffles.Actor, client string, page raffles.Page) ([]raffles.Summary, error) {
 	return f.found, f.record("ClientRaffles", actor, client, page)
+}
+
+func (f *fakeRaffles) OnSale(_ context.Context, page raffles.Page) ([]raffles.Listed, error) {
+	return f.listed, f.record("OnSale", page)
 }
 
 func (f *fakeRaffles) Published(_ context.Context, raffle string) (raffles.Published, error) {
