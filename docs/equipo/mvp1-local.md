@@ -58,8 +58,7 @@ cambias en una, las demás no hacen nada y te piden recargar cuando intentas alg
 
 Para no quedarte a medias, usa un premio de hasta S/ 1,000 y precios parecidos al valor declarado.
 El sorteo se retoma desde la ficha de su organizador, y la compra, desde su dirección, aunque cierres la
-pestaña. Como no hay catálogo, quien compra encuentra el sorteo por esa dirección, por «Mis boletos» si ya
-tiene alguno, o en la lista de los que ya se abrieron en esa pestaña.
+pestaña. Una vez publicado, cualquiera lo encuentra en la portada, y de ahí llega a su página y a la compra.
 
 «Sorteos Huamán» ya viene con el expediente presentado, para empezar en el paso 2. Ctrl-C lo para
 todo y **borra la base**: cada arranque empieza de cero.

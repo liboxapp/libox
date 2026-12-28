@@ -1,11 +1,15 @@
 package httpapi
 
 import (
+	"encoding/base64"
 	"net/http"
+	"net/url"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/liboxapp/libox/backend/internal/raffles"
+	"github.com/liboxapp/libox/backend/internal/store"
 )
 
 // needsRaffle has the actions whose missing documents can be read. All but one are about a raffle.
@@ -66,7 +70,7 @@ type listedBody struct {
 
 // listOnSale and getPublished are the only reads without an actor: they have only what is public.
 func (s *server) listOnSale(r *http.Request) (any, error) {
-	page, err := pageOf(r.URL.Query())
+	page, err := salePageOf(r.URL.Query())
 	if err != nil {
 		return nil, err
 	}
@@ -78,7 +82,27 @@ func (s *server) listOnSale(r *http.Request) (any, error) {
 	for _, l := range found {
 		items = append(items, listedBody{offerOf(l), prizeOf(l.Prize)})
 	}
-	return pageBody[listedBody]{items, nextOf(found, page, func(l raffles.Listed) string { return l.ID }), traceOf(r)}, nil
+	return pageBody[listedBody]{items, nextOf(found, page.Limit, positionOf), traceOf(r)}, nil
+}
+
+// The cursor of what is for sale is a position: the hour it closes and the id. Whoever reads it gives
+// it back as it came.
+func positionOf(l raffles.Listed) string {
+	return base64.RawURLEncoding.EncodeToString([]byte(l.EndsAt.UTC().Format(time.RFC3339Nano) + " " + l.ID))
+}
+
+func salePageOf(query url.Values) (raffles.SalePage, error) {
+	limit, err := limitOf(query)
+	if err != nil || !query.Has("cursor") {
+		return raffles.SalePage{Limit: limit}, err
+	}
+	position, err := base64.RawURLEncoding.DecodeString(query.Get("cursor"))
+	instant, id, _ := strings.Cut(string(position), " ")
+	closesAt, notInstant := time.Parse(time.RFC3339Nano, instant)
+	if err != nil || notInstant != nil || !store.IsUUID(id) {
+		return raffles.SalePage{}, noSuchPage()
+	}
+	return raffles.SalePage{After: &raffles.SalePosition{ClosesAt: closesAt, ID: id}, Limit: limit}, nil
 }
 
 type publishedPrizeBody struct {
@@ -112,12 +136,13 @@ func (s *server) getPublished(r *http.Request) (any, error) {
 		DeliveryDays   int                 `json:"delivery_sla_days"`
 		UnclaimedRoute string              `json:"unclaimed_route"`
 		ShippingPaidBy string              `json:"shipping_paid_by"`
+		SaleOpen       bool                `json:"sale_open"`
 		Prize          *publishedPrizeBody `json:"prize"`
 		Terms          *publishedTermsBody `json:"terms"`
 		TraceID        string              `json:"trace_id"`
 	}{
 		offerBody: offerOf(p.Listed), PublishedAt: p.PublishedAt, ClaimDays: p.ClaimDays, DeliveryDays: p.DeliveryDays,
-		UnclaimedRoute: p.UnclaimedRoute, ShippingPaidBy: p.ShippingPaidBy, TraceID: traceOf(r),
+		UnclaimedRoute: p.UnclaimedRoute, ShippingPaidBy: p.ShippingPaidBy, SaleOpen: p.SaleOpen, TraceID: traceOf(r),
 	}
 	if prize := prizeOf(p.Prize); prize != nil {
 		body.Prize = &publishedPrizeBody{*prize, p.Prize.Description}
@@ -166,7 +191,7 @@ func (s *server) listPurchases(r *http.Request) (any, error) {
 		items = append(items, purchaseBody{p.ID, p.RaffleID, p.Quantity, p.Status, p.State, amountIn(p.Currency, p.UnitPrice), amountIn(p.Currency, p.Cash),
 			p.ReservedUntil, p.CreatedAt, p.PaidAt, p.TraceID, p.PaymentReference, p.PaymentStatus, append([]int{}, p.TicketNumbers...), p.TicketsInForce})
 	}
-	return pageBody[purchaseBody]{items, nextOf(found, page, func(p raffles.Purchase) string { return p.ID }), traceOf(r)}, nil
+	return pageBody[purchaseBody]{items, nextOf(found, page.Limit, func(p raffles.Purchase) string { return p.ID }), traceOf(r)}, nil
 }
 
 type ticketBody struct {
@@ -210,7 +235,7 @@ func (s *server) listHoldings(r *http.Request) (any, error) {
 		}
 		items = append(items, holdingBody{h.RaffleID, h.Code, h.Title, h.Status, h.EndsAt, h.TotalTickets, h.TicketsSold, h.Own, h.OwnInForce, tickets})
 	}
-	return pageBody[holdingBody]{items, nextOf(found, page, func(h raffles.Holding) string { return h.RaffleID }), traceOf(r)}, nil
+	return pageBody[holdingBody]{items, nextOf(found, page.Limit, func(h raffles.Holding) string { return h.RaffleID }), traceOf(r)}, nil
 }
 
 type pendingBody struct {
@@ -230,7 +255,7 @@ func (s *server) getLegalGate(r *http.Request) (any, error) {
 	query := r.URL.Query()
 	action, raffleID := query.Get("action"), query.Get("raffle_id")
 	aboutRaffle, known := needsRaffle[action]
-	if !known || query.Has("raffle_id") != aboutRaffle || aboutRaffle && !uuidPattern.MatchString(raffleID) {
+	if !known || query.Has("raffle_id") != aboutRaffle || aboutRaffle && !store.IsUUID(raffleID) {
 		return nil, invalid(unreadableMessage)
 	}
 	found, err := s.raffles.PendingDocuments(r.Context(), actor, action, raffleID)

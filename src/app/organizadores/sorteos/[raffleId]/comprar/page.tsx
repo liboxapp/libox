@@ -63,7 +63,7 @@ async function Purchase({ raffleId, person }: { raffleId: string; person: Person
         <BackLink href={publicPage(slug)}>{title}</BackLink>
         <h1 className="text-h1">Comprar boletos</h1>
         {prize && <p className="wrap-anywhere">Premio: {prize.title}</p>}
-        {!isSelling(raffle.data, now) && <p className="text-secondary-foreground">{NOT_ON_SALE}</p>}
+        {!raffle.data.sale_open && <p className="text-secondary-foreground">{NOT_ON_SALE}</p>}
       </div>
       <PurchasePath
         raffle={raffle.data}

@@ -117,7 +117,7 @@ func (f *form) line(value string, max int, name string) string {
 }
 
 func (f *form) id(value, name string) {
-	f.require(uuidPattern.MatchString(value), "Falta "+name+", o no es válido.")
+	f.require(store.IsUUID(value), "Falta "+name+", o no es válido.")
 }
 
 func (f *form) optionalID(value, name string) {

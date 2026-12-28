@@ -219,6 +219,18 @@ type Page struct {
 	Limit int
 }
 
+// SalePage asks for what closes after a position, or for the first page. The raffle that was there
+// may be sold no more.
+type SalePage struct {
+	After *SalePosition
+	Limit int
+}
+
+type SalePosition struct {
+	ClosesAt time.Time
+	ID       string
+}
+
 // ValuationDetail is a valuation with the prices it stands on. A PENDING one that has a deviation
 // was measured, and needs another signature.
 type ValuationDetail struct {
@@ -257,7 +269,7 @@ type Listed struct {
 	Status           string
 	Currency         string
 	TicketPrice      Money
-	EndsAt           time.Time
+	EndsAt           time.Time // when the sale closes, with the time it was paused
 	TotalTickets     int
 	TicketsSold      int
 	TicketsAvailable *int // to reserve now: the total without the sold ones and the reserved ones
@@ -274,6 +286,7 @@ type Published struct {
 	DeliveryDays   int    // to deliver it
 	UnclaimedRoute string // when nobody claims it
 	ShippingPaidBy string // WINNER or CLIENT
+	SaleOpen       bool   // by its status, its hour and its market, whether there are tickets left or not
 	Terms          *PublishedTerms
 }
 
@@ -356,7 +369,7 @@ type Service interface {
 	// ClientRaffles gives the last ones first, and none of an organizer that the actor may not see.
 	ClientRaffles(ctx context.Context, actor Actor, clientID string, page Page) ([]Summary, error)
 	// OnSale gives what can be bought now, the first to close first.
-	OnSale(ctx context.Context, page Page) ([]Listed, error)
+	OnSale(ctx context.Context, page SalePage) ([]Listed, error)
 	// Published goes by the id, the slug or the code, and rejects a draft as if it did not exist.
 	Published(ctx context.Context, ref string) (Published, error)
 	// Purchases and Holdings give what is of the actor and nothing else, the last ones first.

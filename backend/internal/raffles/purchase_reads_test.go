@@ -27,12 +27,35 @@ func (f fixture) purchases(buyer Actor, raffleID string) []Purchase {
 	return must[[]Purchase](f)(f.Purchases(f.t.Context(), buyer, raffleID, Page{Limit: 20}))
 }
 
+// onSale reads the whole catalog, by the smallest pages. Other tests publish meanwhile, so nothing is
+// said of how many there are.
+func (f fixture) onSale() map[string]Listed {
+	f.t.Helper()
+	found := map[string]Listed{}
+	page := SalePage{Limit: 1}
+	for {
+		listed := must[[]Listed](f)(f.OnSale(f.t.Context(), page))
+		if len(listed) == 0 {
+			return found
+		}
+		last := listed[len(listed)-1]
+		if _, again := found[last.ID]; again || page.After != nil && last.EndsAt.Before(page.After.ClosesAt) {
+			f.t.Fatalf("after %+v comes %+v", page.After, last)
+		}
+		found[last.ID], page.After = last, &SalePosition{last.EndsAt, last.ID}
+	}
+}
+
 func TestOnlyAPublishedRaffleIsForAnybody(t *testing.T) {
 	f := connect(t)
 	s := f.newApproval()
-	for _, id := range []string{s.created.RaffleID, f.uuid()} {
-		_, err := f.Published(t.Context(), id)
+	names := []string{s.created.RaffleID, s.created.Code, s.draft.Slug}
+	for _, ref := range append(names, f.uuid(), "un-sorteo-que-no-existe") {
+		_, err := f.Published(t.Context(), ref)
 		f.wantCode(err, store.CodeNotFound)
+	}
+	if _, listed := f.onSale()[s.created.RaffleID]; listed {
+		t.Error("a draft is for sale")
 	}
 
 	must[string](f)(f.Accept(t.Context(), s.owner, s.trace, f.affidavit(s)))
@@ -44,10 +67,18 @@ func TestOnlyAPublishedRaffleIsForAnybody(t *testing.T) {
 	want := Published{Listed: Listed{ID: s.created.RaffleID, Code: s.created.Code, Slug: s.draft.Slug, Title: s.draft.Title, Status: "ACTIVE", Currency: "PEN", TicketPrice: 1000,
 		EndsAt: got.EndsAt, TotalTickets: 100, TicketsAvailable: new(100), MinimumTickets: new(63), MinimumReached: new(false),
 		Prize: &PublishedPrize{Title: "Bicicleta", Category: "P_A", Currency: "PEN", ApprovedValue: new(Money(50000))}},
-		PublishedAt: got.PublishedAt, ClaimDays: got.ClaimDays, DeliveryDays: got.DeliveryDays, UnclaimedRoute: s.draft.UnclaimedRoute, ShippingPaidBy: "WINNER",
+		PublishedAt: got.PublishedAt, ClaimDays: got.ClaimDays, DeliveryDays: got.DeliveryDays, UnclaimedRoute: s.draft.UnclaimedRoute, ShippingPaidBy: "WINNER", SaleOpen: true,
 		Terms: &PublishedTerms{Version: 1, Content: terms, ContentHash: dbtest.SHA256(terms), FrozenAt: got.Terms.FrozenAt}}
 	if got.ClaimDays <= 0 || got.DeliveryDays <= 0 || !reflect.DeepEqual(got, want) {
 		t.Errorf("published, it reads\n%+v, want\n%+v", got, want)
+	}
+	for _, ref := range names {
+		if found := must[Published](f)(f.Published(t.Context(), ref)); !reflect.DeepEqual(found, got) {
+			t.Errorf("by %s it reads\n%+v, want\n%+v", ref, found, got)
+		}
+	}
+	if listed, isListed := f.onSale()[s.created.RaffleID]; !isListed || !reflect.DeepEqual(listed, got.Listed) {
+		t.Errorf("in the catalog it reads\n%+v, want\n%+v", listed, got.Listed)
 	}
 }
 

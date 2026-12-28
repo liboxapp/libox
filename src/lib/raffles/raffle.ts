@@ -80,6 +80,8 @@ export type CatalogRaffle = {
 /** A raffle as anybody may read it, once it is published. */
 export type PublishedRaffle = CatalogRaffle & {
   raffle_code: string;
+  /** By its status, its hour and its market, as the database tells. There may be no tickets left. */
+  sale_open: boolean;
   prize: { description: string | null } | null;
   terms: { content: string; content_hash: string } | null;
   /** To reserve now. `null` when its tickets are not paid for. */
@@ -312,9 +314,10 @@ const OVER = ['SOLD_OUT', 'ENDED_TIME', 'MILESTONE_REACHED'];
 export const isSelling = ({ status, ends_at }: { status: string; ends_at: string }, now: Date) =>
   SELLING.includes(status) && new Date(ends_at) > now;
 
-/** The status to show: a raffle whose hour is behind sells no more, whatever its status says. */
-export function shownStatus(raffle: { status: string; ends_at: string }, now: Date): string {
-  return SELLING.includes(raffle.status) && !isSelling(raffle, now) ? 'ENDED_TIME' : raffle.status;
+/** The status to show: the hour and the market can close a sale before its own status changes. */
+export function shownStatus({ status, ends_at, sale_open }: PublishedRaffle, now: Date): string {
+  if (sale_open || !SELLING.includes(status)) return status;
+  return new Date(ends_at) <= now ? 'ENDED_TIME' : 'SUSPENDED_MARKET';
 }
 
 type Sale = Pick<PublishedRaffle, 'status' | 'ends_at' | 'tickets_available'>;

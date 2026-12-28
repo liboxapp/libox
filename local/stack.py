@@ -27,7 +27,7 @@ STATION = pathlib.Path("/Users/diegocotrina/Claude/Cowork/Liboxapp/Cowork statio
 MET = pathlib.Path(os.environ.get("LIBOX_MET", STATION / "modulo-en-turno"))
 REV12 = pathlib.Path(os.environ.get(
     "LIBOX_REV12", STATION / "LIBOX_LINEA_BASE_INTEGRADA_rev12" / "L3_Artefactos_ejecutables"))
-SCHEMA = os.environ.get("LIBOX_ESQUEMA", "esquema_mvp1_l2.sql")
+SCHEMA = os.environ.get("LIBOX_ESQUEMA", "esquema_mvp1_l3.sql")
 LABEL = "libox.modulo=mvp1"
 DATABASE = "mod_esquema"
 SWEEP_SECONDS = 10
@@ -50,6 +50,13 @@ def docker(*args):
 
 def say(text):
     print("· " + text, flush=True)
+
+
+def forget_types(root):
+    """The route types of earlier builds: tsconfig.json reads them all, and they name pages that may be gone."""
+    for build in (".next", ".next-local"):
+        for types in ("types", "dev/types"):
+            shutil.rmtree(root / build / types, ignore_errors=True)
 
 
 class Stack:
@@ -181,6 +188,7 @@ class Stack:
         if self.profile == "up":
             env["LIBOX_DIST_DIR"] = ".next-local"
         say("web: compilando")
+        forget_types(ROOT)
         build = subprocess.run([next_bin, "build"], cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         self.must(build, "la compilación de la web")
         self.spawn([next_bin, "start", "--hostname", "localhost", "--port", str(self.web_port)], ROOT, env)

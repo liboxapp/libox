@@ -1,10 +1,12 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"net/http"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/liboxapp/libox/backend/internal/raffles"
 )
@@ -28,12 +30,12 @@ func TestAPublishedRaffleIsForAnybody(t *testing.T) {
 	const start = `{"raffle_id": "` + raffleID + `", "raffle_code": "LBX-202612-AB12C", "slug": "sorteo", "title": "Sorteo", "status": "ACTIVE",
 		"ticket_price": {"amount": "1000", "currency": "PEN"}, "ends_at": "2099-01-05T12:00:00Z", "published_at": "2099-01-05T12:00:00Z",
 		"total_tickets": 100, "tickets_sold": 3, "tickets_available": 90, "claim_sla_days": 7, "delivery_sla_days": 30,
-		"unclaimed_route": "CANCEL", "shipping_paid_by": "WINNER", "trace_id": "` + traceID + `", `
+		"unclaimed_route": "CANCEL", "shipping_paid_by": "WINNER", "sale_open": true, "trace_id": "` + traceID + `", `
 
 	api := newTestAPI()
 	published := raffles.Published{Listed: raffles.Listed{ID: raffleID, Code: "LBX-202612-AB12C", Slug: "sorteo", Title: "Sorteo", Status: "ACTIVE", Currency: "PEN", TicketPrice: 1000,
 		EndsAt: instant, TotalTickets: 100, TicketsSold: 3, TicketsAvailable: pointer(90)},
-		PublishedAt: instant, ClaimDays: 7, DeliveryDays: 30, UnclaimedRoute: "CANCEL", ShippingPaidBy: "WINNER"}
+		PublishedAt: instant, ClaimDays: 7, DeliveryDays: 30, UnclaimedRoute: "CANCEL", ShippingPaidBy: "WINNER", SaleOpen: true}
 	api.raffles.published = published
 	assertJSON(t, api.do("GET", publicURL, "", ""), http.StatusOK, start+`"prize": null, "terms": null, "minimum_tickets": null, "minimum_reached": null}`)
 	assertRaffleCalls(t, api, raffleCall{"Published", []any{raffleID}})
@@ -66,7 +68,7 @@ func TestAPublishedRaffleIsFoundByAnyOfItsNames(t *testing.T) {
 func TestWhatIsForSaleIsForAnybody(t *testing.T) {
 	api := newTestAPI()
 	assertJSON(t, api.do("GET", catalogURL, "", ""), http.StatusOK, `{"items": [], "next_cursor": null, "trace_id": "`+traceID+`"}`)
-	assertRaffleCalls(t, api, raffleCall{"OnSale", []any{raffles.Page{Limit: 20}}})
+	assertRaffleCalls(t, api, raffleCall{"OnSale", []any{raffles.SalePage{Limit: 20}}})
 
 	listed := raffles.Listed{ID: raffleID, Code: "LBX-202612-AB12C", Slug: "sorteo", Title: "Sorteo", Status: "ACTIVE", Currency: "PEN", TicketPrice: 1000,
 		EndsAt: instant, TotalTickets: 100, TicketsSold: 3, TicketsAvailable: pointer(90), MinimumTickets: pointer(63), MinimumReached: pointer(false),
@@ -113,10 +115,32 @@ func TestTheTicketsOfWhoeverAsksAreListed(t *testing.T) {
 		"next_cursor": null, "trace_id": "`+traceID+`"}`)
 }
 
-func TestTheListsGoByPages(t *testing.T) {
-	for path, last := range map[string]string{ordersURL: orderID, ticketsURL: raffleID, catalogURL: raffleID} {
+// The next page starts after a position, not after a raffle: the last one may have closed meanwhile.
+func TestWhatIsForSaleGoesByPages(t *testing.T) {
+	closes := instant.Add(123456 * time.Microsecond)
+	api := newTestAPI()
+	api.raffles.listed = []raffles.Listed{{ID: newID, EndsAt: instant}, {ID: raffleID, EndsAt: closes}}
+	var first struct {
+		Next string `json:"next_cursor"`
+	}
+	if err := json.Unmarshal(api.do("GET", catalogURL+"?limit=2", "", "").Body.Bytes(), &first); err != nil || first.Next == "" {
+		t.Fatalf("a full page has to give a cursor: %q, %v", first.Next, err)
+	}
+
+	api = newTestAPI()
+	assertJSON(t, api.do("GET", catalogURL+"?limit=2&cursor="+first.Next, "", ""), http.StatusOK, `{"items": [], "next_cursor": null, "trace_id": "`+traceID+`"}`)
+	assertRaffleCalls(t, api, raffleCall{"OnSale", []any{raffles.SalePage{After: &raffles.SalePosition{ClosesAt: closes, ID: raffleID}, Limit: 2}}})
+
+	for _, query := range []string{"?limit=0", "?limit=101", "?cursor=", "?cursor=" + raffleID, "?cursor=%00", "?cursor=" + first.Next + "x"} {
 		api := newTestAPI()
-		api.raffles.listed = []raffles.Listed{{ID: newID}, {ID: raffleID}}
+		assertError(t, api.do("GET", catalogURL+query, "", ""), http.StatusBadRequest, codeInvalidRequest)
+		assertRaffleCalls(t, api)
+	}
+}
+
+func TestTheListsGoByPages(t *testing.T) {
+	for path, last := range map[string]string{ordersURL: orderID, ticketsURL: raffleID} {
+		api := newTestAPI()
 		api.raffles.purchases = []raffles.Purchase{{ID: newID}, {ID: orderID}}
 		api.raffles.holdings = []raffles.Holding{{RaffleID: newID}, {RaffleID: raffleID}}
 		if body := api.do("GET", path+"?limit=2&cursor="+newID, ownerID, "").Body.String(); !strings.Contains(body, `"next_cursor":"`+last+`"`) {

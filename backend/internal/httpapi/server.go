@@ -12,7 +12,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"regexp"
 	"runtime/debug"
 	"strings"
 	"time"
@@ -22,6 +21,7 @@ import (
 	"github.com/liboxapp/libox/backend/internal/clients"
 	"github.com/liboxapp/libox/backend/internal/localenv"
 	"github.com/liboxapp/libox/backend/internal/raffles"
+	"github.com/liboxapp/libox/backend/internal/store"
 )
 
 const (
@@ -32,8 +32,6 @@ const (
 	maxNameRunes   = 120
 	maxReasonRunes = 2000
 )
-
-var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
 
 type server struct {
 	service clients.Service
@@ -75,7 +73,7 @@ func traceOf(r *http.Request) string {
 func (s *server) withTrace(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		trace := r.Header.Get(traceHeader)
-		if !uuidPattern.MatchString(trace) {
+		if !store.IsUUID(trace) {
 			trace = newUUID()
 		}
 		r = r.WithContext(context.WithValue(r.Context(), traceKey{}, trace))
@@ -169,7 +167,7 @@ func (s *server) actorAndID(r *http.Request) (clients.Actor, string, error) {
 
 func idOf(r *http.Request) (string, error) {
 	id := r.PathValue("id")
-	if !uuidPattern.MatchString(id) {
+	if !store.IsUUID(id) {
 		return "", &clients.Error{Code: codeNotFound}
 	}
 	return id, nil

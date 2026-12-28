@@ -30,6 +30,11 @@ const (
 	sqlStateNoRow  = "23503"
 )
 
+var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
+
+// IsUUID reports whether the text can be an id of the database.
+func IsUUID(text string) bool { return uuidPattern.MatchString(text) }
+
 var codePattern = regexp.MustCompile(`^ERR_[A-Z0-9_]+`)
 
 // passing are the failures that the same transaction, run again, can get past.
