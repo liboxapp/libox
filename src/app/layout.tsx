@@ -21,7 +21,7 @@ export const metadata: Metadata = {
     template: '%s · Libox',
   },
   description:
-    'Marketplace de rifas digitales con sorteos verificables. Participa por premios reales con organizadores verificados en el Perú.',
+    'Marketplace de sorteos digitales verificables. Participa por premios reales con organizadores verificados en el Perú.',
 };
 
 export default function RootLayout({

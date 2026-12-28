@@ -205,9 +205,20 @@ async function holdNextAnswer(page: Page) {
   return letGo;
 }
 
-test('a raffle goes on screen from its draft to the first paid ticket', async ({ page: first }) => {
+test('a raffle goes on screen from its draft to the first paid ticket', async ({ page: first, browser }) => {
   let page = first;
   const raffle = await createRaffle(page, 'Sorteo de punta a punta');
+
+  await test.step('nobody finds a draft, not even by its address', async () => {
+    const visitor = await (await browser.newContext()).newPage();
+    await visitor.goto('/');
+    await expect(visitor.getByRole('heading', { name: 'Sorteos a la venta' })).toBeVisible();
+    await expect(visitor.getByText('Sorteo de punta a punta')).toHaveCount(0);
+    for (const ref of ['sorteo-de-punta-a-punta', raffle]) {
+      expect((await visitor.goto(`/sorteos/${ref}`))?.status()).toBe(404);
+    }
+    await visitor.context().close();
+  });
 
   await test.step('the owner writes the terms, changes them, signs and sends', async () => {
     await form(page, 'Bases').getByLabel('Bases del sorteo').fill('Un primer texto');
@@ -373,15 +384,20 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
     await expect(page.getByTestId('tickets-in-force')).toHaveText('2');
   });
 
-  await test.step('the way to buy it is offered to a buyer, and not to its owner', async () => {
-    const offered = page.getByRole('heading', { name: 'Comprar en los sorteos de esta pestaña' });
-    await page.goto('/organizadores');
-    await expect(offered).toBeVisible();
-    await page.getByLabel('Quién actúa').selectOption({ label: TOMAS.option });
-    await expect(page.getByRole('link', { name: ORGANIZER })).toBeVisible();
-    await expect(offered).toHaveCount(0);
-    await page.getByLabel('Quién actúa').selectOption({ label: ELENA.option });
-    await expect(offered).toBeVisible();
+  await test.step('anybody finds it in the home page, and its page leads to the purchase', async () => {
+    const [{ slug }] = queryAsOwner<{ slug: string }>(`SELECT slug FROM raffles WHERE id = '${raffle}'`);
+    const visitor = await (await browser.newContext()).newPage();
+    await visitor.goto('/');
+    const ticket = visitor.getByRole('listitem').filter({ hasText: 'Sorteo de punta a punta' });
+    await expect(ticket).toContainText('2 de 100 boletos vendidos');
+    await ticket.getByRole('link').click();
+    await expect(visitor).toHaveURL(new RegExp(`/sorteos/${slug}$`));
+    await expect(visitor.getByTestId('raffle-status')).toHaveText('A la venta');
+    await expect(visitor.getByRole('region', { name: 'Bases del sorteo' })).toContainText('El premio se entrega en Lima.');
+    await expect(visitor.getByText('Rifas Tomás')).toHaveCount(0);
+    await visitor.getByRole('link', { name: 'Comprar boletos' }).click();
+    await expect(visitor).toHaveURL(new RegExp(`${buying}$`));
+    await visitor.context().close();
     await page.goto(buying);
   });
 

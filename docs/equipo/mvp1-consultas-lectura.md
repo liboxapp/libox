@@ -13,10 +13,12 @@ quien lleve la base, y no trae SQL.
 
 **Decisión de Diego del 27/12/2026:** se leen con funciones, y se empieza por la 1, la 2 y la 4. Las
 tablas reservadas siguen cerradas. Ese mismo día aprobó seguir con la compra: la 5, la 6, la 7 y el detalle
-de la 8 ([diseño](../superpowers/specs/2026-12-27-mvp1-lecturas-compra-design.md)).
+de la 8 ([diseño](../superpowers/specs/2026-12-27-mvp1-lecturas-compra-design.md)), y después el catálogo
+de la 8 y la 9 ([diseño](../superpowers/specs/2026-12-27-mvp1-catalogo-publico-design.md)).
 
 **Estado:** el servicio y las pantallas ya usan las siete ([diseño](../superpowers/specs/2026-12-27-mvp1-lecturas-sorteo-design.md)
-de las tres primeras). La sesión de la base las tiene verificadas, a falta de que Diego las confirme.
+de las tres primeras). La sesión de la base las tiene verificadas, a falta de que Diego las confirme. El
+catálogo está pedido, y sus pantallas, escritas. La 9 no pide otra función: las bases vienen en el detalle.
 
 Medido el 27/12/2026 sobre `esquema_mvp1_t2.sql`, antes de las funciones, en PostgreSQL 17. «V22» es el contrato OpenAPI, y
 «L3» y «PRD», la V27 y la V28 de rev12. Están fuera del repositorio.
@@ -48,8 +50,8 @@ De la 1 a la 7 quitan la dependencia de la pestaña. La 8 y la 9 sustituyen el c
 | 5 | Mis compras de un sorteo, y una compra | `…/comprar` | Solo quien compra | `getOrder`; la lista **no existe** |
 | 6 | Mis boletos | Nueva, y el final de `…/comprar` | Solo su dueño | `listTickets` y `getRaffleTickets` |
 | 7 | Qué documentos faltan por aceptar | `…/comprar` y la declaración jurada | Cada uno, lo suyo | `getLegalGate`, `listLegalDocuments` y `getLegalDocumentVersion` |
-| 8 | Catálogo y detalle públicos | `/` y `/rifas/[slug]` | Cualquiera | `listRaffles` y `getRaffle` |
-| 9 | Bases publicadas | `/rifas/[slug]` | Cualquiera | `getRaffleTerms` |
+| 8 | Catálogo y detalle públicos | `/` y `/sorteos/[slug]` | Cualquiera | `listRaffles` y `getRaffle` |
+| 9 | Bases publicadas | `/sorteos/[slug]` | Cualquiera | `getRaffleTerms` |
 
 Quién las ve sale de L3 §7.1, salvo en tres: la 2 y la 3 son propuesta mía, y la 7 consta como propuesta en V22.
 
@@ -136,7 +138,6 @@ Son `read_raffle_management`, `read_client_raffles` y `read_prize_valuation`. Si
 | `getRaffleManagement` no trae las cuentas, el mínimo, el valor declarado ni la valoración. `getValuation` no trae los precios ni la mediana | Diego: contrato |
 | `getRaffleTerms` admite 2.000 caracteres; el servicio acepta bases de hasta 32 KiB | Diego y el abogado |
 | **Nombre público del organizador.** El alta pide el nombre comercial y lo guarda en `legal_name`; `trade_name` queda vacío. Si es una persona, publicar `legal_name` publicaría su nombre | Diego: servicio, antes de la 8 |
-| La página de ejemplo enseña el RUC; V22 no lo trae. Propongo quitarlo | Diego y Adrián |
 | Si entra un cobro y no se emite boleto, el motivo solo lo da la respuesta: `payments` no tiene dónde guardarlo | Diego: base |
 | No hay índice de `prize_valuations` por premio ni de `raffles` por estado de revisión | Diego: base |
 

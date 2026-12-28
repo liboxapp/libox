@@ -64,18 +64,24 @@ export type RaffleSummary = {
   tickets_sold: number;
 };
 
-/** A raffle as anybody may read it, once it is published. */
-export type PublishedRaffle = {
+/** A raffle for sale, as the catalog has it. */
+export type CatalogRaffle = {
   raffle_id: string;
-  raffle_code: string;
+  slug: string;
   title: string;
   status: string;
   ticket_price: Money;
   ends_at: string;
-  prize: { title: string; description: string | null } | null;
-  terms: { content: string } | null;
+  prize: { title: string; approved_value: Money | null } | null;
   total_tickets: number;
   tickets_sold: number;
+};
+
+/** A raffle as anybody may read it, once it is published. */
+export type PublishedRaffle = CatalogRaffle & {
+  raffle_code: string;
+  prize: { description: string | null } | null;
+  terms: { content: string; content_hash: string } | null;
   /** To reserve now. `null` when its tickets are not paid for. */
   tickets_available: number | null;
   /** Below it the raffle is cancelled. */
@@ -87,15 +93,6 @@ export type PublishedRaffle = {
   unclaimed_route: string;
   /** `WINNER` or `CLIENT`, the organizer. */
   shipping_paid_by: string;
-};
-
-/** What the way to buy a raffle needs, while there is no catalog. */
-export type RaffleForSale = {
-  raffle_id: string;
-  title: string;
-  status: string;
-  /** Its organizer. A buyer is not told. */
-  client_id?: string;
 };
 
 export type Order = {
@@ -272,10 +269,6 @@ export function whoseTurn(stage: Stage, people: Person[]): Person | undefined {
   return isForOwner(stage) ? undefined : people.find(({ role }) => role === ROLES[stage]);
 }
 
-export function forSale({ raffle_id, client_id, title, status }: Management): RaffleForSale {
-  return { raffle_id, client_id, title, status };
-}
-
 function pathOf<Id extends string>(labels: [Id, string][], current: Id | null): PathStep<Id>[] {
   const at = current === null ? labels.length : labels.findIndex(([id]) => id === current);
   return labels.map(([id, label], index) => ({
@@ -318,6 +311,11 @@ const OVER = ['SOLD_OUT', 'ENDED_TIME', 'MILESTONE_REACHED'];
 /** The hour can come before the status changes. */
 export const isSelling = ({ status, ends_at }: { status: string; ends_at: string }, now: Date) =>
   SELLING.includes(status) && new Date(ends_at) > now;
+
+/** The status to show: a raffle whose hour is behind sells no more, whatever its status says. */
+export function shownStatus(raffle: { status: string; ends_at: string }, now: Date): string {
+  return SELLING.includes(raffle.status) && !isSelling(raffle, now) ? 'ENDED_TIME' : raffle.status;
+}
 
 type Sale = Pick<PublishedRaffle, 'status' | 'ends_at' | 'tickets_available'>;
 

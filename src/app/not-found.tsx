@@ -7,10 +7,10 @@ export default function NotFound() {
     <main className="flex min-h-screen flex-col items-center justify-center gap-4 px-4 text-center">
       <h1 className="text-h1">Página no encontrada</h1>
       <p className="max-w-md text-secondary-foreground">
-        La rifa que buscas no existe o ya no está disponible.
+        Lo que buscas no existe o ya no está disponible.
       </p>
-      <Link href="/" className={cn(buttonVariants({ size: 'default' }))}>
-        Volver al catálogo
+      <Link href="/#sorteos" className={cn(buttonVariants({ size: 'default' }))}>
+        Ver los sorteos
       </Link>
     </main>
   );

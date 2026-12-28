@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fetchHoldings, fetchMissing, fetchOrders, fetchPublished, fetchRaffle, fetchRaffles } from '@/lib/raffles/api';
+import { fetchCatalog, fetchHoldings, fetchMissing, fetchOrders, fetchPublished, fetchRaffle, fetchRaffles } from '@/lib/raffles/api';
 
 const fetchMock = vi.fn<typeof fetch>();
 const answer = (status: number, body: unknown) => fetchMock.mockResolvedValueOnce(Response.json(body, { status }));
@@ -64,6 +64,15 @@ describe('fetchRaffles', () => {
 });
 
 describe('what a buyer reads', () => {
+  it('reads what is for sale by pages, as nobody in particular', async () => {
+    answer(200, { items: [], next_cursor: null });
+    answer(200, { items: [], next_cursor: null });
+
+    await fetchCatalog();
+    await fetchCatalog('r 1');
+    expect(asked()).toEqual([['/raffles', null], ['/raffles?cursor=r%201', null]]);
+  });
+
   it('reads a published raffle as nobody in particular', async () => {
     answer(200, { raffle_id: 'r1' });
 

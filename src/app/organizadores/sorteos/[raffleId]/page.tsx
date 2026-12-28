@@ -3,14 +3,13 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { BackLink, ServiceFailure } from '@/components/organizers/page-parts';
 import { StatusBadge } from '@/components/organizers/status-badge';
-import { KeepForSale } from '@/components/raffles/for-sale';
 import { RafflePath } from '@/components/raffles/raffle-path';
 import { RaffleAccounts } from '@/components/raffles/ticket';
 import { buttonVariants } from '@/components/ui/button';
 import { organizerRaffles, purchasePage, raffleStatusCopy } from '@/lib/organizers/copy';
 import { currentPerson } from '@/lib/organizers/local';
 import { fetchMissing, fetchRaffle } from '@/lib/raffles/api';
-import { forSale, isSelling, TITLE_AFFIDAVIT } from '@/lib/raffles/raffle';
+import { isSelling, TITLE_AFFIDAVIT } from '@/lib/raffles/raffle';
 import { cn } from '@/lib/utils';
 
 export const metadata: Metadata = { title: 'Sorteo' };
@@ -42,7 +41,6 @@ export default async function RafflePage({ params }: PageProps<'/organizadores/s
         <div className="grid content-start gap-8">
           {/* The key: what was said to one person is not for the next. */}
           <RafflePath key={person.id} raffle={raffle} person={person} people={people} affidavit={affidavit} />
-          {raffle.published_at && <KeepForSale raffle={forSale(raffle)} />}
           {isSelling(raffle, new Date()) && (
             <Link
               href={purchasePage(raffle.raffle_id)}

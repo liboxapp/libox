@@ -70,6 +70,16 @@ export function purchasePage(id: string): string {
   return `${rafflePage(id)}/comprar`;
 }
 
+/** What is for sale, from the first to close or from a cursor. */
+export function catalogPage(cursor?: string): string {
+  return `/${cursor ? `?desde=${encodeURIComponent(cursor)}` : ''}#sorteos`;
+}
+
+/** The page of a raffle for anybody. */
+export function publicPage(slug: string): string {
+  return `/sorteos/${encodeURIComponent(slug)}`;
+}
+
 /** What the person who acts has bought, from the last raffle or from a cursor. */
 export function ticketsPage(cursor?: string): string {
   return `${SECTION_PATH}/boletos${cursor ? `?desde=${encodeURIComponent(cursor)}` : ''}`;
