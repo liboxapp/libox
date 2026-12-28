@@ -115,6 +115,7 @@ describe('what the page of a purchase offers', () => {
     ['nobody knows whether it was paid', { orders: [order('PAYMENT_OPEN')], answer: pay({ order: 'o1', fate: 'lost', message: 'Vuelve a enviarlo' }) },
       ['Vuelve a enviarlo', PAY], []],
     ['a payment that is open and would come too late', { orders: [openPayment], status: 'ENDED_TIME' }, ['cobro', 'sin resolver'], [PAY, RESERVE]],
+    ['a payment that is open while the market is suspended', { orders: [openPayment], raffle: { sale_open: false } }, ['sin resolver'], [PAY, RESERVE]],
     ['a payment that is open after the hour of the sale', { orders: [openPayment], raffle: { ends_at: NOW } }, ['sin resolver'], [PAY, RESERVE]],
     ['a payment that is open in a raffle that was cancelled', { orders: [order('PAYMENT_OPEN')], status: 'CANCELLED' }, ['sin resolver'], [PAY]],
     ['tickets paid behind a reservation that expired', { orders: [order('RESERVATION_EXPIRED', B), paid()] }, ['Tu reserva de 3 boletos venció', 'Tu número', MORE], [RESERVE]],

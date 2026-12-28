@@ -523,7 +523,7 @@ describe('buying', () => {
   });
 
   describe('paying', () => {
-    const onSale: [number, unknown] = [200, { status: 'ACTIVE', ends_at: '2099-12-27T20:00:00Z', tickets_available: 90 }];
+    const onSale: [number, unknown] = [200, { status: 'ACTIVE', sale_open: true, ends_at: '2099-12-27T20:00:00Z', tickets_available: 90 }];
     const settled = { applied: true, rejection_code: null, ticket_ids: ['b1', 'b2'] };
     const opened: Order = { ...order, purchase_state: 'PAYMENT_OPEN', payment_reference: 'LOCAL-1' };
     const pay = () => takePurchaseStep('pay', { raffle_id, order_id: 'o1' }, form());

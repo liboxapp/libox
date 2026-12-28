@@ -136,7 +136,7 @@ export function PurchasePath({ raffle, person, orders, documents, now }: Props) 
     return (
       <Notice key={order.order_id} focus={isAnswered(order)}>
         {purchase_state === 'PAYMENT_OPEN'
-          ? `Abriste un cobro de ${solesOf(cash_amount)} por ${ticketsText(quantity)} y sigue sin resolver. Pagarlo ahora ya no daría los boletos.`
+          ? `Abriste un cobro de ${solesOf(cash_amount)} por ${ticketsText(quantity)} y sigue sin resolver. Pagarlo ahora no daría los boletos.`
           : `Tienes ${ticketsText(quantity)} sin pagar, y este sorteo no admite pagos ahora.`}
       </Notice>
     );
