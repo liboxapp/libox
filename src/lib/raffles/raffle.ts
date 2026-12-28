@@ -1,3 +1,4 @@
+import { formatCount } from '@/lib/format';
 import type { Money, Person } from '@/lib/organizers/api';
 import type { PathStep } from '@/lib/organizers/copy';
 import { centsOf } from '@/lib/organizers/raffle-draft';
@@ -314,6 +315,12 @@ const OVER = ['SOLD_OUT', 'ENDED_TIME', 'MILESTONE_REACHED'];
 export const isSelling = ({ status, ends_at }: { status: string; ends_at: string }, now: Date) =>
   SELLING.includes(status) && new Date(ends_at) > now;
 
+/** Why nothing can be reserved now, or null. All the tickets may be reserved, and some let go later. */
+export function whyNotForSale({ sale_open, tickets_available }: PublishedRaffle): string | null {
+  if (!sale_open) return 'Este sorteo no vende boletos ahora.';
+  return tickets_available === 0 ? 'Ahora no queda ningún boleto por reservar. Pueden volver a quedar si vence una reserva.' : null;
+}
+
 /** The status to show: the hour and the market can close a sale before its own status changes. */
 export function shownStatus({ status, ends_at, sale_open }: PublishedRaffle, now: Date): string {
   if (sale_open || !SELLING.includes(status)) return status;
@@ -347,7 +354,7 @@ export const RESERVED = 'Reservaste tus boletos.';
 export const PAID = 'Pago recibido. Ya participas en el sorteo.';
 export const STUCK = 'El pago entró, pero no se emitieron los boletos. No pagues otra vez.';
 
-export const ticketsText = (quantity: number | string) => `${quantity} ${Number(quantity) === 1 ? 'boleto' : 'boletos'}`;
+export const ticketsText = (quantity: number | string) => `${formatCount(Number(quantity))} ${Number(quantity) === 1 ? 'boleto' : 'boletos'}`;
 
 const wasGivenBack = ({ payment_status }: Order) => payment_status === 'REFUNDED' || payment_status === 'CHARGEBACK';
 

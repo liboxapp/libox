@@ -72,11 +72,14 @@ describe('what the page of a purchase offers', () => {
     ['a reservation when the sale is over', { orders: [order('RESERVED')], status: 'SOLD_OUT' }, ['Pagar S/ 20.00'], [RESERVE]],
     ['a reservation of a raffle that was cancelled', { orders: [order('RESERVED')], status: 'CANCELLED' }, ['no admite pagos'], [PAY]],
     ['a reservation that expired', { orders: [order('RESERVATION_EXPIRED')] }, ['no se cobró nada', RESERVE], [PAY]],
-    ['tickets paid', { orders: [order('PAID', { ticket_numbers: [7, 12], tickets_in_force: 1200 })] }, ['Tus números', 'los primeros 2 de 1200', '7', '12', MORE, 'Ver mis boletos'], [RESERVE, PAY, AGAIN]],
+    ['tickets paid', { orders: [order('PAID', { ticket_numbers: [7, 12], tickets_in_force: 1200 })] }, ['Tus números', 'los primeros 2 de 1,200', '7', '12', MORE, 'Ver mis boletos'], [RESERVE, PAY, AGAIN]],
     ['tickets paid in a raffle that sells no more', { orders: [order('PAID', { ticket_numbers: [7], tickets_in_force: 1 })], status: 'SOLD_OUT' }, ['Tu número'], [MORE, RESERVE]],
     ['money without tickets', { orders: [order('CHARGED_WITHOUT_TICKETS')] }, [AGAIN, 'o1'], [RESERVE, PAY, MORE]],
     ['money without tickets behind a purchase that was paid', { orders: [order('PAID', { order_id: 'o2' }), order('CHARGED_WITHOUT_TICKETS')] }, [AGAIN, 'Ver mis boletos'], [RESERVE, MORE]],
     ['money without tickets and another reservation', { orders: [order('RESERVED', { order_id: 'o2' }), order('CHARGED_WITHOUT_TICKETS')] }, [AGAIN, PAY], [RESERVE]],
+    ['nothing bought, and no ticket left to reserve', { raffle: { tickets_available: 0 }, documents: [RULES] }, [], [RESERVE, 'Aceptar documento']],
+    ['tickets paid, and no ticket left to reserve', { orders: [order('PAID', { ticket_numbers: [7], tickets_in_force: 1 })], raffle: { tickets_available: 0 } }, ['Tu número'], [MORE]],
+    ['a reservation of the last tickets', { orders: [order('RESERVED')], raffle: { tickets_available: 0 } }, ['Pagar S/ 20.00'], [RESERVE]],
     ['nothing bought while the market is suspended', { raffle: { sale_open: false } }, [], [RESERVE, PAY]],
     ['nothing bought in a raffle that sells no more', { status: 'SOLD_OUT' }, [], [RESERVE, PAY]],
   ])('with %s', (_name, known, says, hides) => {
@@ -125,7 +128,8 @@ describe('what the page of a purchase offers', () => {
       ['El sorteo no vende.', 'Tu número'], [RESERVE]],
     ['nobody knew whether it was reserved, and the sale is over', { status: 'ENDED_TIME', attempt: ATTEMPT, answer: { step: 'reserve', fate: 'lost', message: 'Vuelve a enviar' } },
       ['Tu reserva de 4 boletos no consta'], ['Vuelve a enviar', RESERVE]],
-    ['the same, after a reload', { status: 'ENDED_TIME', attempt: ATTEMPT }, ['Tu reserva de 4 boletos no consta'], [RESERVE]],
+    ['nobody knew whether it was reserved, and no ticket is left', { raffle: { tickets_available: 0 }, attempt: ATTEMPT }, ['Enviar la misma compra'], []],
+    ['the same as before that, after a reload', { status: 'ENDED_TIME', attempt: ATTEMPT }, ['Tu reserva de 4 boletos no consta'], [RESERVE]],
     ['what was reserved a moment ago expired', { orders: [order('RESERVATION_EXPIRED')], answer: { step: 'reserve', trace: 't', ok: true, message: 'Reservaste' } }, ['venció', RESERVE], ['Reservaste']],
     ['the oldest of two reservations was the one just paid',
       { orders: [paid({ ...B, ticket_numbers: [21, 22, 23], tickets_in_force: 3 }), paid({ ticket_numbers: [31, 32], tickets_in_force: 2 })], answer: pay({ order: 'o1', ok: true, message: 'Pago recibido.' }) },
@@ -203,7 +207,7 @@ describe('what the page of a purchase offers', () => {
     const text = shown({});
     for (const said of ['100 en total, 5 vendidos. Quedan 90 por reservar', '63 boletos. Con menos, el sorteo se cancela', '7 días para reclamar', '30 días', 'El sorteo se cancela', 'Lo paga quien gana', 'no se informa cuánto cuesta']) expect(text).toContain(said);
     expect(shown({ raffle: { unclaimed_route: 'REDRAW', shipping_paid_by: 'CLIENT' } })).toMatch(/Se sortea otra vez.*Lo paga el organizador/);
-    expect(shown({ raffle: { tickets_available: 0, minimum_reached: true } })).toMatch(/No queda ninguno por reservar.*Ya se alcanzó/);
+    expect(shown({ raffle: { tickets_available: 1, minimum_reached: true } })).toMatch(/Queda 1 por reservar.*Ya se alcanzó/);
   });
 });
 

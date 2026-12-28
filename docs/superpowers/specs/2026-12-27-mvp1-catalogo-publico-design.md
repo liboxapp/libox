@@ -58,7 +58,7 @@ Los nombres salen de V22 (`listRaffles`, `getRaffle`). El servicio no calcula, n
   siguen vendiendo boletos. Se dan los vendidos y el total.
 - **Sin ganador.** El sorteo todavía no se ejecuta.
 - **Los sellos de la portada no cambian,** salvo «rifas» por «sorteos». Dicen que solo organizan personas y empresas «con RUC activo» y que el
-  dinero va por «pasarelas reguladas»; hoy ninguna de las dos se comprueba. El texto es de Adrián
+  dinero va por «pasarelas reguladas», y que cada sorteo genera una prueba criptográfica; hoy ninguna de las tres se comprueba. El texto es de Adrián
   `[LEGAL→ABOGADO]`.
 
 ## Fuera
@@ -70,6 +70,7 @@ base no guarda.
 
 - Go prueba cada ruta con el servicio simulado y contra la base real.
 - Playwright publica un sorteo, lo encuentra en la portada sin elegir persona, abre su página y llega a la compra.
-- Un borrador no sale en la portada ni por su dirección. Uno en pausa o cancelado sale por su dirección y no en
-  la portada.
-- Con la base vacía, y con el servicio apagado, la portada lo dice y no enseña sorteos de ejemplo.
+- Un borrador no sale en la portada ni por su dirección.
+- Con datos preparados: la página de uno en pausa, cancelado o terminado no ofrece comprar. Que no salgan en la
+  portada lo prueba la sesión de la base, porque ninguna operación de hoy los deja así.
+- También con datos preparados: si no hay sorteos, o si el servicio no responde, la portada lo dice.

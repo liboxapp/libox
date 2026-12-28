@@ -44,7 +44,7 @@ export function CatalogSection({ children }: { children: ReactNode }) {
   );
 }
 
-function PageLink({ href, children }: { href: string; children: ReactNode }) {
+export function PageLink({ href, children }: { href: string; children: ReactNode }) {
   return (
     <Link href={href} className={cn(buttonVariants({ variant: 'outline' }), 'w-full sm:w-auto')}>
       {children}
@@ -56,7 +56,7 @@ function PageLink({ href, children }: { href: string; children: ReactNode }) {
 function RaffleTicket({ raffle }: { raffle: CatalogRaffle }) {
   const { prize } = raffle;
   return (
-    <li className="group relative flex flex-col overflow-hidden rounded-lg bg-card shadow-card transition-shadow hover:shadow-hover has-focus-visible:shadow-hover">
+    <li className="group relative flex flex-col overflow-hidden rounded-lg bg-card shadow-card transition hover:bg-muted hover:shadow-hover has-focus-visible:bg-muted has-focus-visible:shadow-hover">
       <div className="flex min-h-50 flex-col justify-between gap-6 bg-(image:--gradient-hero) p-5 text-white forced-color-adjust-none">
         <p className="line-clamp-3 text-h1 wrap-anywhere">{prize?.title ?? raffle.title}</p>
         {prize?.approved_value && <p className="text-caption">Valor aprobado: {solesOf(prize.approved_value)}</p>}

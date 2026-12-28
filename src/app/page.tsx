@@ -1,8 +1,9 @@
 import { BadgeCheck, ShieldCheck, Lock } from 'lucide-react';
 import { Notice } from '@/components/organizers/form-parts';
-import { Catalog, CatalogSection } from '@/components/raffles/catalog';
+import { Catalog, CatalogSection, PageLink } from '@/components/raffles/catalog';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
+import { catalogPage } from '@/lib/organizers/copy';
 import { fetchCatalog } from '@/lib/raffles/api';
 
 const TRUST_SEALS = [
@@ -58,6 +59,11 @@ export default async function HomePage({ searchParams }: PageProps<'/'>) {
         ) : (
           <CatalogSection>
             <Notice>{found.message}</Notice>
+            {cursor !== undefined && (
+              <nav aria-label="Más sorteos" className="mt-6">
+                <PageLink href={catalogPage()}>Ver desde el principio</PageLink>
+              </nav>
+            )}
           </CatalogSection>
         )}
       </main>

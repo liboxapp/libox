@@ -30,8 +30,13 @@ para que lo use alguien de verdad.
 | **Esquema.** La base se arma con carpetas que no están en el repositorio, así que esto solo arranca donde estén | Integrar el esquema como migraciones | Diego: D1 |
 | **Despliegue** | Lo anterior, y subir Next.js (abajo) | Diego |
 
-Lo público enseña la hora de cierre con las pausas sumadas. La página del organizador todavía enseña la hora
-con la que creó el sorteo, sin ellas. Con el mercado suspendido, la portada sale vacía y no dice por qué.
+- **Hora de cierre.** Lo público la enseña con las pausas sumadas. «Mis boletos» y las páginas del organizador
+  todavía enseñan la que se puso al crear el sorteo, sin ellas: tras una pausa se ven dos horas distintas.
+- **Mercado suspendido.** La portada sale vacía y no dice por qué. Además, con el sorteo en pausa o con la venta
+  terminada, la página no sabe que el mercado está suspendido y puede ofrecer un pago que cobra sin dar boletos.
+  Hace falta que la lectura lo diga; está pedido.
+- **Los tres sellos de la portada** afirman cosas que hoy no se comprueban: la prueba criptográfica de cada
+  sorteo, el RUC activo y las pasarelas reguladas. El texto es de Adrián `[LEGAL→ABOGADO]`.
 
 ## Antes de desplegar: subir Next.js
 
@@ -44,8 +49,8 @@ publicada es la 16.5.3.
 
 ## Lo que las pruebas no cubren
 
-- La página de compra con la venta agotada, terminada o cancelada, y con una reserva vencida: ninguna
-  prueba lleva la base ahí. Lo que enseña se prueba con datos preparados.
+- La página de compra y la pública con la venta en pausa, agotada, terminada o cancelada, y con una reserva
+  vencida: ninguna prueba lleva la base ahí. Lo que enseñan se prueba con datos preparados.
 - Dos reservas vivas a la vez: la página evita la segunda, y lo que enseñaría se prueba con datos preparados.
   Si dos pestañas envían en el mismo instante, la base hace las dos.
 - Boletos anulados o devueltos en «Mis boletos», y más de 1.000: ninguna operación de hoy los deja así.

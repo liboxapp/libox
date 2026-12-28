@@ -40,6 +40,7 @@ describe('the catalog', () => {
     expect(catalog({ next: 'r 1' })).toContain('href="/?desde=r%201#sorteos"');
     expect(textOf(catalog({}))).not.toMatch(/Ver más|Ver desde el principio/);
     expect(textOf(catalog({ isFirst: false }))).toContain('Ver desde el principio');
+    expect(textOf(catalog({ isFirst: false, next: 'r2' }))).toContain('Ver más sorteos');
   });
 
   it('says that there is nothing for sale, or that there is nothing else', () => {
@@ -72,7 +73,35 @@ describe('the public page of a raffle', () => {
     const text = textOf(page(known));
     expect(text).toContain(status);
     expect(text).toContain('Este sorteo no vende boletos ahora.');
+    expect(text).not.toMatch(/Comprar boletos|A la venta|por reservar/);
+    // Whoever reserved before may still have it to pay.
+    expect(page(known)).toContain('href="/organizadores/sorteos/r1/comprar"');
+  });
+
+  it('offers no purchase when every ticket is reserved', () => {
+    const text = textOf(page({ tickets_available: 0 }));
+    expect(text).toContain('Ahora no queda ningún boleto por reservar.');
+    expect(text).toContain('A la venta');
     expect(text).not.toContain('Comprar boletos');
-    expect(text).not.toContain('A la venta');
+  });
+
+  it('says when the sale closes only when that is known', () => {
+    const hour = '5 de enero a las 18:00';
+    expect(textOf(page())).toContain(`Cierra ${hour}`);
+    expect(textOf(page({ status: 'ENDED_TIME', sale_open: false }))).toContain(`La venta cerró ${hour}`);
+    for (const status of ['PAUSED', 'CANCELLED', 'SOLD_OUT', 'SUSPENDED_MARKET']) {
+      expect(textOf(page({ status, sale_open: false }))).not.toContain(hour);
+    }
+  });
+
+  it('does not say of a cancelled raffle what will happen in it', () => {
+    const text = textOf(page({ status: 'CANCELLED', sale_open: false }));
+    expect(text).toContain('63 boletos. No se alcanzó.');
+    expect(text).not.toMatch(/Si ganas|Si nadie lo reclama|Con menos/);
+  });
+
+  it('writes every number of things in the same way', () => {
+    const text = textOf(page({ minimum_tickets: 1063, tickets_available: 1190 }));
+    for (const said of ['1,200 en total', 'Quedan 1,190', '1,063 boletos']) expect(text).toContain(said);
   });
 });

@@ -7,7 +7,7 @@ export function TicketsSold({ sold, total }: { sold: number; total: number }) {
       <p className="text-caption tabular-nums">
         {formatCount(sold)} de {formatCount(total)} boletos vendidos
       </p>
-      <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-pool-track forced-color-adjust-none">
+      <div aria-hidden="true" className="pointer-events-none h-2 overflow-hidden rounded-full bg-pool-track forced-color-adjust-none">
         <div className="h-full origin-left rounded-full bg-primary" style={{ transform: `scaleX(${sold / total})` }} />
       </div>
     </div>

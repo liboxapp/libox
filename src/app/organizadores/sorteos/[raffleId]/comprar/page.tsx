@@ -7,7 +7,7 @@ import type { Person } from '@/lib/organizers/api';
 import { publicPage, rafflePage } from '@/lib/organizers/copy';
 import { currentPerson } from '@/lib/organizers/local';
 import { fetchManagement, fetchMissing, fetchOrders, fetchPublished } from '@/lib/raffles/api';
-import { isSelling } from '@/lib/raffles/raffle';
+import { isSelling, whyNotForSale } from '@/lib/raffles/raffle';
 
 export const metadata: Metadata = { title: 'Comprar boletos' };
 
@@ -56,6 +56,7 @@ async function Purchase({ raffleId, person }: { raffleId: string; person: Person
   if (!orders.ok) return <ServiceFailure message={orders.message} />;
   const { title, slug, prize } = raffle.data;
   const now = new Date();
+  const notForSale = whyNotForSale(raffle.data);
 
   return (
     <div className="grid max-w-2xl gap-8">
@@ -63,7 +64,7 @@ async function Purchase({ raffleId, person }: { raffleId: string; person: Person
         <BackLink href={publicPage(slug)}>{title}</BackLink>
         <h1 className="text-h1">Comprar boletos</h1>
         {prize && <p className="wrap-anywhere">Premio: {prize.title}</p>}
-        {!raffle.data.sale_open && <p className="text-secondary-foreground">{NOT_ON_SALE}</p>}
+        {notForSale && <p className="text-secondary-foreground">{notForSale}</p>}
       </div>
       <PurchasePath
         raffle={raffle.data}
