@@ -22,6 +22,9 @@ Las funciones las escribe la sesión de la base. Van dos:
 1. **Los sorteos a la venta,** por páginas, del que cierra antes al que cierra después.
 2. **El detalle por su dirección (`slug`) o por su código,** con lo mismo que ya devuelve por identificador.
 
+Son `read_public_catalog` y `read_public_raffle_by_ref`. Dan la hora de cierre con las pausas sumadas, y la
+segunda dice además si la venta está abierta. Si un `slug` es igual al código de otro sorteo, manda el código.
+
 ## Rutas
 
 | Ruta | Qué devuelve | Quién |

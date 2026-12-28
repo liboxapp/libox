@@ -4,7 +4,7 @@ import { StatusBadge } from '@/components/organizers/status-badge';
 import { buttonVariants } from '@/components/ui/button';
 import { catalogPage, purchasePage, raffleStatusCopy } from '@/lib/organizers/copy';
 import { limaDateTime, solesOf } from '@/lib/organizers/raffle-draft';
-import { isSelling, shownStatus, type PublishedRaffle } from '@/lib/raffles/raffle';
+import { shownStatus, type PublishedRaffle } from '@/lib/raffles/raffle';
 import { cn } from '@/lib/utils';
 import { Conditions } from './conditions';
 import { TermsText } from './step-parts';
@@ -13,8 +13,7 @@ import { TicketsSold } from './tickets-sold';
 
 /** What anybody may know of a raffle. The cost and the tickets come before the way to buy (PRD, PU-03). */
 export function PublicRaffle({ raffle, now }: { raffle: PublishedRaffle; now: Date }) {
-  const { prize, terms } = raffle;
-  const isOnSale = isSelling(raffle, now);
+  const { prize, terms, sale_open: isOnSale } = raffle;
 
   return (
     <article className="grid gap-8">

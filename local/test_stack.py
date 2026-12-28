@@ -1,9 +1,11 @@
 """The parts of stack.py that would leave a container behind, or remove somebody else's."""
 import os
+import pathlib
 import signal
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 from unittest import mock
@@ -30,6 +32,19 @@ class FakeDocker:
         if args[0] == "rm":
             self.removed = "-v" in args
         return result()
+
+
+class Types(unittest.TestCase):
+    def test_a_page_that_is_gone_does_not_stop_the_build(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            stale = [root / name for name in (".next/types", ".next/dev/types", ".next-local/types")]
+            served = root / ".next-local" / "server"
+            for one in [*stale, served]:
+                one.mkdir(parents=True)
+            stack.forget_types(root)
+            self.assertEqual([one.exists() for one in stale], [False] * 3)
+            self.assertTrue(served.exists())
 
 
 class Stop(unittest.TestCase):

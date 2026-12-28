@@ -2,7 +2,6 @@ package raffles
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -61,48 +60,78 @@ func (p *Postgres) ClientRaffles(ctx context.Context, actor Actor, clientID stri
 
 // list reads rows whose columns are the fields of T, in order.
 func list[T any](ctx context.Context, p *Postgres, sql string, args ...any) ([]T, error) {
+	return collect(ctx, p, pgx.RowToStructByPos[T], sql, args...)
+}
+
+func collect[T any](ctx context.Context, p *Postgres, to pgx.RowToFunc[T], sql string, args ...any) ([]T, error) {
 	var found []T
 	err := p.InTx(ctx, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, sql, args...)
 		if err != nil {
 			return err
 		}
-		found, err = pgx.CollectRows(rows, pgx.RowToStructByPos[T])
+		found, err = pgx.CollectRows(rows, to)
 		return err
 	})
 	return found, err
 }
 
 // OnSale implements Service.
-// PROVISIONAL: the function does not exist yet in the database.
-func (p *Postgres) OnSale(ctx context.Context, page Page) ([]Listed, error) {
-	return nil, errors.New("read_public_raffles is not there yet")
+func (p *Postgres) OnSale(ctx context.Context, page SalePage) ([]Listed, error) {
+	var closesAt *time.Time
+	var id *string
+	if page.After != nil {
+		closesAt, id = &page.After.ClosesAt, &page.After.ID
+	}
+	return collect(ctx, p, scanListed, `SELECT `+listedColumns+` FROM read_public_catalog($1, $2, $3, $4)`, store.Market, closesAt, id, page.Limit)
 }
 
-// Published implements Service.
-func (p *Postgres) Published(ctx context.Context, raffleID string) (Published, error) {
+const listedColumns = `raffle_id::text, raffle_code, slug, title, status, currency, ticket_price, sale_closes_at, total_tickets, tickets_sold,
+	    tickets_available, viability_tickets, viability_reached, prize_title, prize_category, prize_currency, prize_approved_value`
+
+// scanListed reads listedColumns, and after them whatever else was asked for.
+func scanListed(row pgx.CollectableRow) (Listed, error) { return scanListedAnd(row) }
+
+func scanListedAnd(row pgx.Row, more ...any) (Listed, error) {
 	var (
-		r                         Published
+		l                         Listed
 		title, category, currency *string
-		prize                     PublishedPrize
-		version                   *int
-		content, hash             *string
-		frozenAt                  *time.Time
+		value                     *Money
 	)
-	err := p.call(ctx, `SELECT raffle_id::text, raffle_code, slug, title, status, currency, ticket_price, end_at, published_at, total_tickets, tickets_sold,
-	    tickets_available, viability_tickets, viability_reached, prize_title, prize_description, prize_category, prize_currency, prize_approved_value,
-	    terms_version, terms_content, terms_content_hash, terms_frozen_at, claim_sla_days, delivery_sla_days, unclaimed_route, shipping_paid_by
-	  FROM read_public_raffle($1)`,
-		[]any{raffleID},
-		&r.ID, &r.Code, &r.Slug, &r.Title, &r.Status, &r.Currency, &r.TicketPrice, &r.EndsAt, &r.PublishedAt, &r.TotalTickets, &r.TicketsSold,
-		&r.TicketsAvailable, &r.MinimumTickets, &r.MinimumReached, &title, &prize.Description, &category, &currency, &prize.ApprovedValue,
-		&version, &content, &hash, &frozenAt, &r.ClaimDays, &r.DeliveryDays, &r.UnclaimedRoute, &r.ShippingPaidBy)
+	err := row.Scan(append([]any{&l.ID, &l.Code, &l.Slug, &l.Title, &l.Status, &l.Currency, &l.TicketPrice, &l.EndsAt, &l.TotalTickets, &l.TicketsSold,
+		&l.TicketsAvailable, &l.MinimumTickets, &l.MinimumReached, &title, &category, &currency, &value}, more...)...)
+	if err == nil && title != nil {
+		l.Prize = &PublishedPrize{Title: *title, Category: *category, Currency: *currency, ApprovedValue: value}
+	}
+	return l, err
+}
+
+// Published implements Service. The page of a purchase knows the raffle by its id, which only says
+// its code here.
+func (p *Postgres) Published(ctx context.Context, ref string) (Published, error) {
+	from := `read_public_raffle_by_ref($1, $2)`
+	if store.IsUUID(ref) {
+		from = `(SELECT named.* FROM read_public_raffle($2::uuid) known CROSS JOIN LATERAL read_public_raffle_by_ref($1, known.raffle_code) named) found`
+	}
+	var (
+		r             Published
+		description   *string
+		version       *int
+		content, hash *string
+		frozenAt      *time.Time
+	)
+	err := p.InTx(ctx, func(tx pgx.Tx) (err error) {
+		r.Listed, err = scanListedAnd(tx.QueryRow(ctx, `SELECT `+listedColumns+`, prize_description, published_at, claim_sla_days,
+		    delivery_sla_days, unclaimed_route, shipping_paid_by, sale_open, terms_version, terms_content, terms_content_hash, terms_frozen_at FROM `+from,
+			store.Market, ref),
+			&description, &r.PublishedAt, &r.ClaimDays, &r.DeliveryDays, &r.UnclaimedRoute, &r.ShippingPaidBy, &r.SaleOpen, &version, &content, &hash, &frozenAt)
+		return err
+	})
 	if err != nil {
 		return Published{}, store.OrNotFound(err)
 	}
-	if title != nil {
-		prize.Title, prize.Category, prize.Currency = *title, *category, *currency
-		r.Prize = &prize
+	if r.Prize != nil {
+		r.Prize.Description = description
 	}
 	if version != nil {
 		r.Terms = &PublishedTerms{*version, *content, *hash, *frozenAt}

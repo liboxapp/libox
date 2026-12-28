@@ -30,7 +30,7 @@ const pen = (amount: string) => ({ amount, currency: 'PEN' });
 const RAFFLE: PublishedRaffle = {
   raffle_id: 'r1', slug: 'una-bici', raffle_code: 'LBX-202612-AB12C', title: 'Sorteo de una bicicleta', status: 'ACTIVE', ticket_price: pen('1000'),
   ends_at: '2027-01-05T23:00:00Z', prize: { title: 'Bicicleta', description: null, approved_value: null }, terms: { content: 'Bases', content_hash: 'h' },
-  total_tickets: 100, tickets_sold: 5, tickets_available: 90, minimum_tickets: 63, minimum_reached: false, claim_sla_days: 7, delivery_sla_days: 30, unclaimed_route: 'CANCEL', shipping_paid_by: 'WINNER',
+  total_tickets: 100, tickets_sold: 5, tickets_available: 90, minimum_tickets: 63, minimum_reached: false, claim_sla_days: 7, delivery_sla_days: 30, unclaimed_route: 'CANCEL', shipping_paid_by: 'WINNER', sale_open: true,
 };
 const ORDER: Order = {
   order_id: 'o1', quantity: 2, status: 'PENDING_PAYMENT', purchase_state: 'RESERVED', cash_amount: pen('2000'), reserved_until: '2026-12-27T20:00:00Z',
@@ -48,7 +48,7 @@ function shown({ orders = [], documents = [], status = 'ACTIVE', raffle, answer,
   state.attempt = attempt ?? null;
   state.answer = answer ? { turn: 1, ok: false, message: 'Una respuesta.', ...answer } : null;
   const person = { id: 'elena', name: 'Elena Rojas', role: 'Compradora', verified: true, staff: false };
-  const html = renderToStaticMarkup(createElement(PurchasePath, { raffle: { ...RAFFLE, status, ...raffle }, person, orders, documents, now: NOW }));
+  const html = renderToStaticMarkup(createElement(PurchasePath, { raffle: { ...RAFFLE, status, sale_open: status === 'ACTIVE', ...raffle }, person, orders, documents, now: NOW }));
   return html.replaceAll(/<[^>]+>/g, ' ').replaceAll(/\s+/g, ' ');
 }
 
@@ -77,6 +77,7 @@ describe('what the page of a purchase offers', () => {
     ['money without tickets', { orders: [order('CHARGED_WITHOUT_TICKETS')] }, [AGAIN, 'o1'], [RESERVE, PAY, MORE]],
     ['money without tickets behind a purchase that was paid', { orders: [order('PAID', { order_id: 'o2' }), order('CHARGED_WITHOUT_TICKETS')] }, [AGAIN, 'Ver mis boletos'], [RESERVE, MORE]],
     ['money without tickets and another reservation', { orders: [order('RESERVED', { order_id: 'o2' }), order('CHARGED_WITHOUT_TICKETS')] }, [AGAIN, PAY], [RESERVE]],
+    ['nothing bought while the market is suspended', { raffle: { sale_open: false } }, [], [RESERVE, PAY]],
     ['nothing bought in a raffle that sells no more', { status: 'SOLD_OUT' }, [], [RESERVE, PAY]],
   ])('with %s', (_name, known, says, hides) => {
     const text = shown(known);

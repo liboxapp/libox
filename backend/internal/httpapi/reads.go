@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/liboxapp/libox/backend/internal/raffles"
+	"github.com/liboxapp/libox/backend/internal/store"
 )
 
 const (
@@ -33,23 +34,29 @@ func optionalAmount(currency string, amount *raffles.Money) *moneyBody {
 }
 
 func pageOf(query url.Values) (raffles.Page, error) {
-	page := raffles.Page{Limit: defaultPage}
-	if query.Has("limit") {
-		limit, err := strconv.Atoi(query.Get("limit"))
-		if err != nil || limit < 1 || limit > maxPage {
-			return raffles.Page{}, invalid("Pide entre 1 y 100 por página.")
-		}
-		page.Limit = limit
+	limit, err := limitOf(query)
+	if err != nil || !query.Has("cursor") {
+		return raffles.Page{Limit: limit}, err
 	}
-	if query.Has("cursor") {
-		after := query.Get("cursor")
-		if !uuidPattern.MatchString(after) {
-			return raffles.Page{}, invalid("Esa página de la lista no existe. Vuelve al principio.")
-		}
-		page.After = &after
+	after := query.Get("cursor")
+	if !store.IsUUID(after) {
+		return raffles.Page{}, noSuchPage()
 	}
-	return page, nil
+	return raffles.Page{After: &after, Limit: limit}, nil
 }
+
+func limitOf(query url.Values) (int, error) {
+	if !query.Has("limit") {
+		return defaultPage, nil
+	}
+	limit, err := strconv.Atoi(query.Get("limit"))
+	if err != nil || limit < 1 || limit > maxPage {
+		return 0, invalid("Pide entre 1 y 100 por página.")
+	}
+	return limit, nil
+}
+
+func noSuchPage() error { return invalid("Esa página de la lista no existe. Vuelve al principio.") }
 
 // --- endpoints --------------------------------------------------------------------------
 
@@ -190,14 +197,14 @@ func (s *server) listClientRaffles(r *http.Request) (any, error) {
 		Raffles []summaryBody `json:"raffles"`
 		Next    *string       `json:"next_cursor"`
 		TraceID string        `json:"trace_id"`
-	}{items, nextOf(found, page, func(raffle raffles.Summary) string { return raffle.ID }), traceOf(r)}, nil
+	}{items, nextOf(found, page.Limit, func(raffle raffles.Summary) string { return raffle.ID }), traceOf(r)}, nil
 }
 
 // nextOf is the cursor of the next page, if there may be one. A page that is not full is the last one.
-func nextOf[T any](found []T, page raffles.Page, idOf func(T) string) *string {
-	if len(found) < page.Limit {
+func nextOf[T any](found []T, limit int, cursorOf func(T) string) *string {
+	if len(found) < limit {
 		return nil
 	}
-	last := idOf(found[len(found)-1])
+	last := cursorOf(found[len(found)-1])
 	return &last
 }

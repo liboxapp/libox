@@ -113,7 +113,7 @@ func (f *fakeRaffles) ClientRaffles(_ context.Context, actor raffles.Actor, clie
 	return f.found, f.record("ClientRaffles", actor, client, page)
 }
 
-func (f *fakeRaffles) OnSale(_ context.Context, page raffles.Page) ([]raffles.Listed, error) {
+func (f *fakeRaffles) OnSale(_ context.Context, page raffles.SalePage) ([]raffles.Listed, error) {
 	return f.listed, f.record("OnSale", page)
 }
 

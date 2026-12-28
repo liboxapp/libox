@@ -14,7 +14,8 @@ para que lo use alguien de verdad.
 | Qué falta | Qué necesita | De quién depende |
 |---|---|---|
 | **Titular por el servicio.** La cuenta viene de la semilla; el servicio solo la hace titular al dar de alta | Una operación de alta de cuenta y su ruta | Diego: módulo de identidad |
-| **Catálogo y cola del personal.** Quien compra solo llega a un sorteo por su dirección, y el personal, por la ficha del organizador. Tampoco hay una lista de compras a medias de todos los sorteos | Las [consultas](mvp1-consultas-lectura.md) 3, 9 y el catálogo de la 8 | Diego: base |
+| **Cola del personal.** El personal llega a un sorteo por la ficha de su organizador. Tampoco hay una lista de compras a medias de todos los sorteos | La [consulta](mvp1-consultas-lectura.md) 3 | Diego: base |
+| **Organizador en la página pública.** No dice quién organiza el sorteo | Qué nombre es público | Diego |
 | **Textos legales.** El reglamento, la declaración jurada y la plantilla de las bases son de ensayo: se aceptan sin leer un texto `[LEGAL→ABOGADO]` | El texto de cada uno y dónde guardarlo | El abogado y Diego |
 | **Cobro.** El aviso del proveedor lo hace una ruta local | Contrato con el proveedor y su webhook autenticado | Diego |
 | **Dinero sin boleto.** Si entra un cobro con el mercado suspendido, consta el dinero y no se emite boleto. Queda como error en el registro del servicio, y quien compró lo ve en la página de su compra, sin el motivo | Quién lo mira y cómo se devuelve | Diego y Adrián |
@@ -29,9 +30,8 @@ para que lo use alguien de verdad.
 | **Esquema.** La base se arma con carpetas que no están en el repositorio, así que esto solo arranca donde estén | Integrar el esquema como migraciones | Diego: D1 |
 | **Despliegue** | Lo anterior, y subir Next.js (abajo) | Diego |
 
-La página de compra cierra la venta a la hora que publica la base, que no suma el tiempo en pausa. Tras una
-pausa puede negar un pago que sí daría boletos, nunca al revés. Hace falta que la lectura traiga la hora ya
-corregida.
+Lo público enseña la hora de cierre con las pausas sumadas. La página del organizador todavía enseña la hora
+con la que creó el sorteo, sin ellas. Con el mercado suspendido, la portada sale vacía y no dice por qué.
 
 ## Antes de desplegar: subir Next.js
 

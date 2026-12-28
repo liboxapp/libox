@@ -13,7 +13,7 @@ const LISTED: CatalogRaffle = {
 const RAFFLE: PublishedRaffle = {
   ...LISTED, raffle_code: 'LBX-202612-AB12C', prize: { title: 'Bicicleta urbana', description: 'De aluminio.', approved_value: pen('50000') },
   terms: { content: 'Bases del sorteo.\nSe entrega en Lima.', content_hash: 'a1b2c3' }, tickets_available: 1190, minimum_tickets: 63, minimum_reached: false,
-  claim_sla_days: 7, delivery_sla_days: 30, unclaimed_route: 'CANCEL', shipping_paid_by: 'WINNER',
+  claim_sla_days: 7, delivery_sla_days: 30, unclaimed_route: 'CANCEL', shipping_paid_by: 'WINNER', sale_open: true,
 };
 const NOW = '2026-12-27T19:00:00Z';
 
@@ -64,9 +64,10 @@ describe('the public page of a raffle', () => {
   });
 
   it.each<[string, Partial<PublishedRaffle>, string]>([
-    ['is paused', { status: 'PAUSED' }, 'En pausa'],
-    ['was cancelled', { status: 'CANCELLED' }, 'Cancelado'],
-    ['has its hour behind, before its status says so', { ends_at: NOW }, 'Venta terminada'],
+    ['is paused', { status: 'PAUSED', sale_open: false }, 'En pausa'],
+    ['was cancelled', { status: 'CANCELLED', sale_open: false }, 'Cancelado'],
+    ['has its hour behind, before its status says so', { ends_at: NOW, sale_open: false }, 'Venta terminada'],
+    ['is in a market that was suspended', { sale_open: false }, 'Suspendido'],
   ])('offers no purchase when it %s', (_name, known, status) => {
     const text = textOf(page(known));
     expect(text).toContain(status);

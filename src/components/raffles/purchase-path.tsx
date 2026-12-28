@@ -18,7 +18,6 @@ import {
   howItEnded,
   isLive,
   isQuantity,
-  isSelling,
   isStuck,
   MAYBE_DONE,
   outcomeOf,
@@ -68,7 +67,7 @@ function settled(answer: Answer | null, orders: Order[]): Answer | null {
 export function PurchasePath({ raffle, person, orders, documents, now }: Props) {
   const router = useRouter();
   const id = raffle.raffle_id;
-  const isOnSale = isSelling(raffle, new Date(now));
+  const isOnSale = raffle.sale_open;
   const isPayable = (order: Order) => takesPayment(raffle, order, new Date(now));
 
   const last = orders.at(0);
