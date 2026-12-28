@@ -32,9 +32,8 @@ para que lo use alguien de verdad.
 
 - **Hora de cierre.** Lo público la enseña con las pausas sumadas. «Mis boletos» y las páginas del organizador
   todavía enseñan la que se puso al crear el sorteo, sin ellas: tras una pausa se ven dos horas distintas.
-- **Mercado suspendido.** La portada sale vacía y no dice por qué. Además, con el sorteo en pausa o con la venta
-  terminada, la página no sabe que el mercado está suspendido y puede ofrecer un pago que cobra sin dar boletos.
-  Hace falta que la lectura lo diga; está pedido.
+- **Mercado suspendido.** La portada sale vacía y no dice por qué; la página de cada sorteo sí. La página de compra
+  no ofrece un pago que no daría boletos, pero si el mercado se suspende mientras se paga, el dinero puede entrar igual.
 - **Los tres sellos de la portada** afirman cosas que hoy no se comprueban: la prueba criptográfica de cada
   sorteo, el RUC activo y las pasarelas reguladas. El texto es de Adrián `[LEGAL→ABOGADO]`.
 

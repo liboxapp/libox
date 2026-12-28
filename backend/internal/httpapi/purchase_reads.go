@@ -137,12 +137,15 @@ func (s *server) getPublished(r *http.Request) (any, error) {
 		UnclaimedRoute string              `json:"unclaimed_route"`
 		ShippingPaidBy string              `json:"shipping_paid_by"`
 		SaleOpen       bool                `json:"sale_open"`
+		PaymentOpen    bool                `json:"payment_open"`
+		MarketOpen     bool                `json:"market_open"`
 		Prize          *publishedPrizeBody `json:"prize"`
 		Terms          *publishedTermsBody `json:"terms"`
 		TraceID        string              `json:"trace_id"`
 	}{
 		offerBody: offerOf(p.Listed), PublishedAt: p.PublishedAt, ClaimDays: p.ClaimDays, DeliveryDays: p.DeliveryDays,
-		UnclaimedRoute: p.UnclaimedRoute, ShippingPaidBy: p.ShippingPaidBy, SaleOpen: p.SaleOpen, TraceID: traceOf(r),
+		UnclaimedRoute: p.UnclaimedRoute, ShippingPaidBy: p.ShippingPaidBy, SaleOpen: p.SaleOpen,
+		PaymentOpen: p.PaymentOpen, MarketOpen: p.MarketOpen, TraceID: traceOf(r),
 	}
 	if prize := prizeOf(p.Prize); prize != nil {
 		body.Prize = &publishedPrizeBody{*prize, p.Prize.Description}

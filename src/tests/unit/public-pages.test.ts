@@ -18,7 +18,7 @@ const pen = (amount: string) => ({ amount, currency: 'PEN' });
 const RAFFLE = {
   raffle_id: 'r1', raffle_code: 'LBX-202612-AB12C', slug: 'una-bici', title: 'Sorteo de una bici', status: 'ACTIVE', ticket_price: pen('1000'), ends_at: '2099-01-05T23:00:00Z',
   prize: { title: 'Bicicleta', description: null, approved_value: pen('50000') }, terms: null, total_tickets: 100, tickets_sold: 5, tickets_available: 90,
-  minimum_tickets: 63, minimum_reached: false, claim_sla_days: 7, delivery_sla_days: 30, unclaimed_route: 'CANCEL', shipping_paid_by: 'WINNER', sale_open: true,
+  minimum_tickets: 63, minimum_reached: false, claim_sla_days: 7, delivery_sla_days: 30, unclaimed_route: 'CANCEL', shipping_paid_by: 'WINNER', sale_open: true, payment_open: true, market_open: true,
 };
 
 const textOf = (page: ReactElement) => renderToStaticMarkup(page).replaceAll(/<[^>]+>/g, ' ').replaceAll(/\s+/g, ' ');

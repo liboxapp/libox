@@ -30,7 +30,7 @@ const pen = (amount: string) => ({ amount, currency: 'PEN' });
 const RAFFLE: PublishedRaffle = {
   raffle_id: 'r1', slug: 'una-bici', raffle_code: 'LBX-202612-AB12C', title: 'Sorteo de una bicicleta', status: 'ACTIVE', ticket_price: pen('1000'),
   ends_at: '2027-01-05T23:00:00Z', prize: { title: 'Bicicleta', description: null, approved_value: null }, terms: { content: 'Bases', content_hash: 'h' },
-  total_tickets: 100, tickets_sold: 5, tickets_available: 90, minimum_tickets: 63, minimum_reached: false, claim_sla_days: 7, delivery_sla_days: 30, unclaimed_route: 'CANCEL', shipping_paid_by: 'WINNER', sale_open: true,
+  total_tickets: 100, tickets_sold: 5, tickets_available: 90, minimum_tickets: 63, minimum_reached: false, claim_sla_days: 7, delivery_sla_days: 30, unclaimed_route: 'CANCEL', shipping_paid_by: 'WINNER', sale_open: true, payment_open: true, market_open: true,
 };
 const ORDER: Order = {
   order_id: 'o1', quantity: 2, status: 'PENDING_PAYMENT', purchase_state: 'RESERVED', cash_amount: pen('2000'), reserved_until: '2026-12-27T20:00:00Z',
@@ -48,7 +48,7 @@ function shown({ orders = [], documents = [], status = 'ACTIVE', raffle, answer,
   state.attempt = attempt ?? null;
   state.answer = answer ? { turn: 1, ok: false, message: 'Una respuesta.', ...answer } : null;
   const person = { id: 'elena', name: 'Elena Rojas', role: 'Compradora', verified: true, staff: false };
-  const html = renderToStaticMarkup(createElement(PurchasePath, { raffle: { ...RAFFLE, status, sale_open: status === 'ACTIVE', ...raffle }, person, orders, documents, now: NOW }));
+  const html = renderToStaticMarkup(createElement(PurchasePath, { raffle: { ...RAFFLE, status, sale_open: status === 'ACTIVE', payment_open: status !== 'CANCELLED', ...raffle }, person, orders, documents, now: NOW }));
   return html.replaceAll(/<[^>]+>/g, ' ').replaceAll(/\s+/g, ' ');
 }
 
@@ -80,7 +80,7 @@ describe('what the page of a purchase offers', () => {
     ['nothing bought, and no ticket left to reserve', { raffle: { tickets_available: 0 }, documents: [RULES] }, [], [RESERVE, 'Aceptar documento']],
     ['tickets paid, and no ticket left to reserve', { orders: [order('PAID', { ticket_numbers: [7], tickets_in_force: 1 })], raffle: { tickets_available: 0 } }, ['Tu número'], [MORE]],
     ['a reservation of the last tickets', { orders: [order('RESERVED')], raffle: { tickets_available: 0 } }, ['Pagar S/ 20.00'], [RESERVE]],
-    ['nothing bought while the market is suspended', { raffle: { sale_open: false } }, [], [RESERVE, PAY]],
+    ['nothing bought while the market is suspended', { raffle: { sale_open: false, payment_open: false, market_open: false } }, [], [RESERVE, PAY]],
     ['nothing bought in a raffle that sells no more', { status: 'SOLD_OUT' }, [], [RESERVE, PAY]],
   ])('with %s', (_name, known, says, hides) => {
     const text = shown(known);
@@ -118,7 +118,8 @@ describe('what the page of a purchase offers', () => {
     ['nobody knows whether it was paid', { orders: [order('PAYMENT_OPEN')], answer: pay({ order: 'o1', fate: 'lost', message: 'Vuelve a enviarlo' }) },
       ['Vuelve a enviarlo', PAY], []],
     ['a payment that is open and would come too late', { orders: [openPayment], status: 'ENDED_TIME' }, ['cobro', 'sin resolver'], [PAY, RESERVE]],
-    ['a payment that is open while the market is suspended', { orders: [openPayment], raffle: { sale_open: false } }, ['sin resolver'], [PAY, RESERVE]],
+    ['a payment that is open while the market is suspended', { orders: [openPayment], raffle: { sale_open: false, payment_open: false, market_open: false } }, ['sin resolver'], [PAY, RESERVE]],
+    ['a payment that is open in a pause, while the market is suspended', { orders: [order('PAYMENT_OPEN')], status: 'PAUSED', raffle: { sale_open: false, payment_open: false, market_open: false } }, ['sin resolver'], [PAY, RESERVE]],
     ['a payment that is open after the hour of the sale', { orders: [openPayment], raffle: { ends_at: NOW } }, ['sin resolver'], [PAY, RESERVE]],
     ['a payment that is open in a raffle that was cancelled', { orders: [order('PAYMENT_OPEN')], status: 'CANCELLED' }, ['sin resolver'], [PAY]],
     ['tickets paid behind a reservation that expired', { orders: [order('RESERVATION_EXPIRED', B), paid()] }, ['Tu reserva de 3 boletos venció', 'Tu número', MORE], [RESERVE]],

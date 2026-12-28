@@ -400,7 +400,7 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
     await visitor.context().close();
     await page.goto(buying);
     await expect(page.getByText('Premio: Bicicleta urbana')).toBeVisible();
-    await expect(page.getByText('no vende boletos ahora')).toHaveCount(0);
+    await expect(page.getByText(/no vende boletos ahora|suspendida por ahora/)).toHaveCount(0);
   });
 
   await test.step('an order that did not get there is asked for again, and is only one', async () => {
@@ -447,7 +447,7 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
       await pay('S/ 40.00').click();
       await expect(page.getByRole('main').getByRole('alert')).toContainText('Pagarlo ahora no daría los boletos');
       await expect(page.getByRole('button', { name: /^(Pagar|Reservar)/ })).toHaveCount(0);
-      await expect(page.getByText('no vende boletos ahora')).toBeVisible();
+      await expect(page.getByText('suspendida por ahora en todo Libox')).toBeVisible();
       expect(queryAsOwner(`SELECT count(*) AS charged FROM payments WHERE order_id = '${order}' AND status = 'APPROVED'`)).toEqual([{ charged: 0 }]);
       // The provider had already charged it.
       await post(ELENA.id, '/local/payment-approvals', { provider_reference, amount: { amount: '4000', currency: 'PEN' } });
