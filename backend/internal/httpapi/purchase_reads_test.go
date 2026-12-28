@@ -10,7 +10,8 @@ import (
 )
 
 const (
-	publicURL  = "/api/v2/raffles/" + raffleID
+	catalogURL = "/api/v2/raffles"
+	publicURL  = catalogURL + "/" + raffleID
 	ordersURL  = "/api/v2/me/orders/" + raffleID
 	ticketsURL = "/api/v2/me/tickets"
 	gateURL    = "/api/v2/legal/gate"
@@ -30,9 +31,9 @@ func TestAPublishedRaffleIsForAnybody(t *testing.T) {
 		"unclaimed_route": "CANCEL", "shipping_paid_by": "WINNER", "trace_id": "` + traceID + `", `
 
 	api := newTestAPI()
-	published := raffles.Published{ID: raffleID, Code: "LBX-202612-AB12C", Slug: "sorteo", Title: "Sorteo", Status: "ACTIVE", Currency: "PEN", TicketPrice: 1000,
-		EndsAt: instant, PublishedAt: instant, TotalTickets: 100, TicketsSold: 3, TicketsAvailable: pointer(90),
-		ClaimDays: 7, DeliveryDays: 30, UnclaimedRoute: "CANCEL", ShippingPaidBy: "WINNER"}
+	published := raffles.Published{Listed: raffles.Listed{ID: raffleID, Code: "LBX-202612-AB12C", Slug: "sorteo", Title: "Sorteo", Status: "ACTIVE", Currency: "PEN", TicketPrice: 1000,
+		EndsAt: instant, TotalTickets: 100, TicketsSold: 3, TicketsAvailable: pointer(90)},
+		PublishedAt: instant, ClaimDays: 7, DeliveryDays: 30, UnclaimedRoute: "CANCEL", ShippingPaidBy: "WINNER"}
 	api.raffles.published = published
 	assertJSON(t, api.do("GET", publicURL, "", ""), http.StatusOK, start+`"prize": null, "terms": null, "minimum_tickets": null, "minimum_reached": null}`)
 	assertRaffleCalls(t, api, raffleCall{"Published", []any{raffleID}})
@@ -47,10 +48,35 @@ func TestAPublishedRaffleIsForAnybody(t *testing.T) {
 		"minimum_tickets": 63, "minimum_reached": false}`)
 }
 
-func TestAPublishedRaffleNeedsAnID(t *testing.T) {
+func TestAPublishedRaffleIsFoundByAnyOfItsNames(t *testing.T) {
+	for _, ref := range []string{raffleID, "un-sorteo", "LBX-202612-AB12C"} {
+		api := newTestAPI()
+		if status := api.do("GET", catalogURL+"/"+ref, "", "").Code; status != http.StatusOK {
+			t.Errorf("%s: status %d", ref, status)
+		}
+		assertRaffleCalls(t, api, raffleCall{"Published", []any{ref}})
+	}
+	for _, ref := range []string{"un%20sorteo", "%00", "sorteo%2Fotro", strings.Repeat("a", 161)} {
+		api := newTestAPI()
+		assertError(t, api.do("GET", catalogURL+"/"+ref, "", ""), http.StatusNotFound, codeNotFound)
+		assertRaffleCalls(t, api)
+	}
+}
+
+func TestWhatIsForSaleIsForAnybody(t *testing.T) {
 	api := newTestAPI()
-	assertError(t, api.do("GET", "/api/v2/raffles/un-sorteo", "", ""), http.StatusNotFound, codeNotFound)
-	assertRaffleCalls(t, api)
+	assertJSON(t, api.do("GET", catalogURL, "", ""), http.StatusOK, `{"items": [], "next_cursor": null, "trace_id": "`+traceID+`"}`)
+	assertRaffleCalls(t, api, raffleCall{"OnSale", []any{raffles.Page{Limit: 20}}})
+
+	listed := raffles.Listed{ID: raffleID, Code: "LBX-202612-AB12C", Slug: "sorteo", Title: "Sorteo", Status: "ACTIVE", Currency: "PEN", TicketPrice: 1000,
+		EndsAt: instant, TotalTickets: 100, TicketsSold: 3, TicketsAvailable: pointer(90), MinimumTickets: pointer(63), MinimumReached: pointer(false),
+		Prize: &raffles.PublishedPrize{Title: "Bicicleta", Category: "P_A", Currency: "PEN", ApprovedValue: pointer(raffles.Money(50000))}}
+	api.raffles.listed = []raffles.Listed{listed}
+	assertJSON(t, api.do("GET", catalogURL, "", ""), http.StatusOK, `{"items": [{"raffle_id": "`+raffleID+`", "raffle_code": "LBX-202612-AB12C", "slug": "sorteo",
+		"title": "Sorteo", "status": "ACTIVE", "ticket_price": {"amount": "1000", "currency": "PEN"}, "ends_at": "2099-01-05T12:00:00Z",
+		"total_tickets": 100, "tickets_sold": 3, "tickets_available": 90, "minimum_tickets": 63, "minimum_reached": false,
+		"prize": {"title": "Bicicleta", "category": "P_A", "approved_value": {"amount": "50000", "currency": "PEN"}}}],
+		"next_cursor": null, "trace_id": "`+traceID+`"}`)
 }
 
 func TestTheOrdersOfWhoeverAsksAreListed(t *testing.T) {
@@ -87,9 +113,10 @@ func TestTheTicketsOfWhoeverAsksAreListed(t *testing.T) {
 		"next_cursor": null, "trace_id": "`+traceID+`"}`)
 }
 
-func TestTheListsOfWhoeverAsksGoByPages(t *testing.T) {
-	for path, last := range map[string]string{ordersURL: orderID, ticketsURL: raffleID} {
+func TestTheListsGoByPages(t *testing.T) {
+	for path, last := range map[string]string{ordersURL: orderID, ticketsURL: raffleID, catalogURL: raffleID} {
 		api := newTestAPI()
+		api.raffles.listed = []raffles.Listed{{ID: newID}, {ID: raffleID}}
 		api.raffles.purchases = []raffles.Purchase{{ID: newID}, {ID: orderID}}
 		api.raffles.holdings = []raffles.Holding{{RaffleID: newID}, {RaffleID: raffleID}}
 		if body := api.do("GET", path+"?limit=2&cursor="+newID, ownerID, "").Body.String(); !strings.Contains(body, `"next_cursor":"`+last+`"`) {
@@ -141,7 +168,7 @@ func TestACatalogWithoutDocumentsIsAnAlarm(t *testing.T) {
 	}
 }
 
-func TestOnlyThePublishedRaffleIsReadWithoutAnActor(t *testing.T) {
+func TestWhatIsNotPublicNeedsAnActor(t *testing.T) {
 	for _, path := range []string{ordersURL, "/api/v2/me/orders/x", ticketsURL, gateURL + "?action=IDENTITY_VERIFICATION"} {
 		api := newTestAPI()
 		assertError(t, api.do("GET", path, "", ""), http.StatusUnauthorized, codeInvalidCredentials)
