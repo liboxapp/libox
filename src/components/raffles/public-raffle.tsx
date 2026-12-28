@@ -4,7 +4,7 @@ import { StatusBadge } from '@/components/organizers/status-badge';
 import { buttonVariants } from '@/components/ui/button';
 import { catalogPage, purchasePage, raffleStatusCopy } from '@/lib/organizers/copy';
 import { limaDateTime, solesOf } from '@/lib/organizers/raffle-draft';
-import { shownStatus, whyNotForSale, type PublishedRaffle } from '@/lib/raffles/raffle';
+import { saleHour, shownStatus, whyNotForSale, type PublishedRaffle } from '@/lib/raffles/raffle';
 import { cn } from '@/lib/utils';
 import { Conditions } from './conditions';
 import { TermsText } from './step-parts';
@@ -12,18 +12,17 @@ import { StubLine, Ticket } from './ticket';
 import { TicketsSold } from './tickets-sold';
 
 /** What anybody may know of a raffle. The cost and the tickets come before the way to buy (PRD, PU-03). */
-export function PublicRaffle({ raffle }: { raffle: PublishedRaffle }) {
+export function PublicRaffle({ raffle, now }: { raffle: PublishedRaffle; now: Date }) {
   const { prize, terms } = raffle;
-  const status = shownStatus(raffle);
-  const closing = raffle.sale_open ? 'Cierra' : status === 'ENDED_TIME' ? 'La venta cerró' : null;
-  const notForSale = whyNotForSale(raffle);
+  const closing = saleHour(raffle, now);
+  const notForSale = whyNotForSale(raffle, now);
 
   return (
     <article className="grid gap-8">
       <header className="grid justify-items-start gap-2">
         <BackLink href={catalogPage()}>Sorteos</BackLink>
         <h1 className="text-h1 wrap-anywhere">{raffle.title}</h1>
-        <StatusBadge status={raffleStatusCopy(status)} testId="raffle-status" />
+        <StatusBadge status={raffleStatusCopy(shownStatus(raffle, now))} testId="raffle-status" />
       </header>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-14">
         <div className="lg:sticky lg:top-24 lg:order-last lg:self-start">

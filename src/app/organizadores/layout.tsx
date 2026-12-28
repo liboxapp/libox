@@ -9,7 +9,7 @@ import { currentPerson, isLocal, SECTION_PATH } from '@/lib/organizers/local';
 
 /* A plain title here would leave the pages below without the template of the root layout. */
 export const metadata: Metadata = {
-  title: { default: 'Organizadores', template: '%s · Libox' },
+  title: { default: 'Organizadores', template: '%s en Libox' },
 };
 
 /* The environment and the person are read on every request, never during the build. */

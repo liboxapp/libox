@@ -21,7 +21,7 @@ const textOf = (html: string) => html.replaceAll(/<[^>]+>/g, ' ').replaceAll(/\s
 const catalog = (known: Partial<Parameters<typeof Catalog>[0]>) =>
   renderToStaticMarkup(createElement(Catalog, { raffles: [LISTED], next: null, isFirst: true, ...known }));
 const page = (known: Partial<PublishedRaffle> = {}) =>
-  renderToStaticMarkup(createElement(PublicRaffle, { raffle: { ...RAFFLE, ...known } }));
+  renderToStaticMarkup(createElement(PublicRaffle, { raffle: { ...RAFFLE, ...known }, now: new Date(NOW) }));
 
 describe('the catalog', () => {
   it('says of a raffle what it takes to choose it, and leads to its page', () => {
@@ -71,7 +71,7 @@ describe('the public page of a raffle', () => {
   ])('offers no purchase when it %s', (_name, known, status) => {
     const text = textOf(page(known));
     expect(text).toContain(status);
-    expect(text).toContain('Este sorteo no vende boletos ahora.');
+    expect(text).toContain(known.status === 'CANCELLED' ? 'Este sorteo se canceló.' : 'Este sorteo no vende boletos ahora.');
     expect(text).not.toMatch(/Comprar boletos|A la venta|por reservar/);
     // Whoever reserved before may still have it to pay.
     expect(page(known)).toContain('href="/organizadores/sorteos/r1/comprar"');
@@ -84,7 +84,8 @@ describe('the public page of a raffle', () => {
     expect(text).toContain('La venta de boletos está suspendida por ahora en todo Libox.');
     expect(text).not.toMatch(/Comprar boletos|A la venta|La venta cerró|no vende boletos/);
     // It would not sell either way.
-    expect(textOf(page({ ...suspended, status: 'CANCELLED' }))).toContain('Este sorteo no vende boletos ahora.');
+    expect(textOf(page({ ...suspended, status: 'CANCELLED' }))).toContain('Este sorteo se canceló.');
+    expect(textOf(page({ ...suspended, ends_at: NOW }))).toMatch(/Venta terminada.*no vende boletos ahora/);
   });
 
   it('offers no purchase when every ticket is reserved', () => {
@@ -94,9 +95,16 @@ describe('the public page of a raffle', () => {
     expect(text).not.toContain('Comprar boletos');
   });
 
+  it('does not expect more tickets of a raffle that sold them all', () => {
+    const text = textOf(page({ tickets_available: 0, tickets_sold: 1200 }));
+    expect(text).toContain('Agotado');
+    expect(text).toContain('Se vendieron todos los boletos.');
+    expect(text).not.toMatch(/A la venta|volver a quedar|La venta cierra|Comprar boletos/);
+  });
+
   it('says when the sale closes only when that is known', () => {
     const hour = '5 de enero a las 18:00';
-    expect(textOf(page())).toContain(`Cierra ${hour}`);
+    expect(textOf(page())).toContain(`La venta cierra ${hour}`);
     expect(textOf(page({ status: 'ENDED_TIME', sale_open: false }))).toContain(`La venta cerró ${hour}`);
     for (const status of ['PAUSED', 'CANCELLED', 'SOLD_OUT', 'SUSPENDED_MARKET']) {
       expect(textOf(page({ status, sale_open: false }))).not.toContain(hour);
@@ -105,8 +113,8 @@ describe('the public page of a raffle', () => {
 
   it('does not say of a cancelled raffle what will happen in it', () => {
     const text = textOf(page({ status: 'CANCELLED', sale_open: false }));
-    expect(text).toContain('63 boletos. No se alcanzó.');
-    expect(text).not.toMatch(/Si ganas|Si nadie lo reclama|Con menos/);
+    expect(text).toContain('63 boletos.');
+    expect(text).not.toMatch(/Si ganas|Si nadie lo reclama|Con menos|alcanzó/);
   });
 
   it('writes every number of things in the same way', () => {
