@@ -27,6 +27,7 @@ import {
   STUCK,
   takesPayment,
   ticketsText,
+  saleHour,
   whyNotForSale,
   whyBlocked,
   type Order,
@@ -167,7 +168,7 @@ export function PurchasePath({ raffle, person, orders, documents, now }: Props) 
 
   // Buying again is not offered to whoever paid and got nothing.
   // What was sent and never answered can be asked for again: its tickets may be the ones that are gone.
-  const canBuy = raffle.sale_open && stuck.length === 0 && (attempt !== null || !whyNotForSale(raffle));
+  const canBuy = raffle.sale_open && stuck.length === 0 && (attempt !== null || !whyNotForSale(raffle, new Date(now)));
   const isBuying = canBuy && (!bought || after === paid[0].order_id || (attempt !== null && !isAnswered(bought)));
   if (!live && !isBuying) {
     const buyMore = () => {
@@ -178,7 +179,8 @@ export function PurchasePath({ raffle, person, orders, documents, now }: Props) 
       <div className="grid gap-8">
         {told}
         {(!paying?.ok && unfound) || said('reserve')}
-        {bought && <Bought raffle={raffle} order={bought} buyMore={canBuy ? buyMore : undefined} />}
+        {!told && !unfound && !bought && answer?.step !== 'reserve' && <p className="text-secondary-foreground">No tienes compras en este sorteo.</p>}
+        {bought && <Bought raffle={raffle} now={now} order={bought} buyMore={canBuy ? buyMore : undefined} />}
       </div>
     );
   }
@@ -320,8 +322,9 @@ function Stuck({ order, focus, code }: { order: Order; focus: boolean; code?: st
   );
 }
 
-function Bought({ raffle, order, buyMore }: { raffle: PublishedRaffle; order: Order; buyMore?: () => void }) {
+function Bought({ raffle, now, order, buyMore }: { raffle: PublishedRaffle; now: string; order: Order; buyMore?: () => void }) {
   const { ticket_numbers: numbers, tickets_in_force: count } = order;
+  const closing = saleHour(raffle, new Date(now));
   return (
     <div className="grid gap-5">
       <Ticket
@@ -344,7 +347,7 @@ function Bought({ raffle, order, buyMore }: { raffle: PublishedRaffle; order: Or
         </div>
         <TicketNumbers label={count === 1 ? 'Tu número' : 'Tus números'} numbers={numbers} />
         <p className="text-caption text-secondary-foreground">
-          Cierre de la venta: {limaDateTime(raffle.ends_at)}.
+          {closing && `${closing} el ${limaDateTime(raffle.ends_at)}.`}
           {count > numbers.length && ` Aquí se ven los primeros ${formatCount(numbers.length)} de ${formatCount(count)} números.`}
         </p>
       </Ticket>

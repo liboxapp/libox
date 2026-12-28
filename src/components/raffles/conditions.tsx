@@ -14,7 +14,7 @@ export function Conditions({ raffle }: { raffle: PublishedRaffle }) {
       `${formatCount(total_tickets)} en total, ${formatCount(tickets_sold)} ${tickets_sold === 1 ? 'vendido' : 'vendidos'}.` +
         (free === null || !raffle.sale_open ? '' : left(free)),
     ],
-    ...(minimum === null ? [] : [['Mínimo', `${ticketsText(minimum)}. ${raffle.minimum_reached ? 'Ya se alcanzó.' : isCancelled ? 'No se alcanzó.' : 'Con menos, el sorteo se cancela.'}`]]),
+    ...(minimum === null ? [] : [['Mínimo', `${ticketsText(minimum)}.${isCancelled ? '' : raffle.minimum_reached ? ' Ya se alcanzó.' : ' Con menos, el sorteo se cancela.'}`]]),
     ...(isCancelled ? [] : [
       ['Si ganas', `Tienes ${days(claim)} para reclamar el premio. La entrega puede tardar ${days(delivery)}.`],
       ['Si nadie lo reclama', raffle.unclaimed_route === 'REDRAW' ? 'Se sortea otra vez.' : 'El sorteo se cancela.'],

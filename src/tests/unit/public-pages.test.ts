@@ -58,7 +58,7 @@ describe('the home page', () => {
     refuses(503, 'El servicio no responde.');
     const text = textOf(await home());
     expect(text).toContain('El servicio no responde.');
-    expect(text).not.toMatch(/no hay sorteos|No hay más/);
+    expect(text).not.toMatch(/no hay sorteos|No hay más|Ver desde el principio/);
   });
 
   it('gives the way back from a page that does not exist', async () => {

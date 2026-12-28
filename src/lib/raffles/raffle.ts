@@ -319,19 +319,27 @@ export const isSelling = ({ status, ends_at }: { status: string; ends_at: string
   SELLING.includes(status) && new Date(ends_at) > now;
 
 /** Why nothing can be reserved now, or null. All the tickets may be reserved, and some let go later. */
-export function whyNotForSale({ status, sale_open, market_open, tickets_available }: PublishedRaffle): string | null {
-  if (!sale_open) {
-    return SELLING.includes(status) && !market_open
-      ? 'La venta de boletos está suspendida por ahora en todo Libox.'
-      : 'Este sorteo no vende boletos ahora.';
-  }
-  return tickets_available === 0 ? 'Ahora no queda ningún boleto por reservar. Pueden volver a quedar si vence una reserva.' : null;
+export function whyNotForSale(raffle: PublishedRaffle, now: Date): string | null {
+  const status = shownStatus(raffle, now);
+  if (status === 'CANCELLED') return 'Este sorteo se canceló.';
+  if (status === 'SOLD_OUT') return 'Se vendieron todos los boletos.';
+  if (status === 'SUSPENDED_MARKET' && !raffle.market_open) return 'La venta de boletos está suspendida por ahora en todo Libox.';
+  if (!raffle.sale_open) return 'Este sorteo no vende boletos ahora.';
+  return raffle.tickets_available === 0 ? 'Ahora no queda ningún boleto por reservar. Pueden volver a quedar si vence una reserva.' : null;
 }
 
-/** The status to show: the hour and the market can close a sale before its own status changes. */
-export function shownStatus({ status, sale_open, market_open }: PublishedRaffle): string {
-  if (sale_open || !SELLING.includes(status)) return status;
-  return market_open ? 'ENDED_TIME' : 'SUSPENDED_MARKET';
+/** The status to show: the last ticket, the hour and the market end a sale before its own status changes. */
+export function shownStatus({ status, ends_at, sale_open, market_open, tickets_sold, total_tickets }: PublishedRaffle, now: Date): string {
+  if (!SELLING.includes(status)) return status;
+  if (sale_open) return tickets_sold >= total_tickets ? 'SOLD_OUT' : status;
+  return market_open || new Date(ends_at) <= now ? 'ENDED_TIME' : 'SUSPENDED_MARKET';
+}
+
+/** What `ends_at` is of the sale, or null when it says nothing: in a pause it moves, and what was cancelled does not reach it. */
+export function saleHour(raffle: PublishedRaffle, now: Date): string | null {
+  const status = shownStatus(raffle, now);
+  if (status === 'ENDED_TIME') return 'La venta cerró';
+  return raffle.sale_open && status !== 'SOLD_OUT' ? 'La venta cierra' : null;
 }
 
 type Sale = Pick<PublishedRaffle, 'status' | 'ends_at' | 'payment_open' | 'tickets_available'>;

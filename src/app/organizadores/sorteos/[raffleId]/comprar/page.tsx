@@ -56,7 +56,7 @@ async function Purchase({ raffleId, person }: { raffleId: string; person: Person
   if (!orders.ok) return <ServiceFailure message={orders.message} />;
   const { title, slug, prize } = raffle.data;
   const now = new Date();
-  const notForSale = whyNotForSale(raffle.data);
+  const notForSale = whyNotForSale(raffle.data, now);
 
   return (
     <div className="grid max-w-2xl gap-8">
