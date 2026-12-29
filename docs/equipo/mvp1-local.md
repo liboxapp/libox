@@ -2,7 +2,7 @@
 title: MVP1 en local — levantarlo y probarlo
 status: borrador
 tags: [mvp1, desarrollo, pruebas]
-updated: 2026-12-27
+updated: 2026-12-28
 description: Cómo levantar MVP1 en tu máquina, qué pulsar desde el alta de un organizador hasta el primer boleto pagado, qué órdenes lo prueban y qué es simulado.
 ---
 
@@ -52,8 +52,8 @@ cambias en una, las demás no hacen nada y te piden recargar cuando intentas alg
 5. **Lo que sigue lo hacen otros.** En cada paso la página dice a quién le toca y tiene un botón para
    actuar como esa persona: Patricia añade el precio de dos comercios, aprueba el valor y lo pasa a
    Legal; Hugo da por pasada la revisión, y Nadia publica.
-6. **Elena Rojas · Compradora:** en «Comprar boletos», registra la verificación, acepta el
-   documento que falta, reserva y paga. El cobro es simulado. Al acabar ves tus números, y en «Mis
+6. **Elena Rojas · Compradora:** desde la página del sorteo, «Ver la página pública» y «Comprar boletos».
+   Actúa como Elena, registra la verificación, acepta el documento que falta, reserva y paga. El cobro es simulado. Al acabar ves tus números, y en «Mis
    boletos», los de todos tus sorteos.
 
 Para no quedarte a medias, usa un premio de hasta S/ 1,000 y precios parecidos al valor declarado.
