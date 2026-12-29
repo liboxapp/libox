@@ -127,6 +127,13 @@ describe('the way to the queue', () => {
     expect(asked()).toEqual([]);
   });
 
+  it.each(Object.entries(pages))('does not hold %s for long when the queue does not answer', async (_, page) => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    await page();
+    const at = fetchMock.mock.calls.findIndex(([url]) => String(url).includes('/staff/'));
+    expect(timeout.mock.calls[at][0]).toBeLessThanOrEqual(2000);
+  });
+
   it.each(Object.entries(pages))('is still in %s when nobody knows, and the page stands', async (_, page) => {
     answer = DOWN;
     const html = await page();
