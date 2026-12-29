@@ -137,6 +137,16 @@ test('a form that gets no answer does not leave the page in English, and it can 
   await expect(page.getByRole('heading', { name: 'Algo falló en esta página' })).toHaveCount(0);
 });
 
+test('changing who acts without an answer leaves a page in Spanish, with a way out', async ({ page }) => {
+  await page.goto('/organizadores');
+  await page.route(/\/organizadores/, (route) => (route.request().method() === 'POST' ? route.abort() : route.fallback()));
+  await page.getByLabel('Quién actúa').selectOption({ label: LUIS });
+
+  await expect(page.getByRole('heading', { name: 'Algo falló en esta página', level: 1 })).toBeVisible();
+  await page.getByRole('link', { name: 'Ver los sorteos' }).click();
+  await expect(page.getByRole('heading', { name: 'Sorteos a la venta' })).toBeVisible();
+});
+
 test('the staff is sent to an owner to sign up an organizer', async ({ page }) => {
   await page.goto('/organizadores');
   await actAs(page, COMPLIANCE.option);
