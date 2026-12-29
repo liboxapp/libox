@@ -44,9 +44,10 @@ para que lo use alguien de verdad.
   la base (Diego), y con un proveedor real hará falta un margen antes de que venza la reserva.
 - **Los tres sellos de la portada** afirman cosas que hoy no se comprueban: la prueba criptográfica de cada
   sorteo, el RUC activo y las pasarelas reguladas. El texto es de Adrián `[LEGAL→ABOGADO]`.
-- **Un corte de conexión al verificar la identidad, en el alta, en la revisión del expediente o al cambiar de persona**
-  cambia la página por la de error y se pierde lo escrito. Los demás pasos del sorteo y de la compra lo aguantan
-  sin salir de la página.
+- **Un corte de conexión al verificar la identidad, en el alta, en cualquier paso de la ficha del organizador o al
+  cambiar de persona** cambia la página por la de error y se pierde lo escrito. Los demás pasos del sorteo y de la
+  compra lo aguantan sin salir de la página. Si la conexión no ha vuelto, «Volver a cargar» acaba en la página de
+  error del navegador.
 
 ## Antes de desplegar: subir Next.js
 
