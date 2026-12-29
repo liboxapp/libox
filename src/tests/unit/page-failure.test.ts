@@ -1,6 +1,6 @@
-import { createElement } from 'react';
+import { createElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import AppError from '@/app/error';
 import OrganizersError from '@/app/organizadores/error';
 
@@ -8,6 +8,14 @@ const pages = [
   ['of the site', AppError],
   ['of the organizers', OrganizersError],
 ] as const;
+
+/** What the button of the page is given to call, wherever it is. */
+function handlersIn(node: ReactNode): unknown[] {
+  if (Array.isArray(node)) return node.flatMap(handlersIn);
+  if (!isValidElement(node)) return [];
+  const { retry, children } = (node as ReactElement<{ retry?: unknown; children?: ReactNode }>).props;
+  return [...(retry ? [retry] : []), ...handlersIn(children)];
+}
 
 describe.each(pages)('the page %s that broke', (_, page) => {
   const html = renderToStaticMarkup(createElement(page, { error: new Error('secret detail'), retry: () => {} }));
@@ -18,9 +26,18 @@ describe.each(pages)('the page %s that broke', (_, page) => {
     expect(html).toContain('Volver a cargar');
   });
 
+  it('asks for the page again with what Next.js gives for it', () => {
+    const retry = vi.fn();
+    expect(handlersIn(page({ error: new Error(), retry }))).toEqual([retry]);
+  });
+
   it('does not tell what broke', () => {
     expect(html).not.toContain('secret detail');
   });
+});
+
+it('gives a way out of the page of the site, which has no header', () => {
+  expect(renderToStaticMarkup(createElement(AppError, { error: new Error(), retry: () => {} }))).toMatch(/<a[^>]*href="\/#sorteos"[^>]*>Ver los sorteos</);
 });
 
 it('leaves a single main landmark in each page', () => {
