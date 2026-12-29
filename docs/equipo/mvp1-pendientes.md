@@ -31,8 +31,7 @@ para que lo use alguien de verdad.
 | **Despliegue** | Lo anterior, y subir Next.js (abajo) | Diego |
 
 - **Hora de cierre.** Lo público la enseña con las pausas sumadas. «Mis boletos» todavía
-  enseña la que se puso al crear el sorteo, sin ellas: tras una pausa se ven dos horas distintas. La página del
-  organizador no da ninguna, y su botón de comprar usa la que se puso al crearlo.
+  enseña la que se puso al crear el sorteo, sin ellas: tras una pausa se ven dos horas distintas.
 - **Mercado suspendido.** La portada sale vacía y no dice por qué; la página de cada sorteo sí. La página de compra
   no ofrece un pago que no daría boletos.
 - **Cobros que entran sin boletos.** Al abrir un cobro, la base no comprueba lo que comprobará al aprobarlo. El
