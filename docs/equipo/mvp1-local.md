@@ -2,7 +2,7 @@
 title: MVP1 en local — levantarlo y probarlo
 status: borrador
 tags: [mvp1, desarrollo, pruebas]
-updated: 2026-12-28
+updated: 2026-12-29
 description: Cómo levantar MVP1 en tu máquina, qué pulsar desde el alta de un organizador hasta el primer boleto pagado, qué órdenes lo prueban y qué es simulado.
 ---
 
@@ -12,7 +12,8 @@ Un organizador se da de alta, lo activan, prepara su primer sorteo, se publica y
 boleto, todo desde la pantalla. Diseños:
 [organizador](../superpowers/specs/2026-12-26-mvp1-organizador-design.md),
 [sorteo](../superpowers/specs/2026-12-26-mvp1-sorteo-design.md),
-[pantallas del sorteo](../superpowers/specs/2026-12-27-mvp1-pantallas-sorteo-design.md), y lecturas
+[pantallas del sorteo](../superpowers/specs/2026-12-27-mvp1-pantallas-sorteo-design.md),
+[cola del personal](../superpowers/specs/2026-12-28-mvp1-cola-personal-design.md), y lecturas
 [del sorteo](../superpowers/specs/2026-12-27-mvp1-lecturas-sorteo-design.md) y
 [de la compra](../superpowers/specs/2026-12-27-mvp1-lecturas-compra-design.md).
 
@@ -51,7 +52,8 @@ cambias en una, las demás no hacen nada y te piden recargar cuando intentas alg
    Escribe las bases, acepta la declaración jurada y envía el sorteo a revisión.
 5. **Lo que sigue lo hacen otros.** En cada paso la página dice a quién le toca y tiene un botón para
    actuar como esa persona: Patricia añade el precio de dos comercios, aprueba el valor y lo pasa a
-   Legal; Hugo da por pasada la revisión, y Nadia publica.
+   Legal; Hugo da por pasada la revisión, y Nadia publica. Los tres tienen además «Sorteos por revisar», en la
+   lista de organizadores, con lo que espera su paso. Inés Cárdenas, superadministradora, ve todos y no resuelve ninguno.
 6. **Elena Rojas · Compradora:** desde la página del sorteo, «Ver la página pública» y «Comprar boletos».
    Actúa como Elena, registra la verificación, acepta el documento que falta, reserva y paga. El cobro es simulado. Al acabar ves tus números, y en «Mis
    boletos», los de todos tus sorteos.
@@ -80,7 +82,7 @@ todo y **borra la base**: cada arranque empieza de cero.
 
 Las trece rutas de los pasos están en el diseño del sorteo, y las que leen, en los de lecturas; `e2e/raffle.spec.ts` recorre los
 pasos en orden y sirve de ejemplo. Además de los de arriba, actúan Julia Ccori y Tomás Vega (titulares), Patricia
-Rivas (Valoración), Hugo Salinas (Legal), Nadia Flores (Moderación) y Elena Rojas (compradora).
+Rivas (Valoración), Hugo Salinas (Legal), Nadia Flores (Moderación), Inés Cárdenas (superadministradora) y Elena Rojas (compradora).
 
 `local/seed_market.sql` abre el mercado con lo mínimo: premios nuevos, ventas de uno a 30 días,
 comisión del nivel de entrada y tarjeta de crédito como único medio de pago.

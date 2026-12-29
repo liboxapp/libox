@@ -2,7 +2,7 @@
 title: MVP1 — qué quedó fuera
 status: borrador
 tags: [mvp1, pendientes]
-updated: 2026-12-28
+updated: 2026-12-29
 description: Lo que MVP1 no hace todavía, qué le falta a cada cosa y de quién depende.
 ---
 
@@ -14,7 +14,8 @@ para que lo use alguien de verdad.
 | Qué falta | Qué necesita | De quién depende |
 |---|---|---|
 | **Titular por el servicio.** La cuenta viene de la semilla; el servicio solo la hace titular al dar de alta | Una operación de alta de cuenta y su ruta | Diego: módulo de identidad |
-| **Cola del personal.** El personal llega a un sorteo por la ficha de su organizador. Tampoco hay una lista de compras a medias de todos los sorteos | La consulta 3, pedida a la base el 28/12/2026 ([diseño](../superpowers/specs/2026-12-28-mvp1-cola-personal-design.md)) | Diego: base |
+| **Compras a medias.** El personal no tiene una lista de las de todos los sorteos | Quién la mira y una consulta nueva | Diego |
+| **Sorteos que no salen de la cola.** Los de más de S/ 1.000, y los que valen algo muy distinto de los precios encontrados, se quedan en valoración, entre los primeros | Una operación que los saque de ahí | Diego: base |
 | **Organizador en la página pública.** No dice quién organiza el sorteo | Qué nombre es público | Diego |
 | **Textos legales.** El reglamento, la declaración jurada y la plantilla de las bases son de ensayo: se aceptan sin leer un texto `[LEGAL→ABOGADO]` | El texto de cada uno y dónde guardarlo | El abogado y Diego |
 | **Cobro.** El aviso del proveedor lo hace una ruta local | Contrato con el proveedor y su webhook autenticado | Diego |
@@ -30,8 +31,8 @@ para que lo use alguien de verdad.
 | **Esquema.** La base se arma con carpetas que no están en el repositorio, así que esto solo arranca donde estén | Integrar el esquema como migraciones | Diego: D1 |
 | **Despliegue** | Lo anterior, y subir Next.js (abajo) | Diego |
 
-- **Hora de cierre.** Lo público la enseña con las pausas sumadas. «Mis boletos» todavía
-  enseña la que se puso al crear el sorteo, sin ellas: tras una pausa se ven dos horas distintas.
+- **Hora de cierre.** Lo público y «Mis boletos» la enseñan con las pausas del sorteo sumadas. No se ha visto con una
+  pausa de verdad: ninguna operación de MVP1 pausa un sorteo. El tiempo con el mercado suspendido no se suma.
 - **Lista del organizador.** Da el estado que tiene el sorteo, sin mirar el mercado ni la hora de cierre con las
   pausas: con el mercado suspendido dice «A la venta», y la página del sorteo, «Sin venta ahora». La consulta 2 no
   trae esos dos datos.
