@@ -25,7 +25,9 @@ export default async function PurchasePage({ params }: PageProps<'/organizadores
     return <ServiceFailure message={found.message} />;
   }
   const raffle = found.data;
-  const isPublished = raffle.published_at !== null;
+  // The sale is read where anybody reads it: the hour to close counts the pauses there.
+  const published = raffle.published_at ? await fetchPublished(raffleId) : null;
+  const notForSale = published?.ok ? whyNotForSale(published.data, new Date()) : null;
   const refusal = person.staff
     ? 'El personal de Libox no puede comprar boletos.'
     : 'No puedes comprar boletos de tu propio sorteo.';
@@ -35,9 +37,10 @@ export default async function PurchasePage({ params }: PageProps<'/organizadores
       <div className="grid gap-2">
         <BackLink href={rafflePage(raffleId)}>{raffle.title}</BackLink>
         <h1 className="text-h1">Comprar boletos</h1>
-        <p className="text-secondary-foreground">{isPublished ? refusal : NOT_ON_SALE}</p>
+        <p className="text-secondary-foreground">{published ? refusal : NOT_ON_SALE}</p>
+        {notForSale && <p className="text-secondary-foreground">{notForSale}</p>}
       </div>
-      {isPublished && <TurnOf person={people.find(({ role }) => role === 'Compradora')} />}
+      {published?.ok && !notForSale && <TurnOf person={people.find(({ role }) => role === 'Compradora')} />}
     </div>
   );
 }
