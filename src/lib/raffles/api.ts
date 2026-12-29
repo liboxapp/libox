@@ -58,7 +58,9 @@ export function fetchWaiting(actor: string, cursor?: string) {
 
 /** Whether to lead them to the queue. Only the service knows, and a failure is not a no. */
 export async function mayReview({ id: actor, staff }: Person): Promise<boolean> {
-  return staff && (await request('/staff/raffles/pending?limit=1', { actor }).then((asked) => asked.ok || asked.status !== 403));
+  if (!staff) return false;
+  const asked = await request('/staff/raffles/pending?limit=1', { actor, timeout: 2_000 });
+  return asked.ok || asked.status !== 403;
 }
 
 /** What is for sale, the first to close first, or the page that a cursor leads to. Nobody has to say who they are. */

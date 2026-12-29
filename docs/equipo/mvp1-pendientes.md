@@ -31,8 +31,8 @@ para que lo use alguien de verdad.
 | **Esquema.** La base se arma con carpetas que no están en el repositorio, así que esto solo arranca donde estén | Integrar el esquema como migraciones | Diego: D1 |
 | **Despliegue** | Lo anterior, y subir Next.js (abajo) | Diego |
 
-- **Hora de cierre.** Lo público y «Mis boletos» la enseñan con las pausas del sorteo sumadas. No se ha visto con una
-  pausa de verdad: ninguna operación de MVP1 pausa un sorteo. El tiempo con el mercado suspendido no se suma.
+- **Hora de cierre.** Lo público y «Mis boletos» la enseñan con las pausas del sorteo sumadas, y durante una pausa la
+  callan. No se ha visto con una pausa de verdad: ninguna operación de MVP1 pausa un sorteo. El tiempo con el mercado suspendido no se suma.
 - **Lista del organizador.** Da el estado que tiene el sorteo, sin mirar el mercado ni la hora de cierre con las
   pausas: con el mercado suspendido dice «A la venta», y la página del sorteo, «Sin venta ahora». La consulta 2 no
   trae esos dos datos.

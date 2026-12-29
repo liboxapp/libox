@@ -5,8 +5,8 @@ import (
 	"time"
 )
 
-// waiting reads the whole queue of somebody, by the smallest pages. Other tests move raffles
-// meanwhile, so nothing is said of how many there are.
+// waiting reads the whole queue of somebody, by the smallest pages. Other tests leave raffles in it,
+// so nothing is said of how many there are.
 func (f fixture) waiting(actor Actor) map[string]Waiting {
 	f.t.Helper()
 	found := map[string]Waiting{}

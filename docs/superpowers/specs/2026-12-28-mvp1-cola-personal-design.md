@@ -44,7 +44,8 @@ Diego la confirme, y está fuera del repositorio.
 
 - **`/organizadores/revision`,** con el título «Sorteos por revisar». Se llega desde la lista de organizadores y
   desde la página de cada sorteo, y solo ve el enlace el personal que ve algún paso. La web lo sabe preguntando por
-  la cola: si la respuesta es un 403, no hay enlace. Si falla de otra forma, el enlace sigue, y la cola dirá qué pasa.
+  la cola: si la respuesta es un 403, no hay enlace. Si falla de otra forma, o tarda más de dos segundos, el enlace sigue, y la cola
+  dirá qué pasa.
 - **Cada fila:** el título, que lleva a la página del sorteo; el organizador; en qué paso está, porque Legal ve
   dos y el superadministrador los tres, y desde cuándo espera.
 - **Sin botones para resolver.** Eso se hace en la página del sorteo, que ya enseña cada formulario solo a quien le

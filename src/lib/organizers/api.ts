@@ -53,9 +53,11 @@ type Call = {
   trace?: string;
   /** Idempotency key: the database gives back what it already made with it. */
   key?: string;
+  /** For an answer that a page can do without. */
+  timeout?: number;
 };
 
-export async function request<T>(path: string, { actor, method = 'GET', body, trace, key }: Call): Promise<Result<T>> {
+export async function request<T>(path: string, { actor, method = 'GET', body, trace, key, timeout = TIMEOUT_MS }: Call): Promise<Result<T>> {
   const headers = new Headers();
   if (actor) headers.set('X-Libox-Local-Actor', actor);
   if (body) headers.set('Content-Type', 'application/json');
@@ -69,7 +71,7 @@ export async function request<T>(path: string, { actor, method = 'GET', body, tr
       headers,
       body: body && JSON.stringify(body),
       cache: 'no-store',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeout),
     });
   } catch {
     return { ok: false, status: 0, code: CODE_UNREACHABLE, message: UNREACHABLE };

@@ -92,7 +92,8 @@ function HoldingTicket({ holding }: { holding: Holding }) {
       <TicketNumbers label="Anulados, ya no participan" numbers={numbersThat('VOIDED')} />
       <TicketNumbers label="Devueltos, ya no participan" numbers={numbersThat('REFUNDED')} />
       <p className="text-caption text-secondary-foreground">
-        Cierre de la venta: {limaDateTime(holding.ends_at)}.
+        {/* In a pause it moves. */}
+        {holding.status !== 'PAUSED' && `Cierre de la venta: ${limaDateTime(holding.ends_at)}.`}
         {isCut && ` Aquí se ven ${tickets.length} de tus ${own_tickets} boletos.`}
       </p>
     </Ticket>

@@ -172,6 +172,26 @@ func TestTheTicketsOfSomebodyComeByRaffle(t *testing.T) {
 	}
 }
 
+func TestTheRafflesOfABuyerComeByPagesTheLastOneFirst(t *testing.T) {
+	f := connect(t)
+	first, last, buyer := f.newPublished().created.RaffleID, f.newPublished().created.RaffleID, f.newBuyer()
+	for _, id := range []string{first, last} {
+		f.pay(buyer, f.buy(buyer, id, 1))
+	}
+	page := Page{Limit: 1}
+	for _, want := range []string{last, first} {
+		held := must[[]Holding](f)(f.Holdings(t.Context(), buyer, page))
+		if len(held) != 1 || held[0].RaffleID != want {
+			t.Fatalf("after %v comes %+v, want the raffle %s", page.After, held, want)
+		}
+		page.After = &want
+	}
+	all := must[[]Holding](f)(f.Holdings(t.Context(), buyer, Page{Limit: 20}))
+	if len(all) != 2 || all[0].RaffleID != last || all[1].RaffleID != first {
+		t.Errorf("together they come as %+v", all)
+	}
+}
+
 func TestTheDocumentsThatAreMissingAreTheOnesToAccept(t *testing.T) {
 	f := connect(t)
 	s, person := f.newPublished(), f.newVerified()
