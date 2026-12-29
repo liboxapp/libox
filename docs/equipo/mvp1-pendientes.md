@@ -16,8 +16,8 @@ para que lo use alguien de verdad.
 | **Titular por el servicio.** La cuenta viene de la semilla; el servicio solo la hace titular al dar de alta | Una operación de alta de cuenta y su ruta | Diego: módulo de identidad |
 | **Compras a medias.** El personal no tiene una lista de las de todos los sorteos | Quién la mira y una consulta nueva | Diego |
 | **Sorteos que no salen de la cola.** Los de más de S/ 1.000, y los que valen algo muy distinto de los precios encontrados, se quedan en valoración, entre los primeros | Una operación que los saque de ahí | Diego: base |
-| **Nombre legal del organizador.** El alta solo pide el comercial, que es el público. Como el legal no puede quedar vacío, recibe el mismo texto | Pedirlo en el alta o en el expediente | Diego |
-| **Cambiar el nombre comercial.** Se escribe en el alta y ninguna ruta lo cambia. Con el organizador activo, la base tampoco deja a la aplicación | Si queda fijo al activar o hace falta una operación | Diego |
+| **Nombre legal del organizador.** El alta solo pide el comercial, que es el público. Como el legal no puede quedar vacío, recibe el mismo texto, y la base lo fija al presentar el expediente | Pedirlo en el alta, o antes de presentar el expediente | Diego |
+| **Cambiar el nombre comercial.** Se escribe en el alta y ninguna ruta lo cambia. Con el organizador activo, la base tampoco deja a la aplicación, por un permiso que falta y no por una regla; suspendido, sí | Si queda fijo al activar o hace falta una operación | Diego |
 | **Nombres comerciales repetidos.** Dos organizadores pueden llamarse igual, o uno llamarse «Libox», y ese nombre es público | Qué nombres no se admiten y quién lo mira | Diego y Adrián |
 | **Textos legales.** El reglamento, la declaración jurada y la plantilla de las bases son de ensayo: se aceptan sin leer un texto `[LEGAL→ABOGADO]` | El texto de cada uno y dónde guardarlo | El abogado y Diego |
 | **Cobro.** El aviso del proveedor lo hace una ruta local | Contrato con el proveedor y su webhook autenticado | Diego |
