@@ -54,9 +54,30 @@ describe('the page to buy', () => {
     // Its hour is the one from before the pauses: the sale can still be open.
     const managed = { raffle_id: 'r1', title: 'Sorteo de una bici', status: 'ACTIVE', ends_at: '2026-12-27T18:00:00Z', published_at: '2026-12-20T18:00:00Z' };
     answer(fetchManagement, { ok: true, data: managed });
-    expect(textOf(await page())).toContain('No puedes comprar boletos de tu propio sorteo.');
+    const text = textOf(await page());
+    expect(text).toContain('No puedes comprar boletos de tu propio sorteo.');
+    expect(text).toContain('Le toca a Elena Rojas');
+    expect(text).not.toContain('no vende');
+  });
+
+  it('does not send who manages the raffle to somebody who could not buy either', async () => {
+    const managed = { raffle_id: 'r1', title: 'Sorteo de una bici', status: 'CANCELLED', ends_at: '2027-01-05T23:00:00Z', published_at: '2026-12-20T18:00:00Z' };
+    answer(fetchManagement, { ok: true, data: managed });
+    answer(fetchPublished, { ok: true, data: { ...RAFFLE, status: 'CANCELLED', sale_open: false } });
+    const cancelled = textOf(await page());
+    expect(cancelled).toContain('Este sorteo se canceló.');
+    expect(cancelled).not.toContain('Le toca a');
+
+    // Nobody knows: nothing is said of the sale, and nobody is sent.
+    answer(fetchPublished, refusal);
+    const unknown = textOf(await page());
+    expect(unknown).toContain('No puedes comprar boletos de tu propio sorteo.');
+    expect(unknown).not.toMatch(/Le toca a|se canceló/);
+
     answer(fetchManagement, { ok: true, data: { ...managed, status: 'DRAFT', published_at: null } });
-    expect(textOf(await page())).toContain('Este sorteo no vende boletos ahora.');
+    const draft = textOf(await page());
+    expect(draft).toContain('Este sorteo no vende boletos ahora.');
+    expect(draft).not.toContain('Le toca a');
   });
 
   it('says why nothing is sold, by the hour it is', async () => {
