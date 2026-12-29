@@ -72,6 +72,22 @@ func TestARaffleWaitsForWhoeverReviewsIt(t *testing.T) {
 	wantSeen("ACTIVE")
 }
 
+func TestOnlyTheStaffReadsTheLegalNameOfAnOrganizerWithoutATradeName(t *testing.T) {
+	f := connect(t)
+	f.tradeName = nil
+	id := f.newValuation().created.RaffleID
+	if waiting, isListed := f.waiting(valuator)[id]; !isListed || waiting.ClientName != "Persona de prueba" {
+		t.Errorf("the queue reads %+v", waiting)
+	}
+	id = f.newPublished().created.RaffleID
+	if organizer := must[Published](f)(f.Published(t.Context(), id)).Organizer; organizer != nil {
+		t.Errorf("its page says that %q organizes it", *organizer)
+	}
+	if listed, isListed := f.onSale()[id]; !isListed || listed.Organizer != nil {
+		t.Errorf("the catalog reads %+v", listed)
+	}
+}
+
 func TestTheQueueIsOnlyForWhoeverReviews(t *testing.T) {
 	f := connect(t)
 	owner, _ := f.newOrganizer()

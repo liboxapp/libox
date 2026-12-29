@@ -2,7 +2,7 @@
 title: MVP1 — catálogo público con sorteos reales
 status: borrador
 tags: [mvp1, catalogo, sorteos, backend, frontend, diseño]
-updated: 2026-12-27
+updated: 2026-12-29
 description: La portada y la página pública de cada sorteo dejan los datos de ejemplo y se leen de la base, sin sesión.
 ---
 
@@ -53,7 +53,7 @@ Los nombres salen de V22 (`listRaffles`, `getRaffle`). El servicio no calcula, n
 - **Sin cuenta atrás.** El sistema de diseño (L4 §5.4) la pide con la hora del servidor y sin segundos. La fecha
   y la hora de cierre dicen lo mismo sin prisa.
 - **Sin el nombre del organizador ni su RUC,** hasta que Diego decida cuál es público. La página de ejemplo sí
-  los enseñaba.
+  los enseñaba. El 29/12/2026 decidió que es público el comercial, y desde entonces sale; el RUC, no.
 - **Sin la probabilidad.** El diseño la pide junto al precio; falta que Adrián diga cómo se expresa mientras se
   siguen vendiendo boletos. Se dan los vendidos y el total.
 - **Sin ganador.** El sorteo todavía no se ejecuta.

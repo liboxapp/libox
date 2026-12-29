@@ -272,8 +272,8 @@ type MarketReference struct {
 	AuthorParty string `json:"author_party"`
 }
 
-// Listed is a raffle for sale as anybody may read it. It says nothing about
-// what it collects.
+// Listed is a raffle for sale as anybody may read it. It says nothing about what it
+// collects.
 type Listed struct {
 	ID               string
 	Code             string

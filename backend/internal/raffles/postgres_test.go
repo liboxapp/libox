@@ -40,6 +40,8 @@ type fixture struct {
 	clients *clients.Postgres
 	log     *bytes.Buffer
 	t       *testing.T
+	// tradeName is the one of the organizers to come.
+	tradeName *string
 }
 
 func connect(t *testing.T) fixture {
@@ -49,7 +51,7 @@ func connect(t *testing.T) fixture {
 	return fixture{NewPostgres(pool, logger), clients.NewPostgres(pool, localenv.Fixtures{
 		IdentityProvider: "IDP_LOCAL",
 		LegalDocuments:   []string{"a3000000-0000-4000-8000-000000000001", "a3000000-0000-4000-8000-000000000002"},
-	}, logger), log, t}
+	}, logger), log, t, new("Rifas de prueba")}
 }
 
 func (f fixture) uuid() string { f.t.Helper(); return dbtest.UUID(f.t, f.Pool) }
@@ -78,15 +80,16 @@ func (f fixture) newVerified() Actor {
 	return person
 }
 
-// signUp gives an organizer two names that differ, to tell which one is read. The service asks for one.
+// signUp gives an organizer a legal name that is not its trade name, to tell which one is read. The
+// service asks for one.
 func (f fixture) signUp(owner Actor) string {
 	f.t.Helper()
 	var id string
 	if err := f.InTx(f.t.Context(), func(tx pgx.Tx) error {
 		if err := tx.QueryRow(f.t.Context(), `INSERT INTO clients
 		    (id, market_code, legal_name, trade_name, entity_type, owner_user_id, owner_document_hash, trace_id)
-		  SELECT gen_random_uuid(), 'PE', 'Persona de prueba', 'Rifas de prueba', 'NATURAL', id, document_number_hash, $2 FROM users WHERE id = $1
-		  RETURNING id::text`, owner.ID, f.uuid()).Scan(&id); err != nil {
+		  SELECT gen_random_uuid(), 'PE', 'Persona de prueba', $3, 'NATURAL', id, document_number_hash, $2 FROM users WHERE id = $1
+		  RETURNING id::text`, owner.ID, f.uuid(), f.tradeName).Scan(&id); err != nil {
 			return err
 		}
 		_, err := tx.Exec(f.t.Context(), `SELECT op_client_member_add($1, $2, $1, 'CLIENT_OWNER')`, owner.ID, id)
