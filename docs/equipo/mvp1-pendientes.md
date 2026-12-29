@@ -44,6 +44,8 @@ para que lo use alguien de verdad.
   la base (Diego), y con un proveedor real hará falta un margen antes de que venza la reserva.
 - **Los tres sellos de la portada** afirman cosas que hoy no se comprueban: la prueba criptográfica de cada
   sorteo, el RUC activo y las pasarelas reguladas. El texto es de Adrián `[LEGAL→ABOGADO]`.
+- **Un corte de conexión en el alta, el expediente o la activación** cambia la página por la de error y se pierde lo
+  escrito. Los formularios del sorteo y de la compra sí lo aguantan sin salir de la página.
 
 ## Antes de desplegar: subir Next.js
 
