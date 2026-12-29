@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import RafflePage from '@/app/organizadores/sorteos/[raffleId]/page';
 import { fetchPublished, fetchRaffle } from '@/lib/raffles/api';
 
-vi.mock('@/lib/raffles/api', () => ({ fetchMissing: vi.fn(), fetchPublished: vi.fn(), fetchRaffle: vi.fn() }));
+vi.mock('@/lib/raffles/api', () => ({ fetchMissing: vi.fn(), fetchPublished: vi.fn(), fetchRaffle: vi.fn(), mayReview: vi.fn() }));
 const PEOPLE = {
   tomas: { id: 'tomas', name: 'Tomás Paz', role: 'Titular', verified: true, staff: false },
   nadia: { id: 'nadia', name: 'Nadia Flores', role: 'Moderación', verified: true, staff: true },

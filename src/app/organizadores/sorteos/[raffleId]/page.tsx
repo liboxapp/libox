@@ -3,12 +3,13 @@ import { notFound } from 'next/navigation';
 import { Notice } from '@/components/organizers/form-parts';
 import { BackLink, ServiceFailure } from '@/components/organizers/page-parts';
 import { StatusBadge } from '@/components/organizers/status-badge';
+import { PageLink } from '@/components/raffles/catalog';
 import { RafflePath } from '@/components/raffles/raffle-path';
 import { RaffleSale } from '@/components/raffles/raffle-sale';
 import { RaffleAccounts } from '@/components/raffles/ticket';
-import { organizerRaffles, raffleStatusCopy } from '@/lib/organizers/copy';
+import { organizerRaffles, raffleStatusCopy, reviewPage } from '@/lib/organizers/copy';
 import { currentPerson } from '@/lib/organizers/local';
-import { fetchMissing, fetchPublished, fetchRaffle } from '@/lib/raffles/api';
+import { fetchMissing, fetchPublished, fetchRaffle, mayReview } from '@/lib/raffles/api';
 import { shownStatus, TITLE_AFFIDAVIT } from '@/lib/raffles/raffle';
 
 export const metadata: Metadata = { title: 'Sorteo' };
@@ -18,7 +19,7 @@ export default async function RafflePage({ params }: PageProps<'/organizadores/s
   const current = await currentPerson();
   if (!current.ok) return <ServiceFailure message={current.message} />;
   const { person, people } = current.data;
-  const found = await fetchRaffle(person.id, raffleId);
+  const [found, isReviewer] = await Promise.all([fetchRaffle(person.id, raffleId), mayReview(person)]);
   if (!found.ok) {
     if (found.status === 404) notFound();
     return <ServiceFailure message={found.message} />;
@@ -35,7 +36,10 @@ export default async function RafflePage({ params }: PageProps<'/organizadores/s
   return (
     <div className="grid gap-8">
       <div className="grid justify-items-start gap-2">
-        <BackLink href={organizerRaffles(raffle.client_id)}>Sorteos del organizador</BackLink>
+        <div className="flex flex-wrap gap-x-6">
+          {isReviewer && <BackLink href={reviewPage()}>Sorteos por revisar</BackLink>}
+          <BackLink href={organizerRaffles(raffle.client_id)}>Sorteos del organizador</BackLink>
+        </div>
         <h1 className="text-h1 wrap-anywhere">{raffle.title}</h1>
         <StatusBadge status={raffleStatusCopy(published?.ok ? shownStatus(published.data, now) : raffle.status)} testId="raffle-status" />
       </div>
@@ -45,6 +49,12 @@ export default async function RafflePage({ params }: PageProps<'/organizadores/s
           {published && !published.ok && <Notice>{`No pudimos leer cómo va la venta. ${published.message}`}</Notice>}
           {/* The key: what was said to one person is not for the next. */}
           <RafflePath key={person.id} raffle={raffle} person={person} people={people} affidavit={affidavit} />
+          {/* Next to where a step ends: on a phone the one above is out of sight. */}
+          {isReviewer && (
+            <div>
+              <PageLink href={reviewPage()}>Volver a los sorteos por revisar</PageLink>
+            </div>
+          )}
         </div>
         <div className="lg:sticky lg:top-10 lg:self-start">
           <RaffleAccounts raffle={raffle} />

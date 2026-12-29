@@ -65,6 +65,16 @@ export type RaffleSummary = {
   tickets_sold: number;
 };
 
+/** A raffle in a step of its review. */
+export type WaitingRaffle = {
+  raffle_id: string;
+  title: string;
+  status: string;
+  client_name: string;
+  /** When it got to the step. */
+  waiting_since: string;
+};
+
 /** A raffle for sale, as the catalog has it. */
 export type CatalogRaffle = {
   raffle_id: string;

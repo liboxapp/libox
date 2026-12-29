@@ -644,6 +644,72 @@ test('an affidavit that is missing can still be accepted after the raffle was se
   await expect(step.getByRole('status')).toContainText('Aceptaste la declaración');
 });
 
+test('whoever reviews finds the raffle in their queue, and only while it is theirs', async ({ page, request }) => {
+  const TITLE = 'Sorteo para la cola';
+  const LEGAL = 'Hugo Salinas · Legal';
+  const raffle = await createRaffle(page, TITLE);
+  const post = poster(request);
+  await post(TOMAS.id, `/raffles/${raffle}/terms`, { content: TERMS, template_version_id: 'a3000000-0000-4000-8000-000000000005' });
+  await post(TOMAS.id, `/raffles/${raffle}/submit`);
+
+  const main = page.getByRole('main');
+  const toQueue = page.getByRole('link', { name: 'Sorteos por revisar', exact: true });
+  const row = main.getByRole('listitem').filter({ hasText: TITLE });
+  const act = async (person: string) => {
+    await page.goto('/organizadores');
+    await page.getByLabel('Quién actúa').selectOption({ label: person });
+    await expect(page.getByTestId('current-actor')).toHaveText(person);
+    await expect(page.getByRole('heading', { name: 'Organizadores', level: 1 })).toBeVisible();
+  };
+  const openQueue = async (person: string) => {
+    await act(person);
+    await toQueue.click();
+    await expect(page.getByRole('heading', { name: 'Sorteos por revisar', level: 1 })).toBeVisible();
+  };
+
+  await test.step('neither the owner nor the staff that reviews nothing has a queue', async () => {
+    for (const person of [TOMAS.option, RISK.option]) {
+      await act(person);
+      await expect(toQueue).toHaveCount(0);
+      await page.goto('/organizadores/revision');
+      await expect(main.getByRole('alert')).toBeVisible();
+      await expect(main.getByText(TITLE)).toHaveCount(0);
+      await page.goto(`/organizadores/sorteos/${raffle}`);
+      await expect(status(page)).toHaveText('En valoración');
+      await expect(toQueue).toHaveCount(0);
+    }
+  });
+
+  await test.step('Legal sees it from the valuation, and cannot approve the value', async () => {
+    await openQueue(LEGAL);
+    await expect(row).toContainText(new RegExp(`^${TITLE}${ORGANIZER}Espera desde el .+En valoración$`));
+    await row.getByRole('link').click();
+    await expect(page.getByText('La valoración la lleva Patricia Rivas · Valoración')).toBeVisible();
+    await expect(main.getByRole('form')).toHaveCount(0);
+  });
+
+  await test.step('Valuation takes its two steps, and goes back to a queue without it', async () => {
+    await openQueue('Patricia Rivas · Valoración');
+    await row.getByRole('link').click();
+    await addPrice(page, 'Comercio Uno', '500');
+    await expect(page.getByRole('list', { name: 'Precios encontrados' })).toContainText('Comercio Uno');
+    await addPrice(page, 'Comercio Dos', '500');
+    const decision = form(page, 'Aprobar el valor');
+    await decision.getByLabel('Motivo').fill('Precio contrastado en dos comercios');
+    await decision.getByRole('button').click();
+    await page.getByRole('button', { name: 'Pasar a revisión legal' }).click();
+    await expect(status(page)).toHaveText('En revisión legal');
+    await page.getByRole('link', { name: 'Volver a los sorteos por revisar' }).click();
+    await expect(page.getByRole('heading', { name: 'Sorteos por revisar', level: 1 })).toBeVisible();
+    await expect(row).toHaveCount(0);
+  });
+
+  await test.step('it is in the queue of Legal with its new step', async () => {
+    await openQueue(LEGAL);
+    await expect(row).toContainText('En revisión legal');
+  });
+});
+
 test('a step that never got there says so, and keeps what was typed', async ({ page }) => {
   await createRaffle(page, 'Sorteo sin respuesta');
   await page.route('**/organizadores/**', (route) => (route.request().method() === 'POST' ? route.abort() : route.fallback()));

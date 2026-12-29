@@ -1,4 +1,4 @@
-import { request, type Failure, type Money, type Result } from '@/lib/organizers/api';
+import { request, type Failure, type Money, type Person, type Result } from '@/lib/organizers/api';
 import type {
   CatalogRaffle,
   Holding,
@@ -10,6 +10,7 @@ import type {
   Raffle,
   RaffleSummary,
   Valuation,
+  WaitingRaffle,
 } from './raffle';
 
 /* The service, from the terms of a raffle to its first paid ticket. Server only, as organizers/api.ts. */
@@ -47,6 +48,17 @@ export async function fetchRaffle(actor: string, raffle: string): Promise<Result
 export function fetchRaffles(actor: string, organizer: string, cursor?: string) {
   const page = cursor === undefined ? '' : `?cursor=${id(cursor)}`;
   return request<{ raffles: RaffleSummary[]; next_cursor: string | null }>(`/clients/${id(organizer)}/raffles${page}`, { actor });
+}
+
+/** What waits for a review, the first to get there first, or the page that a cursor leads to. */
+export function fetchWaiting(actor: string, cursor?: string) {
+  const page = cursor === undefined ? '' : `?cursor=${id(cursor)}`;
+  return request<{ items: WaitingRaffle[]; next_cursor: string | null }>(`/staff/raffles/pending${page}`, { actor });
+}
+
+/** Whether to lead them to the queue. Only the service knows, and a failure is not a no. */
+export async function mayReview({ id: actor, staff }: Person): Promise<boolean> {
+  return staff && (await request('/staff/raffles/pending?limit=1', { actor }).then((asked) => asked.ok || asked.status !== 403));
 }
 
 /** What is for sale, the first to close first, or the page that a cursor leads to. Nobody has to say who they are. */
