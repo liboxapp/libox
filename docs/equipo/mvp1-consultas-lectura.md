@@ -2,7 +2,7 @@
 title: MVP1 — consultas que la base tiene que dar
 status: borrador
 tags: [mvp1, base-de-datos, sorteos]
-updated: 2026-12-27
+updated: 2026-12-28
 description: Las nueve lecturas que necesitan las pantallas, qué datos trae cada una, quién puede verla, qué no debe salir y qué le falta al contrato V22.
 ---
 
@@ -19,7 +19,8 @@ de la 8 y la 9 ([diseño](../superpowers/specs/2026-12-27-mvp1-catalogo-publico-
 **Estado:** el servicio y las pantallas ya usan las siete ([diseño](../superpowers/specs/2026-12-27-mvp1-lecturas-sorteo-design.md)
 de las tres primeras). La sesión de la base las tiene verificadas, a falta de que Diego las confirme. El
 catálogo ya funciona con sus dos funciones, también verificadas y sin confirmar. La 9 no pide otra función: las
-bases vienen en el detalle.
+bases vienen en el detalle. La 3 se pidió a la base el 28/12/2026
+([diseño](../superpowers/specs/2026-12-28-mvp1-cola-personal-design.md)).
 
 Medido el 27/12/2026 sobre `esquema_mvp1_t2.sql`, antes de las funciones, en PostgreSQL 17. «V22» es el contrato OpenAPI, y
 «L3» y «PRD», la V27 y la V28 de rev12. Están fuera del repositorio.
@@ -158,4 +159,4 @@ Son `read_raffle_management`, `read_client_raffles` y `read_prize_valuation`. Si
 2. **La 5, la 6, la 7 y el detalle de la 8 (en uso):** lo mismo para la compra.
    Quien compra no es del organizador, así que lee el sorteo por el detalle público.
 3. **El catálogo de la 8 y la 9 (en uso):** el fin de los datos de ejemplo.
-4. **La 3:** la cola del personal.
+4. **La 3 (pedida):** la cola del personal.
