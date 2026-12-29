@@ -46,8 +46,8 @@ para que lo use alguien de verdad.
   sorteo, el RUC activo y las pasarelas reguladas. El texto es de Adrián `[LEGAL→ABOGADO]`.
 - **Un corte de conexión al verificar la identidad, en el alta, en cualquier paso de la ficha del organizador o al
   cambiar de persona** cambia la página por la de error y se pierde lo escrito. Los demás pasos del sorteo y de la
-  compra lo aguantan sin salir de la página. Si la conexión no ha vuelto, «Volver a cargar» acaba en la página de
-  error del navegador.
+  compra lo aguantan sin salir de la página. Si la conexión no ha vuelto, sus botones acaban en la página de error
+  del navegador.
 
 ## Antes de desplegar: subir Next.js
 
