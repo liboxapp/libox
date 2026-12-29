@@ -86,6 +86,11 @@ export function ticketsPage(cursor?: string): string {
   return `${SECTION_PATH}/boletos${cursor ? `?desde=${encodeURIComponent(cursor)}` : ''}`;
 }
 
+/** What waits for a review, from the first to get there or from a cursor. */
+export function reviewPage(cursor?: string): string {
+  return `${SECTION_PATH}/revision${cursor ? `?desde=${encodeURIComponent(cursor)}` : ''}`;
+}
+
 /** The raffles in the page of their organizer, from the last one or from a cursor. */
 export function organizerRaffles(organizer: string, cursor?: string): string {
   const page = cursor ? `?sorteos=${encodeURIComponent(cursor)}` : '';

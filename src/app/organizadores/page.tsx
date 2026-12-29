@@ -4,15 +4,16 @@ import { ServiceFailure } from '@/components/organizers/page-parts';
 import { StatusBadge } from '@/components/organizers/status-badge';
 import { buttonVariants } from '@/components/ui/button';
 import { fetchOrganizers, type Organizer } from '@/lib/organizers/api';
-import { clientStatusCopy, kybStatusCopy, ticketsPage } from '@/lib/organizers/copy';
+import { clientStatusCopy, kybStatusCopy, reviewPage, ticketsPage } from '@/lib/organizers/copy';
 import { currentPerson, SECTION_PATH } from '@/lib/organizers/local';
+import { mayReview } from '@/lib/raffles/api';
 import { cn } from '@/lib/utils';
 
 export default async function OrganizersPage() {
   const current = await currentPerson();
   if (!current.ok) return <ServiceFailure message={current.message} />;
   const { person } = current.data;
-  const organizers = await fetchOrganizers(person.id);
+  const [organizers, isReviewer] = await Promise.all([fetchOrganizers(person.id), mayReview(person)]);
   if (!organizers.ok) return <ServiceFailure message={organizers.message} />;
 
   return (
@@ -26,9 +27,14 @@ export default async function OrganizersPage() {
               Mis boletos
             </Link>
           )}
+          {isReviewer && (
+            <Link href={reviewPage()} className={cn(buttonVariants(), 'w-full sm:w-auto')}>
+              Sorteos por revisar
+            </Link>
+          )}
           <Link
             href={`${SECTION_PATH}/nuevo`}
-            className={cn(buttonVariants({ variant: 'default' }), 'w-full sm:w-auto')}
+            className={cn(buttonVariants({ variant: isReviewer ? 'outline' : 'default' }), 'w-full sm:w-auto')}
           >
             Dar de alta un organizador
           </Link>
