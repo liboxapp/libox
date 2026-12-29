@@ -399,11 +399,12 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
     await visitor.goto('/');
     const ticket = visitor.getByRole('listitem').filter({ hasText: 'Sorteo de punta a punta' });
     await expect(ticket).toContainText('2 de 100 boletos vendidos');
+    await expect(ticket).toContainText('Lo organiza Rifas Tomás');
     await ticket.getByRole('link').click();
     await expect(visitor).toHaveURL(new RegExp(`/sorteos/${slug}$`));
     await expect(visitor.getByTestId('raffle-status')).toHaveText('A la venta');
     await expect(visitor.getByRole('region', { name: 'Bases del sorteo' })).toContainText('El premio se entrega en Lima.');
-    await expect(visitor.getByText('Rifas Tomás')).toHaveCount(0);
+    await expect(visitor.getByText('Lo organiza Rifas Tomás')).toBeVisible();
     await visitor.getByRole('link', { name: 'Comprar boletos' }).click();
     await expect(visitor).toHaveURL(new RegExp(`${buying}$`));
     await visitor.context().close();

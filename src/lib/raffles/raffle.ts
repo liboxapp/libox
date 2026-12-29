@@ -86,6 +86,8 @@ export type CatalogRaffle = {
   prize: { title: string; approved_value: Money | null } | null;
   total_tickets: number;
   tickets_sold: number;
+  /** By its trade name. `null` when it has none: the legal one is not public. */
+  organizer: { display_name: string } | null;
 };
 
 /** A raffle as anybody may read it, once it is published. */

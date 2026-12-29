@@ -28,23 +28,33 @@ type pageBody[T any] struct {
 
 // offerBody is what a list and a page of a raffle both say.
 type offerBody struct {
-	RaffleID         string    `json:"raffle_id"`
-	Code             string    `json:"raffle_code"`
-	Slug             string    `json:"slug"`
-	Title            string    `json:"title"`
-	Status           string    `json:"status"`
-	TicketPrice      moneyBody `json:"ticket_price"`
-	EndsAt           time.Time `json:"ends_at"`
-	TotalTickets     int       `json:"total_tickets"`
-	TicketsSold      int       `json:"tickets_sold"`
-	TicketsAvailable *int      `json:"tickets_available"`
-	MinimumTickets   *int      `json:"minimum_tickets"`
-	MinimumReached   *bool     `json:"minimum_reached"`
+	RaffleID         string         `json:"raffle_id"`
+	Code             string         `json:"raffle_code"`
+	Slug             string         `json:"slug"`
+	Title            string         `json:"title"`
+	Status           string         `json:"status"`
+	TicketPrice      moneyBody      `json:"ticket_price"`
+	EndsAt           time.Time      `json:"ends_at"`
+	TotalTickets     int            `json:"total_tickets"`
+	TicketsSold      int            `json:"tickets_sold"`
+	TicketsAvailable *int           `json:"tickets_available"`
+	MinimumTickets   *int           `json:"minimum_tickets"`
+	MinimumReached   *bool          `json:"minimum_reached"`
+	Organizer        *organizerBody `json:"organizer"`
+}
+
+// organizerBody has what is public of an organizer.
+type organizerBody struct {
+	DisplayName string `json:"display_name"`
 }
 
 func offerOf(l raffles.Listed) offerBody {
+	var organizer *organizerBody
+	if l.Organizer != nil {
+		organizer = &organizerBody{*l.Organizer}
+	}
 	return offerBody{l.ID, l.Code, l.Slug, l.Title, l.Status, amountIn(l.Currency, l.TicketPrice), l.EndsAt,
-		l.TotalTickets, l.TicketsSold, l.TicketsAvailable, l.MinimumTickets, l.MinimumReached}
+		l.TotalTickets, l.TicketsSold, l.TicketsAvailable, l.MinimumTickets, l.MinimumReached, organizer}
 }
 
 type listedPrizeBody struct {

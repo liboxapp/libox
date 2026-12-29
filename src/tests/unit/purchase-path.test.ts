@@ -29,7 +29,7 @@ vi.mock('@/lib/raffles/tab', () => ({ keepAttempt: vi.fn(), useAttempt: () => st
 const pen = (amount: string) => ({ amount, currency: 'PEN' });
 const RAFFLE: PublishedRaffle = {
   raffle_id: 'r1', slug: 'una-bici', raffle_code: 'LBX-202612-AB12C', title: 'Sorteo de una bicicleta', status: 'ACTIVE', ticket_price: pen('1000'),
-  ends_at: '2027-01-05T23:00:00Z', prize: { title: 'Bicicleta', description: null, approved_value: null }, terms: { content: 'Bases', content_hash: 'h' },
+  ends_at: '2027-01-05T23:00:00Z', organizer: null, prize: { title: 'Bicicleta', description: null, approved_value: null }, terms: { content: 'Bases', content_hash: 'h' },
   total_tickets: 100, tickets_sold: 5, tickets_available: 90, minimum_tickets: 63, minimum_reached: false, claim_sla_days: 7, delivery_sla_days: 30, unclaimed_route: 'CANCEL', shipping_paid_by: 'WINNER', sale_open: true, payment_open: true, market_open: true,
 };
 const ORDER: Order = {

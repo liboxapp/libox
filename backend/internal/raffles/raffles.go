@@ -272,7 +272,7 @@ type MarketReference struct {
 	AuthorParty string `json:"author_party"`
 }
 
-// Listed is a raffle for sale as anybody may read it. It says nothing about its organizer nor about
+// Listed is a raffle for sale as anybody may read it. It says nothing about
 // what it collects.
 type Listed struct {
 	ID               string
@@ -288,6 +288,7 @@ type Listed struct {
 	TicketsAvailable *int // to reserve now: the total without the sold ones and the reserved ones
 	MinimumTickets   *int
 	MinimumReached   *bool
+	Organizer        *string // its trade name, or nil: its legal name is never public
 	Prize            *PublishedPrize
 }
 

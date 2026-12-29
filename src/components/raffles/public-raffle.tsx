@@ -22,6 +22,7 @@ export function PublicRaffle({ raffle, now }: { raffle: PublishedRaffle; now: Da
       <header className="grid justify-items-start gap-2">
         <BackLink href={catalogPage()}>Sorteos</BackLink>
         <h1 className="text-h1 wrap-anywhere">{raffle.title}</h1>
+        {raffle.organizer && <p className="text-secondary-foreground wrap-anywhere">Lo organiza {raffle.organizer.display_name}</p>}
         <StatusBadge status={raffleStatusCopy(shownStatus(raffle, now))} testId="raffle-status" />
       </header>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-14">
