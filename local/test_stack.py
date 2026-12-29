@@ -120,9 +120,11 @@ class Preflight(unittest.TestCase):
             stack.Stack(patches.get("profile", "up")).preflight()
 
     def test_leaves_the_container_of_an_open_run(self):
-        script = "import time; time.sleep(60)  # stack.py"
-        other = subprocess.Popen([sys.executable, "-c", script])
+        script = "import time; print(flush=True); time.sleep(60)  # stack.py"
+        other = subprocess.Popen([sys.executable, "-c", script], stdout=subprocess.PIPE)
         try:
+            # Until it runs, `ps` may give a cut command: on macOS, Python starts itself twice.
+            other.stdout.readline()
             docker = FakeDocker(pid=other.pid)
             with self.assertRaisesRegex(stack.StackError, "ejecución abierta"):
                 self.preflight(docker, profile="db")
@@ -130,6 +132,7 @@ class Preflight(unittest.TestCase):
         finally:
             other.kill()
             other.wait()
+            other.stdout.close()
 
     def test_removes_a_leftover(self):
         docker = FakeDocker(pid=999999)
