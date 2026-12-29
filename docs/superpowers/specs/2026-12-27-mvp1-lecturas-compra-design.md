@@ -2,7 +2,7 @@
 title: MVP1 — leer la compra de la base
 status: borrador
 tags: [mvp1, compras, boletos, backend, frontend, diseño]
-updated: 2026-12-27
+updated: 2026-12-29
 description: Cuatro lecturas para seguir una compra sin depender de la pestaña, ver los boletos, saber qué documentos faltan y abrir un sorteo sin ser de su organizador.
 ---
 
@@ -61,7 +61,7 @@ También queda la lista de sorteos abiertos en la pestaña, mientras no haya cat
 ## Decisiones
 
 - **Sin el nombre del organizador.** El alta guarda el nombre comercial como nombre legal, y si es una persona
-  se publicaría el suyo. Lo tiene que decidir Diego.
+  se publicaría el suyo. Diego decidió el 29/12/2026 que es público el comercial, y desde entonces sale.
 - **La dirección de compra no cambia.** El catálogo y `/rifas/[slug]` siguen con datos de ejemplo: son otro
   tramo.
 - **Nada de este tramo escribe en zonas.** Reservar, cobrar y emitir siguen en las operaciones de la base.

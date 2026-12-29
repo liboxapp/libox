@@ -51,7 +51,7 @@ Diego la confirme, y está fuera del repositorio.
 - **Sin botones para resolver.** Eso se hace en la página del sorteo, que ya enseña cada formulario solo a quien le
   toca. A Legal no le ofrece aprobar el valor, y así tiene que seguir: la base rechaza esa petición, salvo si el
   valor se aleja mucho de los precios encontrados. Entonces la mide, y puede dejar el premio rechazado para siempre.
-- **El organizador** sale con `client_legal_name`: `client_trade_name` puede ser nulo.
+- **El organizador** sale con su nombre comercial, `client_trade_name`. Si es nulo, con `client_legal_name`.
 - **Vacía:** «No hay sorteos por revisar.»
 - **Al terminar un paso** el sorteo sigue abierto, como hoy, y la página ofrece volver a la cola, justo debajo de los
   pasos.
