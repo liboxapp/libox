@@ -7,7 +7,7 @@ export default function AppError({ retry }: PageError) {
   return (
     <main className="mx-auto grid w-full max-w-6xl gap-4 px-4 py-14">
       <PageFailure retry={retry} />
-      <WayOut retry={retry} />
+      <WayOut />
     </main>
   );
 }

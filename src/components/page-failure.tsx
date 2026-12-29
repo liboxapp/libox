@@ -1,8 +1,6 @@
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { Notice } from '@/components/organizers/form-parts';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { catalogPage } from '@/lib/organizers/copy';
 import { cn } from '@/lib/utils';
 
 /** What each `error.tsx` is given. The message of the error is for the log. */
@@ -21,16 +19,20 @@ export function PageFailure({ retry }: Pick<PageError, 'retry'>) {
   );
 }
 
+const CATALOG = '/';
+
 /**
- * To the raffles on sale, for a page without a header. Next.js keeps the error until the path changes, so where the
- * catalog is what broke, the link has to ask for it again too.
+ * To the raffles on sale, for a page without a header. It loads the document again: Next.js keeps the error until the
+ * path changes, so its own navigation goes nowhere when the catalog is what broke.
  */
-export function WayOut({ retry }: Pick<PageError, 'retry'>) {
-  const isCatalog = usePathname() === '/';
+export function WayOut() {
   return (
     <Link
-      href={catalogPage()}
-      onClick={() => isCatalog && retry()}
+      href={CATALOG}
+      onNavigate={(event) => {
+        event.preventDefault();
+        window.location.assign(CATALOG);
+      }}
       className={cn(buttonVariants({ variant: 'outline' }), 'w-full sm:w-auto sm:justify-self-start')}
     >
       Ver los sorteos
