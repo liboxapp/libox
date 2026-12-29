@@ -79,7 +79,8 @@ func collect[T any](ctx context.Context, p *Postgres, to pgx.RowToFunc[T], sql s
 // OnSale implements Service.
 func (p *Postgres) OnSale(ctx context.Context, page PositionPage) ([]Listed, error) {
 	closesAt, id := page.after()
-	return collect(ctx, p, scanListed, `SELECT `+listedColumns+` FROM read_public_catalog($1, $2, $3, $4)`, store.Market, closesAt, id, page.Limit)
+	return collect(ctx, p, scanListed, `SELECT `+listedColumns+`
+	  FROM read_public_catalog($1, $2, $3, $4) WITH ORDINALITY AS r`+withOrganizer+` ORDER BY r.ordinality`, store.Market, closesAt, id, page.Limit)
 }
 
 // after has both halves of the position, or none.
@@ -97,8 +98,11 @@ func (p *Postgres) Waiting(ctx context.Context, actor Actor, page PositionPage) 
 	  FROM read_staff_review_queue($1, $2, NULL, $3, $4, $5)`, actor.ID, roleOf(actor), since, id, page.Limit)
 }
 
-const listedColumns = `raffle_id::text, raffle_code, slug, title, status, currency, ticket_price, sale_closes_at, total_tickets, tickets_sold,
-	    tickets_available, viability_tickets, viability_reached, prize_title, prize_category, prize_currency, prize_approved_value`
+const listedColumns = `r.raffle_id::text, raffle_code, slug, title, status, currency, ticket_price, sale_closes_at, total_tickets, tickets_sold,
+	    tickets_available, viability_tickets, viability_reached, prize_title, prize_category, prize_currency, prize_approved_value, organizer_display_name`
+
+// withOrganizer goes after the raffles that listedColumns reads, which are r.
+const withOrganizer = ` LEFT JOIN LATERAL read_public_raffle_organizer(r.raffle_id) o ON true`
 
 // scanListed reads listedColumns, and after them whatever else was asked for.
 func scanListed(row pgx.CollectableRow) (Listed, error) { return scanListedAnd(row) }
@@ -110,7 +114,7 @@ func scanListedAnd(row pgx.Row, more ...any) (Listed, error) {
 		value                     *Money
 	)
 	err := row.Scan(append([]any{&l.ID, &l.Code, &l.Slug, &l.Title, &l.Status, &l.Currency, &l.TicketPrice, &l.EndsAt, &l.TotalTickets, &l.TicketsSold,
-		&l.TicketsAvailable, &l.MinimumTickets, &l.MinimumReached, &title, &category, &currency, &value}, more...)...)
+		&l.TicketsAvailable, &l.MinimumTickets, &l.MinimumReached, &title, &category, &currency, &value, &l.Organizer}, more...)...)
 	if err == nil && title != nil {
 		l.Prize = &PublishedPrize{Title: *title, Category: *category, Currency: *currency, ApprovedValue: value}
 	}
@@ -120,9 +124,9 @@ func scanListedAnd(row pgx.Row, more ...any) (Listed, error) {
 // Published implements Service. The page of a purchase knows the raffle by its id, which only says
 // its code here.
 func (p *Postgres) Published(ctx context.Context, ref string) (Published, error) {
-	from := `read_public_raffle_by_ref($1, $2)`
+	from := `read_public_raffle_by_ref($1, $2) r`
 	if store.IsUUID(ref) {
-		from = `(SELECT named.* FROM read_public_raffle($2::uuid) known CROSS JOIN LATERAL read_public_raffle_by_ref($1, known.raffle_code) named) found`
+		from = `(SELECT named.* FROM read_public_raffle($2::uuid) known CROSS JOIN LATERAL read_public_raffle_by_ref($1, known.raffle_code) named) r`
 	}
 	var (
 		r             Published
@@ -133,7 +137,7 @@ func (p *Postgres) Published(ctx context.Context, ref string) (Published, error)
 	)
 	err := p.InTx(ctx, func(tx pgx.Tx) (err error) {
 		r.Listed, err = scanListedAnd(tx.QueryRow(ctx, `SELECT `+listedColumns+`, prize_description, published_at, claim_sla_days,
-		    delivery_sla_days, unclaimed_route, shipping_paid_by, sale_open, payment_open, market_open, terms_version, terms_content, terms_content_hash, terms_frozen_at FROM `+from,
+		    delivery_sla_days, unclaimed_route, shipping_paid_by, sale_open, payment_open, market_open, terms_version, terms_content, terms_content_hash, terms_frozen_at FROM `+from+withOrganizer,
 			store.Market, ref),
 			&description, &r.PublishedAt, &r.ClaimDays, &r.DeliveryDays, &r.UnclaimedRoute, &r.ShippingPaidBy, &r.SaleOpen, &r.PaymentOpen, &r.MarketOpen, &version, &content, &hash, &frozenAt)
 		return err

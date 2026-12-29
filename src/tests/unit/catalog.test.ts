@@ -8,7 +8,7 @@ import type { CatalogRaffle, PublishedRaffle } from '@/lib/raffles/raffle';
 const pen = (amount: string) => ({ amount, currency: 'PEN' });
 const LISTED: CatalogRaffle = {
   raffle_id: 'r1', slug: 'sorteo-de-una-bici', title: 'Sorteo de una bici', status: 'ACTIVE', ticket_price: pen('1000'), ends_at: '2027-01-05T23:00:00Z',
-  prize: { title: 'Bicicleta urbana', approved_value: pen('50000') }, total_tickets: 1200, tickets_sold: 5,
+  prize: { title: 'Bicicleta urbana', approved_value: pen('50000') }, total_tickets: 1200, tickets_sold: 5, organizer: { display_name: 'Sorteos Rosa' },
 };
 const RAFFLE: PublishedRaffle = {
   ...LISTED, raffle_code: 'LBX-202612-AB12C', prize: { title: 'Bicicleta urbana', description: 'De aluminio.', approved_value: pen('50000') },
@@ -26,7 +26,7 @@ const page = (known: Partial<PublishedRaffle> = {}) =>
 describe('the catalog', () => {
   it('says of a raffle what it takes to choose it, and leads to its page', () => {
     const html = catalog({});
-    for (const said of ['Sorteo de una bici', 'Bicicleta urbana', 'S/ 500.00', 'S/ 10.00', '5 de 1,200 boletos vendidos', '5 de enero a las 18:00']) {
+    for (const said of ['Sorteo de una bici', 'Lo organiza Sorteos Rosa', 'Bicicleta urbana', 'S/ 500.00', 'S/ 10.00', '5 de 1,200 boletos vendidos', '5 de enero a las 18:00']) {
       expect(textOf(html)).toContain(said);
     }
     expect(html).toContain('href="/sorteos/sorteo-de-una-bici"');
@@ -57,7 +57,7 @@ describe('the catalog', () => {
 describe('the public page of a raffle', () => {
   it('says the price, the tickets, the minimum and the terms before offering to buy', () => {
     const html = page();
-    for (const said of ['Bicicleta urbana', 'De aluminio.', 'S/ 500.00', 'S/ 10.00', '5 de 1,200 boletos vendidos', '63 boletos', 'Tienes 7 días',
+    for (const said of ['Lo organiza Sorteos Rosa', 'Bicicleta urbana', 'De aluminio.', 'S/ 500.00', 'S/ 10.00', '5 de 1,200 boletos vendidos', '63 boletos', 'Tienes 7 días',
       'Lo paga quien gana', 'Se entrega en Lima.', 'a1b2c3', 'LBX-202612-AB12C', 'Comprar boletos']) {
       expect(textOf(html)).toContain(said);
     }
@@ -107,6 +107,11 @@ describe('the public page of a raffle', () => {
     expect(text).toContain('Agotado');
     expect(text).toContain('Se vendieron todos los boletos.');
     expect(text).not.toMatch(/A la venta|volver a quedar|La venta c|Comprar boletos|no vende|no se venden/);
+  });
+
+  it('does not make up who organizes it when that is not known, and neither does the catalog', () => {
+    expect(textOf(page({ organizer: null }))).not.toContain('Lo organiza');
+    expect(textOf(catalog({ raffles: [{ ...LISTED, organizer: null }] }))).not.toContain('Lo organiza');
   });
 
   it('says when the sale closes only when that is known', () => {

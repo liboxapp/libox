@@ -37,18 +37,18 @@ func TestAPublishedRaffleIsForAnybody(t *testing.T) {
 		EndsAt: instant, TotalTickets: 100, TicketsSold: 3, TicketsAvailable: pointer(90)},
 		PublishedAt: instant, ClaimDays: 7, DeliveryDays: 30, UnclaimedRoute: "CANCEL", ShippingPaidBy: "WINNER", PaymentOpen: true}
 	api.raffles.published = published
-	assertJSON(t, api.do("GET", publicURL, "", ""), http.StatusOK, start+`"sale_open": false, "payment_open": true, "market_open": false, "prize": null, "terms": null, "minimum_tickets": null, "minimum_reached": null}`)
+	assertJSON(t, api.do("GET", publicURL, "", ""), http.StatusOK, start+`"sale_open": false, "payment_open": true, "market_open": false, "prize": null, "terms": null, "organizer": null, "minimum_tickets": null, "minimum_reached": null}`)
 	assertRaffleCalls(t, api, raffleCall{"Published", []any{raffleID}})
 
 	published.Prize = &raffles.PublishedPrize{Title: "Bicicleta", Description: pointer("Nueva"), Category: "P_A", Currency: "PEN", ApprovedValue: pointer(raffles.Money(50000))}
 	published.Terms = &raffles.PublishedTerms{Version: 2, Content: " Bases \n", ContentHash: evidence, FrozenAt: instant}
 	published.MinimumTickets, published.MinimumReached, published.SaleOpen = pointer(63), pointer(false), true
-	published.PaymentOpen, published.MarketOpen = false, true
+	published.PaymentOpen, published.MarketOpen, published.Organizer = false, true, pointer("Sorteos Rosa")
 	api.raffles.published = published
 	assertJSON(t, api.do("GET", publicURL, "", ""), http.StatusOK, start+`"sale_open": true, "payment_open": false, "market_open": true,
 		"prize": {"title": "Bicicleta", "description": "Nueva", "category": "P_A", "approved_value": {"amount": "50000", "currency": "PEN"}},
 		"terms": {"version": 2, "content": " Bases \n", "content_hash": "`+evidence+`", "frozen_at": "2099-01-05T12:00:00Z"},
-		"minimum_tickets": 63, "minimum_reached": false}`)
+		"minimum_tickets": 63, "minimum_reached": false, "organizer": {"display_name": "Sorteos Rosa"}}`)
 }
 
 func TestAPublishedRaffleIsFoundByAnyOfItsNames(t *testing.T) {
@@ -72,12 +72,12 @@ func TestWhatIsForSaleIsForAnybody(t *testing.T) {
 	assertRaffleCalls(t, api, raffleCall{"OnSale", []any{raffles.PositionPage{Limit: 20}}})
 
 	listed := raffles.Listed{ID: raffleID, Code: "LBX-202612-AB12C", Slug: "sorteo", Title: "Sorteo", Status: "ACTIVE", Currency: "PEN", TicketPrice: 1000,
-		EndsAt: instant, TotalTickets: 100, TicketsSold: 3, TicketsAvailable: pointer(90), MinimumTickets: pointer(63), MinimumReached: pointer(false),
+		EndsAt: instant, TotalTickets: 100, TicketsSold: 3, TicketsAvailable: pointer(90), MinimumTickets: pointer(63), MinimumReached: pointer(false), Organizer: pointer("Sorteos Rosa"),
 		Prize: &raffles.PublishedPrize{Title: "Bicicleta", Category: "P_A", Currency: "PEN", ApprovedValue: pointer(raffles.Money(50000))}}
 	api.raffles.listed = []raffles.Listed{listed}
 	assertJSON(t, api.do("GET", catalogURL, "", ""), http.StatusOK, `{"items": [{"raffle_id": "`+raffleID+`", "raffle_code": "LBX-202612-AB12C", "slug": "sorteo",
 		"title": "Sorteo", "status": "ACTIVE", "ticket_price": {"amount": "1000", "currency": "PEN"}, "ends_at": "2099-01-05T12:00:00Z",
-		"total_tickets": 100, "tickets_sold": 3, "tickets_available": 90, "minimum_tickets": 63, "minimum_reached": false,
+		"total_tickets": 100, "tickets_sold": 3, "tickets_available": 90, "minimum_tickets": 63, "minimum_reached": false, "organizer": {"display_name": "Sorteos Rosa"},
 		"prize": {"title": "Bicicleta", "category": "P_A", "approved_value": {"amount": "50000", "currency": "PEN"}}}],
 		"next_cursor": null, "trace_id": "`+traceID+`"}`)
 }

@@ -71,6 +71,9 @@ function RaffleTicket({ raffle }: { raffle: CatalogRaffle }) {
             {raffle.title}
           </Link>
         </h3>
+        {raffle.organizer && (
+          <p className="-mt-3 text-caption text-muted-foreground wrap-anywhere">Lo organiza {raffle.organizer.display_name}</p>
+        )}
         <TicketsSold sold={raffle.tickets_sold} total={raffle.total_tickets} />
         <dl className="mt-auto flex items-end justify-between gap-4">
           <div>

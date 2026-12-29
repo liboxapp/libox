@@ -60,7 +60,7 @@ function SignUpForm({ identity }: { identity: IdentityState }) {
     <form action={action} className={formClass}>
       <ShownActorField />
       {identity?.ok && <Notice ok>{identity.message}</Notice>}
-      <Field id={id} label="Nombre comercial" hint="Es el nombre con el que se conocerá al organizador.">
+      <Field id={id} label="Nombre comercial" hint="Lo verá todo el mundo en la página de sus sorteos.">
         <input
           id={id}
           name="display_name"

@@ -65,7 +65,7 @@ func TestOnlyAPublishedRaffleIsForAnybody(t *testing.T) {
 		t.Fatalf("published, it reads %+v", got)
 	}
 	want := Published{Listed: Listed{ID: s.created.RaffleID, Code: s.created.Code, Slug: s.draft.Slug, Title: s.draft.Title, Status: "ACTIVE", Currency: "PEN", TicketPrice: 1000,
-		EndsAt: got.EndsAt, TotalTickets: 100, TicketsAvailable: new(100), MinimumTickets: new(63), MinimumReached: new(false),
+		EndsAt: got.EndsAt, TotalTickets: 100, TicketsAvailable: new(100), MinimumTickets: new(63), MinimumReached: new(false), Organizer: new("Rifas de prueba"),
 		Prize: &PublishedPrize{Title: "Bicicleta", Category: "P_A", Currency: "PEN", ApprovedValue: new(Money(50000))}},
 		PublishedAt: got.PublishedAt, ClaimDays: got.ClaimDays, DeliveryDays: got.DeliveryDays, UnclaimedRoute: s.draft.UnclaimedRoute, ShippingPaidBy: "WINNER", SaleOpen: true, PaymentOpen: true, MarketOpen: true,
 		Terms: &PublishedTerms{Version: 1, Content: terms, ContentHash: dbtest.SHA256(terms), FrozenAt: got.Terms.FrozenAt}}
