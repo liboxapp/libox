@@ -93,7 +93,7 @@ func (page PositionPage) after() (at *time.Time, id *string) {
 // Waiting implements Service. It names no step: the database gives the ones the actor sees.
 func (p *Postgres) Waiting(ctx context.Context, actor Actor, page PositionPage) ([]Waiting, error) {
 	since, id := page.after()
-	return list[Waiting](ctx, p, `SELECT raffle_id::text, raffle_code, title, status, market_code, client_id::text, client_legal_name, total_tickets, waiting_since
+	return list[Waiting](ctx, p, `SELECT raffle_id::text, raffle_code, title, status, market_code, client_id::text, coalesce(client_trade_name, client_legal_name), total_tickets, waiting_since
 	  FROM read_staff_review_queue($1, $2, NULL, $3, $4, $5)`, actor.ID, roleOf(actor), since, id, page.Limit)
 }
 

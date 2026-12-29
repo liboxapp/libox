@@ -78,15 +78,34 @@ func (f fixture) newVerified() Actor {
 	return person
 }
 
+// signUp gives an organizer two names that differ, to tell which one is read. The service asks for one.
+func (f fixture) signUp(owner Actor) string {
+	f.t.Helper()
+	var id string
+	if err := f.InTx(f.t.Context(), func(tx pgx.Tx) error {
+		if err := tx.QueryRow(f.t.Context(), `INSERT INTO clients
+		    (id, market_code, legal_name, trade_name, entity_type, owner_user_id, owner_document_hash, trace_id)
+		  SELECT gen_random_uuid(), 'PE', 'Persona de prueba', 'Rifas de prueba', 'NATURAL', id, document_number_hash, $2 FROM users WHERE id = $1
+		  RETURNING id::text`, owner.ID, f.uuid()).Scan(&id); err != nil {
+			return err
+		}
+		_, err := tx.Exec(f.t.Context(), `SELECT op_client_member_add($1, $2, $1, 'CLIENT_OWNER')`, owner.ID, id)
+		return err
+	}); err != nil {
+		f.t.Fatal(err)
+	}
+	return id
+}
+
 // newOrganizer returns an owner and their active organizer.
 func (f fixture) newOrganizer() (Actor, string) {
 	f.t.Helper()
 	ctx, owner := f.t.Context(), f.newVerified()
-	client := must[clients.Client](f)(f.clients.Create(ctx, owner, f.uuid(), "Rifas de prueba"))
-	must[clients.KYB](f)(f.clients.SubmitKYB(ctx, owner, f.uuid(), client.ID))
-	must[clients.KYB](f)(f.clients.ApproveKYB(ctx, compliance, f.uuid(), client.ID, reason, time.Now().AddDate(1, 0, 0).Format(time.DateOnly)))
-	must[string](f)(f.clients.Activate(ctx, risk, f.uuid(), client.ID, reason))
-	return owner, client.ID
+	id := f.signUp(owner)
+	must[clients.KYB](f)(f.clients.SubmitKYB(ctx, owner, f.uuid(), id))
+	must[clients.KYB](f)(f.clients.ApproveKYB(ctx, compliance, f.uuid(), id, reason, time.Now().AddDate(1, 0, 0).Format(time.DateOnly)))
+	must[string](f)(f.clients.Activate(ctx, risk, f.uuid(), id, reason))
+	return owner, id
 }
 
 func (f fixture) newBuyer() Actor {

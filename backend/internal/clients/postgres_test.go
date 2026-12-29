@@ -135,6 +135,41 @@ func TestAnOrganizerGoesFromSignUpToActive(t *testing.T) {
 	}
 }
 
+func TestTheNameOfTheSignUpIsTheTradeName(t *testing.T) {
+	f := connect(t)
+	owner := f.newOwner()
+	client, err := f.Create(t.Context(), owner, f.uuid(), "Sorteos Rosa")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := f.asOwner(`SELECT count(*) FROM clients WHERE id = $1 AND trade_name = 'Sorteos Rosa'`, client.ID); got != 1 {
+		t.Error("the name is not kept as the trade name")
+	}
+}
+
+func TestAnOrganizerIsShownByItsTradeName(t *testing.T) {
+	f := connect(t)
+	const seeded = "a5000000-0000-4000-8000-000000000001"
+	client, err := f.Get(t.Context(), risk, seeded)
+	if err != nil || client.DisplayName != "Sorteos Huamán" {
+		t.Errorf("Get() = %+v, %v, want the trade name", client, err)
+	}
+
+	owner := f.newOwner()
+	const signUp = `INSERT INTO clients (id, market_code, legal_name, entity_type, owner_user_id, owner_document_hash, trace_id)
+	  SELECT gen_random_uuid(), 'PE', 'Sin nombre comercial', 'NATURAL', id, document_number_hash, $2 FROM users WHERE id = $1 RETURNING id::text`
+	var nameless string
+	if err := f.InTx(t.Context(), func(tx pgx.Tx) error {
+		return tx.QueryRow(t.Context(), signUp, owner.ID, f.uuid()).Scan(&nameless)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	client, err = f.Get(t.Context(), risk, nameless)
+	if err != nil || client.DisplayName != "Sin nombre comercial" {
+		t.Errorf("without a trade name, Get() = %+v, %v, want the legal one", client, err)
+	}
+}
+
 func TestADecisionIsKeptAsItWasTaken(t *testing.T) {
 	f := connect(t)
 	_, clientID := f.newOrganizer()

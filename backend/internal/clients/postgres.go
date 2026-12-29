@@ -27,7 +27,7 @@ const (
 	triggerActivate      = "ACTIVATE_CLIENT"
 	entityClient         = "client"
 	entityKYB            = "client_kyb"
-	clientColumns        = `c.id::text, c.legal_name, c.entity_type::text, c.market_code::text, c.status::text, k.status::text`
+	clientColumns        = `c.id::text, coalesce(c.trade_name, c.legal_name), c.entity_type::text, c.market_code::text, c.status::text, k.status::text`
 	clientsWithLatestKYB = `FROM clients c
 	  LEFT JOIN LATERAL (SELECT status FROM client_kyb WHERE client_id = c.id ORDER BY created_at DESC, id LIMIT 1) k ON true`
 	// Staff see every organizer; anybody else, only those where they are an active member.
@@ -102,14 +102,15 @@ func visibleClient(ctx context.Context, tx pgx.Tx, actor Actor, clientID string)
 	return found, store.OrNotFound(err)
 }
 
-// Create implements Service. The person who signs up becomes the owner.
+// Create implements Service. The person who signs up becomes the owner. The name they give is the
+// trade name: legal_name takes it too because it cannot be empty, and nothing asks for the legal one.
 func (p *Postgres) Create(ctx context.Context, actor Actor, traceID, displayName string) (Client, error) {
 	var created Client
 	err := p.InTx(ctx, func(tx pgx.Tx) error {
 		var id string
 		err := tx.QueryRow(ctx, `INSERT INTO clients
-		    (id, market_code, legal_name, entity_type, owner_user_id, owner_document_hash, trace_id)
-		  SELECT gen_random_uuid(), $2, $3, 'NATURAL', u.id, u.document_number_hash, $4 FROM users u WHERE u.id = $1
+		    (id, market_code, legal_name, trade_name, entity_type, owner_user_id, owner_document_hash, trace_id)
+		  SELECT gen_random_uuid(), $2, $3, $3, 'NATURAL', u.id, u.document_number_hash, $4 FROM users u WHERE u.id = $1
 		  RETURNING id::text`, actor.ID, store.Market, displayName, traceID).Scan(&id)
 		if err != nil {
 			return store.OrNotFound(err)
