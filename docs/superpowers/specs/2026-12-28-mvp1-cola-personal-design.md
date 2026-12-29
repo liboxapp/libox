@@ -10,7 +10,7 @@ description: Una página para que Valoración, Legal y Moderación encuentren lo
 
 Hoy el personal llega a un sorteo por la ficha de su organizador: para saber si algo espera, tiene que abrirlas
 una a una. Es la [consulta](../../equipo/mvp1-consultas-lectura.md) 3, y Diego dijo el 2026-12-28 que se pidiera
-a la base. Este diseño no está programado.
+a la base. Está programado desde el 2026-12-29.
 
 ## Lo que da la base
 
@@ -42,8 +42,9 @@ Diego la confirme, y está fuera del repositorio.
 
 ## Pantalla
 
-- **`/organizadores/revision`,** con el título «Por revisar». Se llega desde la lista de organizadores, y solo ve
-  el enlace el personal que ve algún paso.
+- **`/organizadores/revision`,** con el título «Sorteos por revisar». Se llega desde la lista de organizadores y
+  desde la página de cada sorteo, y solo ve el enlace el personal que ve algún paso. La web lo sabe preguntando por
+  la cola: si la respuesta es un 403, no hay enlace. Si falla de otra forma, el enlace sigue, y la cola dirá qué pasa.
 - **Cada fila:** el título, que lleva a la página del sorteo; el organizador; en qué paso está, porque Legal ve
   dos y el superadministrador los tres, y desde cuándo espera.
 - **Sin botones para resolver.** Eso se hace en la página del sorteo, que ya enseña cada formulario solo a quien le
@@ -51,7 +52,9 @@ Diego la confirme, y está fuera del repositorio.
   valor se aleja mucho de los precios encontrados. Entonces la mide, y puede dejar el premio rechazado para siempre.
 - **El organizador** sale con `client_legal_name`: `client_trade_name` puede ser nulo.
 - **Vacía:** «No hay sorteos por revisar.»
-- **Al terminar un paso** el sorteo sigue abierto, como hoy, y la página ofrece volver a la cola.
+- **Al terminar un paso** el sorteo sigue abierto, como hoy, y la página ofrece volver a la cola, justo debajo de los
+  pasos.
+- **Quien no la ve** y escribe la dirección lee que no tiene permiso.
 
 ## Decisiones
 
@@ -80,8 +83,8 @@ Expedientes de organizador por revisar, filtros, búsqueda y contadores en la ca
 
 ## Cómo se comprobará
 
-- Go prueba la ruta con el servicio simulado y contra la base real, con cada subrol. Falta una persona de prueba que sea
-  superadministrador.
+- Go prueba la ruta con el servicio simulado y contra la base real, con cada subrol. Inés Cárdenas es la persona de
+  prueba que hace de superadministradora.
 - Playwright envía un sorteo a revisión, lo encuentra en la cola de Valoración, da sus dos pasos y lo encuentra en la
   de Legal. En la de Valoración ya no está. El premio vale hasta S/ 1.000 y sus precios no se desvían.
 - El titular del organizador no puede leer la cola, y su lista no enseña el enlace.
