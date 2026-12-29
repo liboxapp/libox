@@ -91,8 +91,8 @@ SELECT op_legal_document_accept(:'marta', d, NULL, encode(sha256(convert_to(d::t
 SELECT * FROM op_identity_verification_record(NULL, :'marta', 'IDP_LOCAL', 'LOCAL-SEED-1', 'DOCUMENT_LIVENESS', 'PASS', 98.5,
                                               CURRENT_DATE + 900, :'marta_document', true, :'trace') \g /dev/null
 UPDATE users SET verification_level = 'L2' WHERE id = :'marta';
-INSERT INTO clients (id, market_code, legal_name, entity_type, owner_user_id, owner_document_hash, trace_id)
-  VALUES ('a5000000-0000-4000-8000-000000000001', 'PE', 'Sorteos Huamán', 'NATURAL', :'marta', :'marta_document', :'trace');
+INSERT INTO clients (id, market_code, legal_name, trade_name, entity_type, owner_user_id, owner_document_hash, trace_id)
+  VALUES ('a5000000-0000-4000-8000-000000000001', 'PE', 'Marta Huamán', 'Sorteos Huamán', 'NATURAL', :'marta', :'marta_document', :'trace');
 SELECT op_client_member_add(:'marta', 'a5000000-0000-4000-8000-000000000001', :'marta', 'CLIENT_OWNER') \g /dev/null
 INSERT INTO client_kyb (id, client_id, legal_rep_user_id, submitted_by, beneficial_owner_enc, trace_id)
   VALUES ('a6000000-0000-4000-8000-000000000001', 'a5000000-0000-4000-8000-000000000001', :'marta', :'marta', '\x00', :'trace');

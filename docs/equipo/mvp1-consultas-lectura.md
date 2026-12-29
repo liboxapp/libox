@@ -142,7 +142,7 @@ Son `read_raffle_management`, `read_client_raffles` y `read_prize_valuation`. Si
 | V22 exige `version` en el sorteo y en la valoración, y esas tablas no tienen esa columna | Diego: contrato o base |
 | `getRaffleManagement` no trae las cuentas, el mínimo, el valor declarado ni la valoración. `getValuation` no trae los precios ni la mediana | Diego: contrato |
 | `getRaffleTerms` admite 2.000 caracteres; el servicio acepta bases de hasta 32 KiB | Diego y el abogado |
-| **Nombre público del organizador.** El alta pide el nombre comercial y lo guarda en `legal_name`; `trade_name` queda vacío. Si es una persona, publicar `legal_name` publicaría su nombre | Diego: servicio, antes de la 8 |
+| **Nombre legal del organizador.** El público es el comercial (Diego, 29/12/2026), y el alta lo guarda en `trade_name`. Nada pide el legal, así que `legal_name` recibe el mismo texto | Diego: alta |
 | Si entra un cobro y no se emite boleto, el motivo solo lo da la respuesta: `payments` no tiene dónde guardarlo | Diego: base |
 | No hay índice de `prize_valuations` por premio ni de `raffles` por estado de revisión | Diego: base |
 

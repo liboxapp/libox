@@ -52,8 +52,8 @@ export function trailOf(organizer: string): Trail[] {
              WHERE a.id = t.audit_event_id AND a.entity_id = t.entity_id AND a.actor_id = t.actor_id) AS audits
       FROM state_transitions t
      WHERE t.entity_id IN (
-             SELECT c.id FROM clients c WHERE c.legal_name = '${organizer}'
+             SELECT c.id FROM clients c WHERE c.trade_name = '${organizer}'
              UNION ALL
-             SELECT k.id FROM client_kyb k JOIN clients c ON c.id = k.client_id WHERE c.legal_name = '${organizer}')
+             SELECT k.id FROM client_kyb k JOIN clients c ON c.id = k.client_id WHERE c.trade_name = '${organizer}')
      ORDER BY t.trigger_code DESC`);
 }
