@@ -1,9 +1,11 @@
 package httpapi
 
 import (
+	"encoding/base64"
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/liboxapp/libox/backend/internal/raffles"
@@ -19,6 +21,7 @@ func (s *server) raffleReads(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v2/raffles/{id}/management", s.handle(http.StatusOK, s.getManagement))
 	mux.HandleFunc("GET /api/v2/valuations/{id}", s.handle(http.StatusOK, s.getValuation))
 	mux.HandleFunc("GET /api/v2/clients/{id}/raffles", s.handle(http.StatusOK, s.listClientRaffles))
+	mux.HandleFunc("GET /api/v2/staff/raffles/pending", s.handle(http.StatusOK, s.listWaiting))
 }
 
 func amountIn(currency string, amount raffles.Money) moneyBody {
@@ -43,6 +46,26 @@ func pageOf(query url.Values) (raffles.Page, error) {
 		return raffles.Page{}, noSuchPage()
 	}
 	return raffles.Page{After: &after, Limit: limit}, nil
+}
+
+// The cursor of a list that goes by the hour is a position in it: an hour and an id. Whoever reads it
+// gives it back as it came.
+func cursorAt(at time.Time, id string) string {
+	return base64.RawURLEncoding.EncodeToString([]byte(at.UTC().Format(time.RFC3339Nano) + " " + id))
+}
+
+func positionPageOf(query url.Values) (raffles.PositionPage, error) {
+	limit, err := limitOf(query)
+	if err != nil || !query.Has("cursor") {
+		return raffles.PositionPage{Limit: limit}, err
+	}
+	position, err := base64.RawURLEncoding.DecodeString(query.Get("cursor"))
+	instant, id, _ := strings.Cut(string(position), " ")
+	at, notInstant := time.Parse(time.RFC3339Nano, instant)
+	if err != nil || notInstant != nil || !store.IsUUID(id) {
+		return raffles.PositionPage{}, noSuchPage()
+	}
+	return raffles.PositionPage{After: &raffles.Position{At: at, ID: id}, Limit: limit}, nil
 }
 
 func limitOf(query url.Values) (int, error) {
@@ -198,6 +221,38 @@ func (s *server) listClientRaffles(r *http.Request) (any, error) {
 		Next    *string       `json:"next_cursor"`
 		TraceID string        `json:"trace_id"`
 	}{items, nextOf(found, page.Limit, func(raffle raffles.Summary) string { return raffle.ID }), traceOf(r)}, nil
+}
+
+type waitingBody struct {
+	ID           string    `json:"raffle_id"`
+	Code         string    `json:"raffle_code"`
+	Title        string    `json:"title"`
+	Status       string    `json:"status"`
+	Market       string    `json:"market"`
+	ClientID     string    `json:"client_id"`
+	ClientName   string    `json:"client_name"`
+	TotalTickets int       `json:"total_tickets"`
+	Since        time.Time `json:"waiting_since"`
+}
+
+func (s *server) listWaiting(r *http.Request) (any, error) {
+	actor, err := s.actorOf(r)
+	if err != nil {
+		return nil, err
+	}
+	page, err := positionPageOf(r.URL.Query())
+	if err != nil {
+		return nil, err
+	}
+	found, err := s.raffles.Waiting(r.Context(), actor, page)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]waitingBody, 0, len(found))
+	for _, raffle := range found {
+		items = append(items, waitingBody(raffle))
+	}
+	return pageBody[waitingBody]{items, nextOf(found, page.Limit, func(w raffles.Waiting) string { return cursorAt(w.Since, w.ID) }), traceOf(r)}, nil
 }
 
 // nextOf is the cursor of the next page, if there may be one. A page that is not full is the last one.

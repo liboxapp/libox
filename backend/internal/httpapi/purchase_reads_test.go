@@ -69,7 +69,7 @@ func TestAPublishedRaffleIsFoundByAnyOfItsNames(t *testing.T) {
 func TestWhatIsForSaleIsForAnybody(t *testing.T) {
 	api := newTestAPI()
 	assertJSON(t, api.do("GET", catalogURL, "", ""), http.StatusOK, `{"items": [], "next_cursor": null, "trace_id": "`+traceID+`"}`)
-	assertRaffleCalls(t, api, raffleCall{"OnSale", []any{raffles.SalePage{Limit: 20}}})
+	assertRaffleCalls(t, api, raffleCall{"OnSale", []any{raffles.PositionPage{Limit: 20}}})
 
 	listed := raffles.Listed{ID: raffleID, Code: "LBX-202612-AB12C", Slug: "sorteo", Title: "Sorteo", Status: "ACTIVE", Currency: "PEN", TicketPrice: 1000,
 		EndsAt: instant, TotalTickets: 100, TicketsSold: 3, TicketsAvailable: pointer(90), MinimumTickets: pointer(63), MinimumReached: pointer(false),
@@ -130,7 +130,7 @@ func TestWhatIsForSaleGoesByPages(t *testing.T) {
 
 	api = newTestAPI()
 	assertJSON(t, api.do("GET", catalogURL+"?limit=2&cursor="+first.Next, "", ""), http.StatusOK, `{"items": [], "next_cursor": null, "trace_id": "`+traceID+`"}`)
-	assertRaffleCalls(t, api, raffleCall{"OnSale", []any{raffles.SalePage{After: &raffles.SalePosition{ClosesAt: closes, ID: raffleID}, Limit: 2}}})
+	assertRaffleCalls(t, api, raffleCall{"OnSale", []any{raffles.PositionPage{After: &raffles.Position{At: closes, ID: raffleID}, Limit: 2}}})
 
 	for _, query := range []string{"?limit=0", "?limit=101", "?cursor=", "?cursor=" + raffleID, "?cursor=%00", "?cursor=" + first.Next + "x"} {
 		api := newTestAPI()

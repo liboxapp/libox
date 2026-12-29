@@ -1,11 +1,8 @@
 package httpapi
 
 import (
-	"encoding/base64"
 	"net/http"
-	"net/url"
 	"regexp"
-	"strings"
 	"time"
 
 	"github.com/liboxapp/libox/backend/internal/raffles"
@@ -70,7 +67,7 @@ type listedBody struct {
 
 // listOnSale and getPublished are the only reads without an actor: they have only what is public.
 func (s *server) listOnSale(r *http.Request) (any, error) {
-	page, err := salePageOf(r.URL.Query())
+	page, err := positionPageOf(r.URL.Query())
 	if err != nil {
 		return nil, err
 	}
@@ -82,27 +79,7 @@ func (s *server) listOnSale(r *http.Request) (any, error) {
 	for _, l := range found {
 		items = append(items, listedBody{offerOf(l), prizeOf(l.Prize)})
 	}
-	return pageBody[listedBody]{items, nextOf(found, page.Limit, positionOf), traceOf(r)}, nil
-}
-
-// The cursor of what is for sale is a position: the hour it closes and the id. Whoever reads it gives
-// it back as it came.
-func positionOf(l raffles.Listed) string {
-	return base64.RawURLEncoding.EncodeToString([]byte(l.EndsAt.UTC().Format(time.RFC3339Nano) + " " + l.ID))
-}
-
-func salePageOf(query url.Values) (raffles.SalePage, error) {
-	limit, err := limitOf(query)
-	if err != nil || !query.Has("cursor") {
-		return raffles.SalePage{Limit: limit}, err
-	}
-	position, err := base64.RawURLEncoding.DecodeString(query.Get("cursor"))
-	instant, id, _ := strings.Cut(string(position), " ")
-	closesAt, notInstant := time.Parse(time.RFC3339Nano, instant)
-	if err != nil || notInstant != nil || !store.IsUUID(id) {
-		return raffles.SalePage{}, noSuchPage()
-	}
-	return raffles.SalePage{After: &raffles.SalePosition{ClosesAt: closesAt, ID: id}, Limit: limit}, nil
+	return pageBody[listedBody]{items, nextOf(found, page.Limit, func(l raffles.Listed) string { return cursorAt(l.EndsAt, l.ID) }), traceOf(r)}, nil
 }
 
 type publishedPrizeBody struct {

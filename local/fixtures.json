@@ -59,6 +59,12 @@
       "name": "Nadia Flores",
       "role": "Moderación",
       "subrole": "ADMIN_MODERATION"
+    },
+    {
+      "id": "a2000000-0000-4000-8000-000000000002",
+      "name": "Inés Cárdenas",
+      "role": "Superadministradora",
+      "subrole": "ADMIN_SUPER"
     }
   ],
   "identity_provider": "IDP_LOCAL",

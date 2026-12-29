@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/liboxapp/libox/backend/internal/raffles"
 )
@@ -14,6 +15,7 @@ const (
 	managementURL = "/api/v2/raffles/" + raffleID + "/management"
 	valuationURL  = "/api/v2/valuations/" + valuationID
 	listURL       = clientURL + "/raffles"
+	queueURL      = "/api/v2/staff/raffles/pending"
 	raffleTrace   = "b7000000-0000-4000-8000-000000000001"
 )
 
@@ -116,6 +118,46 @@ func TestAPageThatMakesNoSenseIsRefused(t *testing.T) {
 	}
 }
 
+func TestTheRafflesThatWaitForAReviewAreListed(t *testing.T) {
+	api := newTestAPI()
+	assertJSON(t, api.do("GET", queueURL, staffID, ""), http.StatusOK, `{"items": [], "next_cursor": null, "trace_id": "`+traceID+`"}`)
+	assertRaffleCalls(t, api, raffleCall{"Waiting", []any{staff, raffles.PositionPage{Limit: 20}}})
+
+	api.raffles.waiting = []raffles.Waiting{{ID: raffleID, Code: "LBX-202612-AB12C", Title: "Sorteo", Status: "PENDING_LEGAL", Market: "PE", ClientID: clientID,
+		ClientName: "Rifas Rosa", TotalTickets: 100, Since: instant}}
+	assertJSON(t, api.do("GET", queueURL, staffID, ""), http.StatusOK, `{"items": [{"raffle_id": "`+raffleID+`", "raffle_code": "LBX-202612-AB12C", "title": "Sorteo",
+		"status": "PENDING_LEGAL", "market": "PE", "client_id": "`+clientID+`", "client_name": "Rifas Rosa", "total_tickets": 100, "waiting_since": "2099-01-05T12:00:00Z"}],
+		"next_cursor": null, "trace_id": "`+traceID+`"}`)
+}
+
+func TestTheQueueGoesByPositions(t *testing.T) {
+	since := instant.Add(123456 * time.Microsecond)
+	api := newTestAPI()
+	api.raffles.waiting = []raffles.Waiting{{ID: newID, Since: instant}, {ID: raffleID, Since: since}}
+	var first struct {
+		Next string `json:"next_cursor"`
+	}
+	if err := json.Unmarshal(api.do("GET", queueURL+"?limit=2", staffID, "").Body.Bytes(), &first); err != nil || first.Next == "" {
+		t.Fatalf("a full page has to give a cursor: %q, %v", first.Next, err)
+	}
+
+	api = newTestAPI()
+	assertJSON(t, api.do("GET", queueURL+"?limit=2&cursor="+first.Next, staffID, ""), http.StatusOK, `{"items": [], "next_cursor": null, "trace_id": "`+traceID+`"}`)
+	assertRaffleCalls(t, api, raffleCall{"Waiting", []any{staff, raffles.PositionPage{After: &raffles.Position{At: since, ID: raffleID}, Limit: 2}}})
+
+	for _, query := range []string{"?limit=0", "?limit=101", "?cursor=", "?cursor=" + raffleID} {
+		api := newTestAPI()
+		assertError(t, api.do("GET", queueURL+query, staffID, ""), http.StatusBadRequest, codeInvalidRequest)
+		assertRaffleCalls(t, api)
+	}
+}
+
+func TestTheQueueNeedsAnActor(t *testing.T) {
+	api := newTestAPI()
+	assertError(t, api.do("GET", queueURL, "", ""), http.StatusUnauthorized, codeInvalidCredentials)
+	assertRaffleCalls(t, api)
+}
+
 func TestReadsNeedAnActorAndAnID(t *testing.T) {
 	for _, path := range []string{"/raffles/x/management", "/valuations/x", "/clients/x/raffles"} {
 		api := newTestAPI()
@@ -128,7 +170,7 @@ func TestReadsNeedAnActorAndAnID(t *testing.T) {
 }
 
 func TestReadsPassOnWhatTheDatabaseRejects(t *testing.T) {
-	for _, path := range []string{managementURL, valuationURL, listURL} {
+	for _, path := range []string{managementURL, valuationURL, listURL, queueURL} {
 		for code, status := range map[string]int{codeNotFound: http.StatusNotFound, "ERR_RBAC_FORBIDDEN": http.StatusForbidden} {
 			api := newTestAPI()
 			api.raffles.err = &raffles.Error{Code: code}

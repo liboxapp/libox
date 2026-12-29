@@ -44,7 +44,6 @@ CREATE TEMP TABLE seed_people AS
     FROM jsonb_array_elements(:'fixtures'::jsonb -> 'people') p
   UNION ALL VALUES
     ('a2000000-0000-4000-8000-000000000001'::uuid, 'seed legal', NULL),
-    ('a2000000-0000-4000-8000-000000000002'::uuid, 'seed super', NULL),
     ('a2000000-0000-4000-8000-000000000003'::uuid, 'seed cosigner', NULL),
     ('a2000000-0000-4000-8000-000000000004'::uuid, 'seed bootstrap', NULL),
     ('a2000000-0000-4000-8000-000000000005'::uuid, 'Marta Huamán', NULL),
