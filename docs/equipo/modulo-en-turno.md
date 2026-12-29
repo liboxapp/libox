@@ -2,7 +2,7 @@
 title: Módulo en turno
 status: vigente
 tags: [equipo, decisiones, modulos, backlog, proceso]
-updated: 2026-12-25
+updated: 2026-12-29
 description: Regla de trabajo de Diego y Adrián. Se decide y se trabaja el módulo que toca construir, no el porcentaje del canon; qué se decide antes de programar y qué se deja con valor por defecto y plazo.
 ---
 
@@ -109,6 +109,12 @@ día está en la lista, no aquí.
 ## Qué hace cada sesión
 
 - Al empezar, lee cuál es el módulo en turno y su lista de decisiones abiertas.
+- Antes de construir un componente, mira en Outline el
+  [relevo del frente de Adrián](https://liboxapp.getoutline.com/doc/libox-relevo-de-construccion-para-diego-y-su-agente-frente-de-adrian-v10-XU9Oj1MAOK):
+  «Para la siguiente sesión» y, debajo, solo los cruces y los hallazgos que toquen ese
+  componente. Informa y no manda: lo que pida a este frente se le presenta a Diego, que
+  conserva la autoridad técnica y la integración. Lo decidió Diego el 2026-12-29, a pedido
+  de Adrián.
 - Trabaja esa lista: decide, o propone a quien decide, con el valor por defecto delante.
 - Si encuentra un hueco de otro módulo, lo anota en la lista de ese módulo y sigue.
 - No propone leer el canon entero, ni medirlo, ni emitir un paquete para subir la cifra.
