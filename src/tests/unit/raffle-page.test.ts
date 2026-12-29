@@ -4,10 +4,15 @@ import RafflePage from '@/app/organizadores/sorteos/[raffleId]/page';
 import { fetchPublished, fetchRaffle } from '@/lib/raffles/api';
 
 vi.mock('@/lib/raffles/api', () => ({ fetchMissing: vi.fn(), fetchPublished: vi.fn(), fetchRaffle: vi.fn() }));
-vi.mock('@/lib/organizers/local', async (original) => {
-  const person = { id: 'nadia', name: 'Nadia Flores', role: 'Moderación', verified: true, staff: true };
-  return { ...(await original<object>()), currentPerson: async () => ({ ok: true, data: { person, people: [person] } }) };
-});
+const PEOPLE = {
+  tomas: { id: 'tomas', name: 'Tomás Paz', role: 'Titular', verified: true, staff: false },
+  nadia: { id: 'nadia', name: 'Nadia Flores', role: 'Moderación', verified: true, staff: true },
+};
+let acting: keyof typeof PEOPLE = 'tomas';
+vi.mock('@/lib/organizers/local', async (original) => ({
+  ...(await original<object>()),
+  currentPerson: async () => ({ ok: true, data: { person: PEOPLE[acting], people: Object.values(PEOPLE) } }),
+}));
 /* The steps have their own tests. */
 vi.mock('@/components/raffles/raffle-path', () => ({ RafflePath: () => '[los pasos]' }));
 
@@ -32,6 +37,7 @@ const shown = (known: object = {}) => {
 const textOf = (html: string) => html.replaceAll(/<[^>]+>/g, ' ').replaceAll(/\s+/g, ' ');
 
 beforeEach(() => {
+  acting = 'tomas';
   vi.useFakeTimers({ now: new Date('2026-12-27T19:00:00Z') });
   answer(fetchRaffle, { ok: true, data: MANAGED });
 });
@@ -42,13 +48,15 @@ afterEach(() => {
 });
 
 describe('the page to manage a raffle', () => {
-  it('says how the sale goes, with the hour that counts the pauses, and leads to the public page', async () => {
+  it.each(['tomas', 'nadia'] as const)('tells %s how the sale goes, with the hour that counts the pauses, and leads to the public page', async (who) => {
+    acting = who;
     const html = await shown();
     const text = textOf(html);
     expect(text).toContain('5 de 1,200 boletos vendidos');
     expect(text).toContain('La venta cierra el 6 de enero a las 10:30.');
     expect(text).not.toMatch(/5 de enero|no vende|no se venden|mínimo/);
     expect(html).toContain('href="/sorteos/una-bici"');
+    expect(fetchPublished).toHaveBeenCalledWith('r1');
   });
 
   it('does not offer to buy to those who may not', async () => {
@@ -56,7 +64,7 @@ describe('the page to manage a raffle', () => {
   });
 
   it('says when the minimum was reached, unless the raffle was cancelled', async () => {
-    expect(textOf(await shown({ minimum_reached: true }))).toContain('Ya se alcanzó el mínimo para que se sortee.');
+    expect(textOf(await shown({ minimum_reached: true }))).toContain('Ya se alcanzó el mínimo.');
     const cancelled = textOf(await shown({ status: 'CANCELLED', minimum_reached: true, sale_open: false }));
     expect(cancelled).toContain('Este sorteo se canceló.');
     expect(cancelled).not.toMatch(/mínimo|La venta c/);
