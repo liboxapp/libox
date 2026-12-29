@@ -219,16 +219,29 @@ type Page struct {
 	Limit int
 }
 
-// SalePage asks for what closes after a position, or for the first page. The raffle that was there
-// may be sold no more.
-type SalePage struct {
-	After *SalePosition
+// PositionPage asks for what comes after a position in time, or for the first page. The raffle that
+// was there may be in the list no more.
+type PositionPage struct {
+	After *Position
 	Limit int
 }
 
-type SalePosition struct {
-	ClosesAt time.Time
-	ID       string
+type Position struct {
+	At time.Time
+	ID string
+}
+
+// Waiting is a raffle in a step of its review, for the staff that sees that step.
+type Waiting struct {
+	ID           string
+	Code         string
+	Title        string
+	Status       string
+	Market       string
+	ClientID     string
+	ClientName   string
+	TotalTickets int
+	Since        time.Time // when it got to the step
 }
 
 // ValuationDetail is a valuation with the prices it stands on. A PENDING one that has a deviation
@@ -371,7 +384,10 @@ type Service interface {
 	// ClientRaffles gives the last ones first, and none of an organizer that the actor may not see.
 	ClientRaffles(ctx context.Context, actor Actor, clientID string, page Page) ([]Summary, error)
 	// OnSale gives what can be bought now, the first to close first.
-	OnSale(ctx context.Context, page SalePage) ([]Listed, error)
+	OnSale(ctx context.Context, page PositionPage) ([]Listed, error)
+	// Waiting gives what the actor may see of what waits for a review, the first to get there first.
+	// Whoever sees no step is rejected with ERR_RBAC_FORBIDDEN.
+	Waiting(ctx context.Context, actor Actor, page PositionPage) ([]Waiting, error)
 	// Published goes by the id, the slug or the code, and rejects a draft as if it did not exist.
 	Published(ctx context.Context, ref string) (Published, error)
 	// Purchases and Holdings give what is of the actor and nothing else, the last ones first.

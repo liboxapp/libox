@@ -32,6 +32,7 @@ var (
 	valuator   = Actor{ID: "a1000000-0000-4000-8000-000000000005", Subrole: "SUPPORT_VALUATOR"}
 	legal      = Actor{ID: "a1000000-0000-4000-8000-000000000006", Subrole: "ADMIN_LEGAL_COMPLIANCE"}
 	moderator  = Actor{ID: "a1000000-0000-4000-8000-000000000007", Subrole: "ADMIN_MODERATION"}
+	super      = Actor{ID: "a2000000-0000-4000-8000-000000000002", Subrole: "ADMIN_SUPER"}
 )
 
 type fixture struct {

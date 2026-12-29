@@ -32,17 +32,17 @@ func (f fixture) purchases(buyer Actor, raffleID string) []Purchase {
 func (f fixture) onSale() map[string]Listed {
 	f.t.Helper()
 	found := map[string]Listed{}
-	page := SalePage{Limit: 1}
+	page := PositionPage{Limit: 1}
 	for {
 		listed := must[[]Listed](f)(f.OnSale(f.t.Context(), page))
 		if len(listed) == 0 {
 			return found
 		}
 		last := listed[len(listed)-1]
-		if _, again := found[last.ID]; again || page.After != nil && last.EndsAt.Before(page.After.ClosesAt) {
+		if _, again := found[last.ID]; again || page.After != nil && last.EndsAt.Before(page.After.At) {
 			f.t.Fatalf("after %+v comes %+v", page.After, last)
 		}
-		found[last.ID], page.After = last, &SalePosition{last.EndsAt, last.ID}
+		found[last.ID], page.After = last, &Position{last.EndsAt, last.ID}
 	}
 }
 
@@ -155,7 +155,9 @@ func TestTheTicketsOfSomebodyComeByRaffle(t *testing.T) {
 		t.Fatalf("they have %+v, want two tickets of one raffle", held)
 	}
 	got := held[0]
-	want := Holding{RaffleID: id, Code: s.created.Code, Title: s.draft.Title, Status: "ACTIVE", EndsAt: got.EndsAt, TotalTickets: 100, TicketsSold: 3, Own: 2, OwnInForce: 2, Tickets: got.Tickets}
+	// The hour that everybody is told. Nothing pauses a raffle yet, so here it is the one it started with.
+	closing := must[Published](f)(f.Published(t.Context(), id)).EndsAt
+	want := Holding{RaffleID: id, Code: s.created.Code, Title: s.draft.Title, Status: "ACTIVE", EndsAt: closing, TotalTickets: 100, TicketsSold: 3, Own: 2, OwnInForce: 2, Tickets: got.Tickets}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("it reads %+v, want %+v", got, want)
 	}

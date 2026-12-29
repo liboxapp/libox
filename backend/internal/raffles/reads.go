@@ -77,13 +77,24 @@ func collect[T any](ctx context.Context, p *Postgres, to pgx.RowToFunc[T], sql s
 }
 
 // OnSale implements Service.
-func (p *Postgres) OnSale(ctx context.Context, page SalePage) ([]Listed, error) {
-	var closesAt *time.Time
-	var id *string
-	if page.After != nil {
-		closesAt, id = &page.After.ClosesAt, &page.After.ID
-	}
+func (p *Postgres) OnSale(ctx context.Context, page PositionPage) ([]Listed, error) {
+	closesAt, id := page.after()
 	return collect(ctx, p, scanListed, `SELECT `+listedColumns+` FROM read_public_catalog($1, $2, $3, $4)`, store.Market, closesAt, id, page.Limit)
+}
+
+// after has both halves of the position, or none.
+func (page PositionPage) after() (at *time.Time, id *string) {
+	if page.After == nil {
+		return nil, nil
+	}
+	return &page.After.At, &page.After.ID
+}
+
+// Waiting implements Service. It names no step: the database gives the ones the actor sees.
+func (p *Postgres) Waiting(ctx context.Context, actor Actor, page PositionPage) ([]Waiting, error) {
+	since, id := page.after()
+	return list[Waiting](ctx, p, `SELECT raffle_id::text, raffle_code, title, status, market_code, client_id::text, client_legal_name, total_tickets, waiting_since
+	  FROM read_staff_review_queue($1, $2, NULL, $3, $4, $5)`, actor.ID, roleOf(actor), since, id, page.Limit)
 }
 
 const listedColumns = `raffle_id::text, raffle_code, slug, title, status, currency, ticket_price, sale_closes_at, total_tickets, tickets_sold,
@@ -146,10 +157,13 @@ func (p *Postgres) Purchases(ctx context.Context, actor Actor, raffleID string, 
 	  FROM read_buyer_orders($1, $2, $3, $4)`, actor.ID, raffleID, page.After, page.Limit)
 }
 
-// Holdings implements Service.
+// Holdings implements Service. The hour of the raffle leaves out the time it was paused, and the one
+// of its sale has it.
 func (p *Postgres) Holdings(ctx context.Context, actor Actor, page Page) ([]Holding, error) {
-	return list[Holding](ctx, p, `SELECT raffle_id::text, raffle_code, title, status, end_at, total_tickets, tickets_sold, own_tickets, own_tickets_in_force, tickets
-	  FROM read_owner_tickets($1, $2, $3)`, actor.ID, page.After, page.Limit)
+	return list[Holding](ctx, p, `SELECT t.raffle_id::text, t.raffle_code, t.title, t.status, coalesce(s.sale_closes_at, t.end_at), t.total_tickets, t.tickets_sold,
+	    t.own_tickets, t.own_tickets_in_force, t.tickets
+	  FROM read_owner_tickets($1, $2, $3) WITH ORDINALITY t LEFT JOIN LATERAL read_public_raffle_sale(t.raffle_id) s ON true
+	 ORDER BY t.ordinality`, actor.ID, page.After, page.Limit)
 }
 
 // PendingDocuments implements Service. No row means that there is no such raffle for them; a row
