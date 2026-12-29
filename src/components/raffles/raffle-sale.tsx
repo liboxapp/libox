@@ -23,7 +23,7 @@ export function RaffleSale({ raffle, now }: { raffle: PublishedRaffle; now: Date
             {closing} el {limaDateTime(raffle.ends_at)}.
           </p>
         )}
-        {raffle.minimum_reached && raffle.status !== 'CANCELLED' && <p>Ya se alcanzó el mínimo para que se sortee.</p>}
+        {raffle.minimum_reached && raffle.status !== 'CANCELLED' && <p>Ya se alcanzó el mínimo.</p>}
       </div>
       <Link href={publicPage(raffle.slug)} className={cn(buttonVariants({ variant: 'outline' }), 'w-full sm:w-auto sm:justify-self-start')}>
         Ver la página pública

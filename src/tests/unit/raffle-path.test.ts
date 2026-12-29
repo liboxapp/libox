@@ -9,7 +9,6 @@ import {
   enoughPrices,
   isDone,
   isLive,
-  isSelling,
   outcomeOf,
   purchasePath,
   rafflePath,
@@ -168,17 +167,6 @@ const ORDER: Order = {
   order_trace_id: 't', payment_reference: null, payment_status: null, ticket_numbers: [], tickets_in_force: 0,
 };
 const RULES: PendingDocument = { document_code: 'RAFFLE_RULES', title: 'Reglamento', version_id: 'v1', body_hash: 'h1', reason: 'NO_ACEPTADA' };
-
-describe('isSelling', () => {
-  const now = new Date('2026-12-27T20:00:00Z');
-  const sells = (status: string, ends_at = '2027-01-05T23:00:00Z') => isSelling({ status, ends_at }, now);
-
-  it('goes on once the minimum is reached, and stops with the status or with the hour', () => {
-    expect(['ACTIVE', 'THRESHOLD_REACHED'].map((status) => sells(status))).toEqual([true, true]);
-    expect(['PAUSED', 'SOLD_OUT', 'ENDED_TIME', 'SUSPENDED_MARKET', 'CANCELLED'].some((status) => sells(status))).toBe(false);
-    expect(sells('ACTIVE', '2026-12-27T20:00:00Z')).toBe(false);
-  });
-});
 
 describe('takesPayment', () => {
   const now = new Date('2026-12-27T19:00:00Z');

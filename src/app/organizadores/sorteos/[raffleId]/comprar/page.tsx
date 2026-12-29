@@ -7,7 +7,7 @@ import type { Person } from '@/lib/organizers/api';
 import { publicPage, rafflePage } from '@/lib/organizers/copy';
 import { currentPerson } from '@/lib/organizers/local';
 import { fetchManagement, fetchMissing, fetchOrders, fetchPublished } from '@/lib/raffles/api';
-import { isSelling, whyNotForSale } from '@/lib/raffles/raffle';
+import { whyNotForSale } from '@/lib/raffles/raffle';
 
 export const metadata: Metadata = { title: 'Comprar boletos' };
 
@@ -25,7 +25,7 @@ export default async function PurchasePage({ params }: PageProps<'/organizadores
     return <ServiceFailure message={found.message} />;
   }
   const raffle = found.data;
-  const isOnSale = isSelling(raffle, new Date());
+  const isPublished = raffle.published_at !== null;
   const refusal = person.staff
     ? 'El personal de Libox no puede comprar boletos.'
     : 'No puedes comprar boletos de tu propio sorteo.';
@@ -35,9 +35,9 @@ export default async function PurchasePage({ params }: PageProps<'/organizadores
       <div className="grid gap-2">
         <BackLink href={rafflePage(raffleId)}>{raffle.title}</BackLink>
         <h1 className="text-h1">Comprar boletos</h1>
-        <p className="text-secondary-foreground">{isOnSale ? refusal : NOT_ON_SALE}</p>
+        <p className="text-secondary-foreground">{isPublished ? refusal : NOT_ON_SALE}</p>
       </div>
-      {isOnSale && <TurnOf person={people.find(({ role }) => role === 'Compradora')} />}
+      {isPublished && <TurnOf person={people.find(({ role }) => role === 'Compradora')} />}
     </div>
   );
 }

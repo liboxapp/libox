@@ -314,10 +314,6 @@ const SELLING = ['ACTIVE', 'THRESHOLD_REACHED'];
 /** The sale is over, and what is reserved in time can still be paid. */
 const OVER = ['SOLD_OUT', 'ENDED_TIME', 'MILESTONE_REACHED'];
 
-/** The hour can come before the status changes. */
-export const isSelling = ({ status, ends_at }: { status: string; ends_at: string }, now: Date) =>
-  SELLING.includes(status) && new Date(ends_at) > now;
-
 /** Why nothing can be reserved now, or null. All the tickets may be reserved, and some let go later. */
 export function whyNotForSale(raffle: PublishedRaffle, now: Date): string | null {
   const status = shownStatus(raffle, now);

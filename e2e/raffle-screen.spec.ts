@@ -303,8 +303,14 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
   });
 
   await test.step('those who manage it see how the sale goes, and are not let in to buy', async () => {
-    await expect(page.getByRole('region', { name: 'Venta' })).toContainText(/0 de 100 boletos vendidos.*La venta cierra el/);
-    await expect(page.getByRole('link', { name: 'Comprar boletos' })).toHaveCount(0);
+    for (const person of ['Nadia Flores · Moderación', TOMAS.option]) {
+      await page.getByLabel('Quién actúa').selectOption({ label: person });
+      await expect(page.getByTestId('current-actor')).toHaveText(person);
+      await expect(page.getByRole('region', { name: 'Venta' })).toContainText(/0 de 100 boletos vendidos.*La venta cierra el/);
+      await expect(page.getByRole('link', { name: 'Comprar boletos' })).toHaveCount(0);
+    }
+    await page.getByLabel('Quién actúa').selectOption({ label: 'Nadia Flores · Moderación' });
+    await expect(page.getByTestId('current-actor')).toHaveText('Nadia Flores · Moderación');
     await page.getByRole('link', { name: 'Ver la página pública' }).click();
     await page.getByRole('link', { name: 'Comprar boletos' }).click();
     await expect(page.getByText('El personal de Libox no puede comprar boletos.')).toBeVisible();

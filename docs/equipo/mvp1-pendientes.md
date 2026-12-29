@@ -32,6 +32,8 @@ para que lo use alguien de verdad.
 
 - **Hora de cierre.** Lo público la enseña con las pausas sumadas. «Mis boletos» todavía
   enseña la que se puso al crear el sorteo, sin ellas: tras una pausa se ven dos horas distintas.
+- **Lista del organizador.** Da el estado que tiene el sorteo, sin la hora de cierre ni el mercado: con el mercado
+  suspendido dice «A la venta», y la página del sorteo, «Sin venta ahora». La consulta 2 no trae esos datos.
 - **Mercado suspendido.** La portada sale vacía y no dice por qué; la página de cada sorteo sí. La página de compra
   no ofrece un pago que no daría boletos.
 - **Cobros que entran sin boletos.** Al abrir un cobro, la base no comprueba lo que comprobará al aprobarlo. El

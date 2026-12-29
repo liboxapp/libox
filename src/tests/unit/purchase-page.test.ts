@@ -23,10 +23,11 @@ const refusal = { ok: false, status: 503, message: 'El servicio no responde.' };
 
 /** The page is an element of another one, which React would only wait for in the server. */
 async function shown() {
-  const outer = (await PurchasePage({ params: Promise.resolve({ raffleId: 'r1' }), searchParams: Promise.resolve({}) })) as ReactElement<object, (props: object) => Promise<ReactElement>>;
-  const html = renderToStaticMarkup(await outer.type(outer.props));
-  return html.replaceAll(/<[^>]+>/g, ' ').replaceAll(/\s+/g, ' ');
+  const outer = (await page()) as ReactElement<object, (props: object) => Promise<ReactElement>>;
+  return textOf(await outer.type(outer.props));
 }
+const page = () => PurchasePage({ params: Promise.resolve({ raffleId: 'r1' }), searchParams: Promise.resolve({}) });
+const textOf = (shown: ReactElement) => renderToStaticMarkup(shown).replaceAll(/<[^>]+>/g, ' ').replaceAll(/\s+/g, ' ');
 
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date('2026-12-27T19:00:00Z') });
@@ -47,6 +48,15 @@ describe('the page to buy', () => {
     expect(text).toContain('Premio: Bicicleta');
     expect(text).toContain('[0 compras, [], 2026-12-27T19:00:00.000Z]');
     expect(text).not.toMatch(/no vende|no se venden|no queda/);
+  });
+
+  it('tells who manages the raffle that they may not buy, without guessing whether it is on sale', async () => {
+    // Its hour is the one from before the pauses: the sale can still be open.
+    const managed = { raffle_id: 'r1', title: 'Sorteo de una bici', status: 'ACTIVE', ends_at: '2026-12-27T18:00:00Z', published_at: '2026-12-20T18:00:00Z' };
+    answer(fetchManagement, { ok: true, data: managed });
+    expect(textOf(await page())).toContain('No puedes comprar boletos de tu propio sorteo.');
+    answer(fetchManagement, { ok: true, data: { ...managed, status: 'DRAFT', published_at: null } });
+    expect(textOf(await page())).toContain('Este sorteo no vende boletos ahora.');
   });
 
   it('says why nothing is sold, by the hour it is', async () => {
