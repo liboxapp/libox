@@ -613,12 +613,17 @@ describe('buying', () => {
 
     it('gives the refusal of a payment that cannot be opened', async () => {
       answers(orders(order), onSale, rejection(503, 'ERR_MARKET_SUSPENDED'), orders(order));
-      expect(await pay()).toMatchObject({ ok: false, message: 'No se puede.' });
+      expect(await pay()).toMatchObject({ ok: false, message: 'No se puede. No se cobró nada.' });
 
       fetchMock.mockReset();
       // Another tab opened it in between.
       answers(orders(order), onSale, rejection(409, 'ERR_ORDER_PAYMENT_PENDING'), orders(opened));
       expect(await pay()).toMatchObject({ ok: false, message: expect.stringContaining('no se cobrará dos veces') });
+    });
+
+    it('does not say that nothing was charged while the payment is open', async () => {
+      answers(orders(opened), onSale, rejection(422, 'ERR_PAYMENT_AMOUNT_MISMATCH'), orders(opened));
+      expect((await pay()).message).toBe('No se puede.');
     });
 
     it('does not call money without a ticket a success', async () => {

@@ -301,7 +301,8 @@ const PURCHASE_STEPS: Record<PurchaseStep, Buy> = {
     if (!now) return isLost ? { ok: false, code, message: MAYBE_DONE, fate: 'lost' } : { ok: false, code, message };
     // Somebody else opening the payment is not a reason not to charge it.
     const isRefused = isLive(now) && !isLost && code !== 'ERR_ORDER_PAYMENT_PENDING';
-    return isRefused ? { ok: false, code, message } : { code, ...outcomeOf(now) };
+    if (!isRefused) return { code, ...outcomeOf(now) };
+    return { ok: false, code, message: now.purchase_state === 'RESERVED' ? `${message} No se cobró nada.` : message };
   },
 };
 
