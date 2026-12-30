@@ -129,6 +129,13 @@ describe('the proxy', () => {
     ]);
   });
 
+  it('renews with what is left when the short token is gone', async () => {
+    answer(200, GRANT);
+    const response = await visit({ libox_refresh: 'refresh' });
+    expect(calls()).toEqual([{ path: '/auth/refresh', bearer: null, body: { refresh_token: 'refresh' } }]);
+    expect(passedOn(response, 'cookie')).toBe('libox_refresh=new-refresh; libox_access=new-access');
+  });
+
   it('marks the cookies as secure outside the local environment', async () => {
     vi.stubEnv('LIBOX_ENV', 'staging');
     answer(200, GRANT);
@@ -295,6 +302,19 @@ describe('signing out', () => {
   it('comes back to the page with another account', async () => {
     answer(200, {});
     await expect(endSession(form({ volver: '/organizadores/sorteos/r1' }))).rejects.toThrow(`REDIRECT ${signInPage('/organizadores/sorteos/r1')}`);
+  });
+});
+
+describe('a form that somebody else filled', () => {
+  const typed = form({ volver: '//evil.example/x' });
+
+  it.each<[string, () => Promise<unknown>, unknown[], string]>([
+    ['signIn', () => signIn(null, typed), [GRANT], '/organizadores'],
+    ['submitCode', () => submitCode(null, typed), [{ items: [{ factor_id: 'f1', status: 'VERIFIED' }] }, GRANT], '/organizadores'],
+    ['endSession', () => endSession(typed), [{}], signInPage('/organizadores')],
+  ])('%s takes nobody out of Libox', async (_name, act, answers, path) => {
+    for (const body of answers) answer(200, body);
+    await expect(act()).rejects.toThrow(new Error(`REDIRECT ${path}`));
   });
 });
 
