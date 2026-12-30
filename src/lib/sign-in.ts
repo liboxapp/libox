@@ -12,6 +12,9 @@ const HOME = '/organizadores';
 export const SESSION_OVER =
   'Tu sesión venció y no se hizo nada. Lo que escribiste sigue aquí: ingresa en otra pestaña y vuelve a enviarlo.';
 
+/** The provider does not answer, or the service does not: whether the session is over cannot be told. */
+export const ACCESS_UNKNOWN = 'No podemos comprobar tu acceso ahora mismo. Vuelve a intentarlo en un momento.';
+
 export function signInPage(back: string, path = SIGN_IN_PATH): string {
   return `${path}?${RETURN_FIELD}=${encodeURIComponent(back)}`;
 }

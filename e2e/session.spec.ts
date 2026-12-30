@@ -8,6 +8,10 @@ const signInForm = (page: Page) => page.getByRole('heading', { name: 'Ingresa a 
 const alert = (page: Page) => page.getByRole('main').getByRole('alert');
 const accessOf = async (page: Page) => (await page.context().cookies()).find(({ name }) => name === 'libox_access');
 
+/** Whoever has the token is in: the service, asked without a browser. */
+const api = (page: Page, method: 'get' | 'post', path: string, token: string, data?: object) =>
+  page.request[method](`${process.env.LIBOX_E2E_API_URL}/api/v2/auth${path}`, { headers: { Authorization: `Bearer ${token}` }, data });
+
 /** What a tab that nobody used for a while has: the short token is over, and the long one is not. */
 async function outlive(page: Page) {
   const access = await accessOf(page);
@@ -40,6 +44,11 @@ test('a link of somebody else does not take whoever signs in out of Libox', asyn
   await page.goto('/ingresar?volver=//example.test/organizadores');
   await signIn(page, LUIS);
   await expect(page).toHaveURL('/organizadores');
+
+  for (const path of ['/ingresar', '/ingresar/codigo']) {
+    await page.goto(`${path}?volver=//example.test/organizadores`);
+    await expect(page, path).toHaveURL('/organizadores');
+  }
 });
 
 test('a wrong password says so, and keeps the address', async ({ page }) => {
@@ -103,11 +112,57 @@ test('a session goes on by itself, in a page and in a form', async ({ page }) =>
   const activation = page.getByRole('form', { name: 'Activar organizador' });
   await activation.getByLabel('Motivo').fill('Cumplimiento intenta activar');
   await outlive(page);
-  await activation.getByRole('button').click();
-  // The answer is the one of the service, and not that the session is over.
-  await expect(alert(page)).toContainText('no tiene permiso');
-  await expect(activation.getByLabel('Motivo')).toHaveValue('Cumplimiento intenta activar');
+  // The browser has the same tokens the second time: the answer to a form brings it no others.
+  for (const time of ['once', 'twice']) {
+    await activation.getByRole('button').click();
+    // The answer is the one of the service, and not that the session is over.
+    await expect(alert(page), time).toContainText('no tiene permiso');
+    await expect(activation.getByLabel('Motivo'), time).toHaveValue('Cumplimiento intenta activar');
+  }
+  await page.reload();
+  await expect(currentActor(page)).toHaveText(CARMEN.label);
   expect((await accessOf(page))?.value).not.toBe('over');
+});
+
+test('what was typed is not lost when the session ends by itself, nor when it is of somebody else', async ({ page }) => {
+  await actAs(page, CARMEN);
+  await openOrganizer(page);
+  const reason = page.getByRole('form', { name: 'Activar organizador' }).getByLabel('Motivo');
+  const send = page.getByRole('button', { name: 'Activar organizador' });
+  const typed = 'Un motivo largo de escribir';
+
+  await test.step('it is of somebody else, and it has to be renewed', async () => {
+    await signInElsewhere(page, JORGE);
+    // What the page reads in advance would renew it before the form does.
+    await page.waitForLoadState('networkidle');
+    await reason.fill(typed);
+    await outlive(page);
+    await send.click();
+    await expect(alert(page)).toContainText(`ahora actúa ${JORGE.name}`);
+    await expect(reason).toHaveValue(typed);
+  });
+
+  await test.step('it is over, and the browser does not know yet', async () => {
+    await page.reload();
+    await page.waitForLoadState('networkidle');
+    await reason.fill(typed);
+    const { value } = (await accessOf(page))!;
+    expect((await api(page, 'post', '/sessions/revoke', value, { scope: 'CURRENT' })).status()).toBe(200);
+    await outlive(page);
+    await send.click();
+    await expect(alert(page)).toContainText('Tu sesión venció');
+    await expect(reason).toHaveValue(typed);
+    await expect(page).toHaveURL(/\/organizadores\/[^/]+$/);
+  });
+});
+
+test('signing in from a form that was open closes the session that there was', async ({ page }) => {
+  await page.goto('/ingresar');
+  await signInElsewhere(page, ELENA);
+  const { value } = (await accessOf(page))!;
+  await signIn(page, LUIS);
+  await expect(currentActor(page)).toHaveText(LUIS.label);
+  expect((await api(page, 'get', '/session', value)).status()).toBe(401);
 });
 
 test('leaving in one tab leaves in all of them, and what was typed in another is not lost', async ({ page }) => {
@@ -128,10 +183,7 @@ test('leaving in one tab leaves in all of them, and what was typed in another is
   await expect(reason).toHaveValue('Un motivo largo de escribir');
 
   await test.step('the token that was in use is of no use any more', async () => {
-    const response = await page.request.get(`${process.env.LIBOX_E2E_API_URL}/api/v2/auth/session`, {
-      headers: { Authorization: `Bearer ${before!.value}` },
-    });
-    expect(response.status()).toBe(401);
+    expect((await api(page, 'get', '/session', before!.value)).status()).toBe(401);
   });
 
   await test.step('it is sent after signing in in another tab', async () => {

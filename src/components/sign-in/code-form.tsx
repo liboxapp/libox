@@ -39,7 +39,7 @@ export function CodeForm({ back, testCode }: { back: string; testCode: string | 
             className={cn(controlClass, 'tabular-nums')}
           />
         </Field>
-        {state && <Notice>{state.message}</Notice>}
+        {state && <Notice key={state.turn}>{state.message}</Notice>}
         <SubmitButton>Confirmar</SubmitButton>
       </form>
       <div className="grid gap-3">

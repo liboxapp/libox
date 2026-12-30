@@ -3,7 +3,7 @@ import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { CODE_NEEDED, fetchSession } from '@/lib/auth';
 import { isLocal } from '@/lib/env';
-import { CODE_PATH, SESSION_OVER, signInPage } from '@/lib/sign-in';
+import { ACCESS_UNKNOWN, CODE_PATH, SESSION_OVER, signInPage } from '@/lib/sign-in';
 import type { Person, Result } from './api';
 import { personLabel } from './copy';
 
@@ -11,6 +11,8 @@ export { SECTION_PATH } from './copy';
 
 /** Which page is asked for. The proxy writes it, over whatever the browser sent. */
 export const PATH_HEADER = 'x-libox-path';
+/** That the session could not be renewed, and not because it is over. The proxy writes it too. */
+export const RENEWAL_HEADER = 'x-libox-renewal';
 
 /** A page of another site can point its own name at this machine. Its Host gives it away. */
 async function askedAsLocalhost(): Promise<boolean> {
@@ -24,7 +26,13 @@ export async function refuseOutsideLocal(): Promise<void> {
 }
 
 /** The layout and the page of one request share a single read. */
-const loadSession = cache(fetchSession);
+const loadSession = cache(async (): Promise<Result<Person>> => {
+  const session = await fetchSession();
+  if (session.ok || session.code === CODE_NEEDED) return session;
+  // A token that nobody could renew ends, and the session may go on.
+  const isUnknown = (await headers()).has(RENEWAL_HEADER);
+  return isUnknown ? { ok: false, status: 503, code: 'ERR_AUTH_UNAVAILABLE', message: ACCESS_UNKNOWN } : session;
+});
 
 /** Who is signed in. Whoever is not goes to do it, and comes back to the page. */
 export async function currentPerson(): Promise<Result<{ person: Person }>> {
