@@ -205,6 +205,25 @@ const settledFor = (order: string) => queryAsOwner(`SELECT
   (SELECT count(*) FROM tickets WHERE order_id = '${order}') AS tickets,
   (SELECT count(*) FROM journal_entries WHERE reference_id = '${order}') AS entries`)[0];
 
+test('no payment is opened while it would give no ticket, and the reservation can be paid later', async ({ request }) => {
+  const buyer = new Caller(request);
+  const order = await buyer.ok(BUYER, '/orders', { raffle_id: published, quantity: 1 }, { 'Idempotency-Key': randomUUID() });
+
+  setMarket('SUSPENDED_L1');
+  try {
+    const before = written();
+    const rejected = await buyer.post(BUYER, `/local/orders/${order.order_id}/payments`);
+    expect([rejected.status, rejected.body.error?.code]).toEqual([503, 'ERR_MARKET_SUSPENDED']);
+    expect(written()).toEqual(before);
+  } finally {
+    setMarket('ACTIVE');
+  }
+
+  const payment = await buyer.ok(BUYER, `/local/orders/${order.order_id}/payments`);
+  expect(await buyer.ok(BUYER, '/local/payment-approvals', { provider_reference: payment.provider_reference, amount: order.cash_amount }))
+    .toMatchObject({ applied: true, order_id: order.order_id });
+});
+
 test('money that comes in while the market is suspended issues no ticket, and says so', async ({ request }) => {
   const buyer = new Caller(request);
   const order = await buyer.ok(BUYER, '/orders', { raffle_id: published, quantity: 1 }, { 'Idempotency-Key': randomUUID() });
