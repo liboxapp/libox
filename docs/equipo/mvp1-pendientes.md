@@ -63,6 +63,9 @@ para que lo use alguien de verdad.
 - **Cerrar la sesión en el proveedor.** Cuando la base da una por cerrada, el servicio se lo pide una vez. L3 §7.3
   pide además reintentarlo con una tarea programada, y todavía no hay tareas programadas. Con la sesión cerrada en
   la base no se entra, aunque la del proveedor siga abierta.
+- **Reutilización sin testigo de acceso.** Si alguien presenta un testigo de renovación ya usado y no manda además el
+  de acceso, nada dice de qué sesión es: el proveedor corta la suya, pero la de la base sigue abierta hasta que venza
+  y no queda evento de riesgo, solo un aviso en el registro. La web manda siempre los dos.
 - **Personal con varios subroles.** Actúa con el primero que da la base, por orden alfabético: si hacía falta otro,
   la base lo rechaza. En la semilla nadie tiene dos.
 - **Salir con el servicio caído** borra la sesión de este navegador, pero no avisa de que en el servicio sigue

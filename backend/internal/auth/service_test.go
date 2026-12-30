@@ -32,6 +32,8 @@ type memory struct {
 	staff  map[string]string // subrole by subject
 	refuse error
 	during func() // what else happens while the database works
+	// refuseToClose is the reason to close that the database cannot take.
+	refuseToClose string
 }
 
 func (m *memory) Open(_ context.Context, trace string, token Token) error {
@@ -58,9 +60,18 @@ func (m *memory) Check(_ context.Context, trace string, token Token, passive boo
 	return Session{Actor: store.Actor{ID: token.Subject, Subrole: subrole}, NeedsCode: subrole != "" && token.AAL != AAL2}, nil
 }
 
-func (m *memory) Close(_ context.Context, trace, sessionID, reason string) error {
+func (m *memory) Close(ctx context.Context, trace string, token Token, reason string) error {
 	m.calls = append(m.calls, "close "+reason)
-	m.closed[sessionID] = reason
+	if m.during != nil {
+		m.during()
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if m.refuseToClose == reason {
+		return errors.New("no partition of relation risk_events")
+	}
+	m.closed[token.SessionID] = reason
 	return nil
 }
 
@@ -355,6 +366,44 @@ func TestAReuseClosesTheSession(t *testing.T) {
 	}
 	_, err = w.service.Refresh(context.Background(), testTrace, third.RefreshToken, "")
 	wantCode(t, "the last good token", err, CodeExpired)
+}
+
+// used is a pair of tokens that was renewed twice since: presenting it again is a reuse.
+func (w *world) used() Grant {
+	w.t.Helper()
+	first := w.signIn("rosa@libox.test")
+	second, _ := w.service.Refresh(context.Background(), testTrace, first.RefreshToken, "")
+	w.service.Refresh(context.Background(), testTrace, second.RefreshToken, "")
+	w.clock.now = w.clock.now.Add(20 * time.Minute)
+	w.sessions.calls = nil
+	return first
+}
+
+func TestAReuseThatCannotBeRecordedClosesTheSessionAnyway(t *testing.T) {
+	w := newWorld(t)
+	w.sessions.refuseToClose = reasonReuse
+	grant := w.used()
+	_, err := w.service.Refresh(context.Background(), testTrace, grant.RefreshToken, grant.AccessToken)
+	wantCode(t, "reuse", err, CodeReuse)
+	w.wantCalls("reuse", "close TOKEN_REUSE", "close LOGOUT")
+	if w.sessions.closed[grant.Token.SessionID] != reasonLogout {
+		t.Errorf("closed: %v", w.sessions.closed)
+	}
+	// Nothing else tells that there was a reuse.
+	if log := w.log.String(); !strings.Contains(log, `"level":"ERROR"`) || !strings.Contains(log, grant.Token.SessionID) || !strings.Contains(log, "risk_events") {
+		t.Errorf("the log does not tell it: %s", log)
+	}
+}
+
+func TestAReuseClosesTheSessionThoughTheVisitorLeft(t *testing.T) {
+	w := newWorld(t)
+	grant := w.used()
+	ctx, leave := context.WithCancel(context.Background())
+	w.sessions.during = leave
+	w.service.Refresh(ctx, testTrace, grant.RefreshToken, grant.AccessToken)
+	if w.sessions.closed[grant.Token.SessionID] != reasonReuse {
+		t.Errorf("closed: %v", w.sessions.closed)
+	}
 }
 
 func TestAReuseWithAForgedTokenClosesNothing(t *testing.T) {
