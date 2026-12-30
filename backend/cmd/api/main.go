@@ -52,7 +52,7 @@ func run(ctx context.Context, logger *slog.Logger) error {
 
 	organizers := clients.NewPostgres(pool, config.Fixtures, logger)
 	access := auth.New(config.AuthURL, localenv.AuthIssuer, &http.Client{Timeout: providerTimeout},
-		newMemorySessions(config.Fixtures.People), logger)
+		auth.NewPostgres(pool, localenv.AuthIssuer, logger), logger)
 	server := &http.Server{
 		Addr:              config.Addr,
 		Handler:           httpapi.New(access, organizers, raffles.NewPostgres(pool, logger), config.Fixtures, logger),

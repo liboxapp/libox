@@ -74,18 +74,26 @@ func UUID(t *testing.T, pool *pgxpool.Pool) string {
 	return id
 }
 
-// NewPerson writes an account and its device the way local/seed.sql does, and returns its id.
+// NewPerson writes an account and its device, and returns its id.
 func NewPerson(t *testing.T, pool *pgxpool.Pool) string {
 	t.Helper()
-	id := UUID(t, pool)
+	id, _ := NewAccount(t, pool)
+	return id
+}
+
+// NewAccount writes an account and its device the way local/seed.sql does, except that the sign-in
+// provider knows it by another id. It returns both.
+func NewAccount(t *testing.T, pool *pgxpool.Pool) (id, subject string) {
+	t.Helper()
+	id, subject = UUID(t, pool), UUID(t, pool)
 	err := pgx.BeginFunc(t.Context(), pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(t.Context(), "SET LOCAL ROLE libox_app"); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(t.Context(), `INSERT INTO users (id, market_code, status, email_enc, email_hash, phone_enc, phone_hash,
 		    birth_date_enc, auth_issuer, auth_subject, document_type, document_number_hash)
-		  VALUES ($1::text::uuid, 'PE', 'ACTIVE', '\x00', $2, '\x00', $3, '\x00', 'https://auth.libox.test', $1::text, 'DNI', $4)`,
-			id, SHA256("email:"+id), SHA256("phone:"+id), SHA256("document:"+id)); err != nil {
+		  VALUES ($1::text::uuid, 'PE', 'ACTIVE', '\x00', $2, '\x00', $3, '\x00', 'https://auth.libox.test', $5, 'DNI', $4)`,
+			id, SHA256("email:"+id), SHA256("phone:"+id), SHA256("document:"+id), subject); err != nil {
 			return err
 		}
 		_, err := tx.Exec(t.Context(), `INSERT INTO devices (id, fingerprint, fingerprint_basis) VALUES ($1, $2, 'INSTALL_ID')`,
@@ -95,7 +103,7 @@ func NewPerson(t *testing.T, pool *pgxpool.Pool) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return id
+	return id, subject
 }
 
 // SHA256 is the hash of a text, as the database writes them.

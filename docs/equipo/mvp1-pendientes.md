@@ -58,6 +58,13 @@ para que lo use alguien de verdad.
 - **Renovar la sesión.** Dos cosas se apoyan en cómo se comporta Supabase, y en local solo las hace el simulado: que
   acepte el testigo anterior al vigente, y que con dos renovaciones a la vez responda un conflicto, que no cierra la
   sesión. Se comprueban con el proyecto de verdad.
+- **Sesiones por inactividad.** La base cierra la del personal a los 15 minutos y las demás a los 30. Lo prueba la
+  batería de la base, que mueve el reloj; aquí se prueba que el cierre queda guardado aunque se responda que no.
+- **Cerrar la sesión en el proveedor.** Cuando la base da una por cerrada, el servicio se lo pide una vez. L3 §7.3
+  pide además reintentarlo con una tarea programada, y todavía no hay tareas programadas. Con la sesión cerrada en
+  la base no se entra, aunque la del proveedor siga abierta.
+- **Personal con varios subroles.** Actúa con el primero que da la base, por orden alfabético: si hacía falta otro,
+  la base lo rechaza. En la semilla nadie tiene dos.
 - **Salir con el servicio caído** borra la sesión de este navegador, pero no avisa de que en el servicio sigue
   abierta hasta que venza.
 - **Los tres sellos de la portada** afirman cosas que hoy no se comprueban: la prueba criptográfica de cada
