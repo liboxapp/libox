@@ -1,6 +1,6 @@
 ---
 title: MVP1 — entrar, seguir dentro y salir
-status: borrador
+status: aprobado
 tags: [libox, mvp1, autenticacion, sesion, go, nextjs, diseno]
 updated: 2026-12-30
 description: Diseño corto del inicio de sesión - correo y contraseña, segundo paso del personal, sesión con vencimiento y salida, en lugar de la lista «quién actúa».
@@ -8,8 +8,9 @@ description: Diseño corto del inicio de sesión - correo y contraseña, segundo
 
 # MVP1: entrar, seguir dentro y salir
 
-Borrador de la sesión de código del 30/12/2026. Aprobarlo es de Diego. L3, PRD y OpenAPI
-son los del paquete rev12 (L3 V27 §7.3, PRD V28, OpenAPI V22), fuera del repositorio.
+Diseño de la sesión de código, aprobado por Diego el 30/12/2026
+([registro](c1-l3-v8/decisiones-2026-12-30.md)). L3, PRD y OpenAPI son los del paquete rev12
+(L3 V27 §7.3, PRD V28, OpenAPI V22), fuera del repositorio.
 
 ## Para qué
 
@@ -47,11 +48,11 @@ cifrados, y todavía no hay claves.
 | Supabase Auth en Docker | Se comporta como el real | Otra descarga, otra base y arranque más lento |
 | Proyecto de Supabase en la nube | Es el real | Cuenta, claves e internet; L3 lo excluye de `dev` |
 
-**Dónde guarda la sesión la web.** Es lo que decide Diego.
+**Dónde guarda la sesión la web.** Diego eligió la A.
 
 | Forma | A favor | En contra |
 |---|---|---|
-| **A. Cookies que la página no puede leer** (recomendada) | Las páginas siguen generándose en el servidor; un guion malicioso no puede llevarse el testigo | Cambia la decisión del 14/12 (DA-G114) |
+| **A. Cookies que la página no puede leer** (elegida) | Las páginas siguen generándose en el servidor; un guion malicioso no puede llevarse el testigo | Cambia la decisión del 14/12 (DA-G114) |
 | B. Como dice L3: testigo de acceso solo en la memoria del navegador | No cambia el canon | El servidor no sabe quién mira: las ocho páginas privadas pasarían a cargarse en el navegador |
 
 DA-G114 admite cookie para renovar, pero limitada a una ruta, y prohíbe el testigo de acceso
