@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -200,6 +201,33 @@ func TestAProviderInTrouble(t *testing.T) {
 	w.provider.Close()
 	_, err := w.service.SignIn(context.Background(), testTrace, "rosa@libox.test", testPassword)
 	wantCode(t, "without provider", err, CodeUnavailable)
+}
+
+func TestOnlyWhatEndsASessionSaysThatItIsOver(t *testing.T) {
+	for _, test := range []struct {
+		status     int
+		code, want string
+	}{
+		{400, "refresh_token_not_found", CodeExpired},
+		{403, "session_not_found", CodeExpired},
+		{403, "session_expired", CodeExpired},
+		{403, "user_not_found", CodeExpired},
+		{401, "bad_jwt", CodeExpired},
+		{401, "no_authorization", CodeExpired},
+		{400, "refresh_token_already_used", CodeReuse},
+		{400, "user_banned", CodeInvalidCredentials},
+		{409, "conflict", CodeUnavailable}, // two renewals at once
+		{401, "", CodeUnavailable},         // what stands before the provider, and not the provider
+		{422, "something_new", CodeUnavailable},
+	} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(test.status)
+			fmt.Fprintf(w, `{"error_code": %q}`, test.code)
+		}))
+		_, err := (&provider{url: server.URL, client: server.Client()}).refresh(context.Background(), "token")
+		wantCode(t, fmt.Sprintf("%d %q", test.status, test.code), err, test.want)
+		server.Close()
+	}
 }
 
 func TestAuthenticate(t *testing.T) {
