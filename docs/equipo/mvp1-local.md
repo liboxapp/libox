@@ -13,7 +13,8 @@ boleto, todo desde la pantalla. Diseños:
 [organizador](../superpowers/specs/2026-12-26-mvp1-organizador-design.md),
 [sorteo](../superpowers/specs/2026-12-26-mvp1-sorteo-design.md),
 [pantallas del sorteo](../superpowers/specs/2026-12-27-mvp1-pantallas-sorteo-design.md),
-[cola del personal](../superpowers/specs/2026-12-28-mvp1-cola-personal-design.md), y lecturas
+[cola del personal](../superpowers/specs/2026-12-28-mvp1-cola-personal-design.md),
+[inicio de sesión](../superpowers/specs/2026-12-30-mvp1-inicio-sesion-design.md), y lecturas
 [del sorteo](../superpowers/specs/2026-12-27-mvp1-lecturas-sorteo-design.md) y
 [de la compra](../superpowers/specs/2026-12-27-mvp1-lecturas-compra-design.md).
 
@@ -38,9 +39,10 @@ npx playwright install chromium
 make local
 ```
 
-Abre `http://localhost:3000/organizadores`. Arriba a la derecha se elige quién actúa; la primera
-vez es Carmen, que ve todos los organizadores. Todas las pestañas comparten a esa persona: si la
-cambias en una, las demás no hacen nada y te piden recargar cuando intentas algo en ellas.
+Abre `http://localhost:3000/organizadores`. Te pide ingresar: pulsa una de las «Cuentas de ensayo», que
+rellena el correo y la contraseña, y luego «Ingresar». Al personal le pide además un código; «Usar el código
+de ensayo» lo rellena. Para cambiar de persona, «Salir», arriba a la derecha. Todas las pestañas comparten la
+sesión: si sales en una, o entras con otra cuenta, las demás no hacen nada, te lo dicen y guardan lo escrito.
 
 1. **Rosa Quispe · Titular:** pulsa «Dar de alta un organizador», registra la verificación con
    «Pasa», escribe el nombre comercial, pulsa «Dar de alta» y después «Presentar expediente».
@@ -50,12 +52,12 @@ cambias en una, las demás no hacen nada y te piden recargar cuando intentas alg
 4. **Rosa, otra vez:** en la ficha aparece «Crear sorteo». Rellena el premio, el título, lo que quiere
    recibir y el precio del boleto. Al crearlo se abre su página, con las cuentas y los pasos que faltan.
    Escribe las bases, acepta la declaración jurada y envía el sorteo a revisión.
-5. **Lo que sigue lo hacen otros.** En cada paso la página dice a quién le toca y tiene un botón para
-   actuar como esa persona: Patricia añade el precio de dos comercios, aprueba el valor y lo pasa a
+5. **Lo que sigue lo hacen otros.** En cada paso la página dice a quién le toca y tiene un botón, «Entrar
+   con otra cuenta», que después te devuelve al sorteo: Patricia añade el precio de dos comercios, aprueba el valor y lo pasa a
    Legal; Hugo da por pasada la revisión, y Nadia publica. Los tres tienen además «Sorteos por revisar», en la
    lista de organizadores, con lo que espera su paso. Inés Cárdenas, superadministradora, ve todos y no resuelve ninguno.
 6. **Elena Rojas · Compradora:** desde la página del sorteo, «Ver la página pública» y «Comprar boletos».
-   Actúa como Elena, registra la verificación, acepta el documento que falta, reserva y paga. El cobro es simulado. Al acabar ves tus números, y en «Mis
+   Entra como Elena, registra la verificación, acepta el documento que falta, reserva y paga. El cobro es simulado. Al acabar ves tus números, y en «Mis
    boletos», los de todos tus sorteos.
 
 Para no quedarte a medias, usa un premio de hasta S/ 1,000 y precios parecidos al valor declarado.
@@ -72,6 +74,7 @@ todo y **borra la base**: cada arranque empieza de cero.
 | `make e2e` | El recorrido en el navegador contra la base real, y los rechazos. Usa su propia base |
 | `make e2e ARGS=raffle-screen.spec.ts` | Las pantallas del sorteo, también con respuestas perdidas y con el mercado suspendido |
 | `make e2e ARGS=raffle.spec.ts` | El sorteo por el servicio, del borrador al boleto pagado, y sus tres rechazos |
+| `make e2e ARGS=session.spec.ts` | Ingresar, el código del personal, salir, y lo que pasa cuando la sesión vence |
 | `make e2e ARGS="-g Risk"` | Solo las pruebas cuyo título contiene «Risk» |
 | `make check` | El arranque local, el servicio Go con la base, y la web: build, tipos, lint y pruebas |
 
@@ -81,7 +84,7 @@ todo y **borra la base**: cada arranque empieza de cero.
 ## El camino del sorteo
 
 Las trece rutas de los pasos están en el diseño del sorteo, y las que leen, en los de lecturas; `e2e/raffle.spec.ts` recorre los
-pasos en orden y sirve de ejemplo. Además de los de arriba, actúan Julia Ccori y Tomás Vega (titulares), Patricia
+pasos en orden y sirve de ejemplo. Además de los de arriba, tienen cuenta Julia Ccori y Tomás Vega (titulares), Patricia
 Rivas (Valoración), Hugo Salinas (Legal), Nadia Flores (Moderación), Inés Cárdenas (superadministradora) y Elena Rojas (compradora).
 
 `local/seed_market.sql` abre el mercado con lo mínimo: premios nuevos, ventas de uno a 30 días,
@@ -89,8 +92,9 @@ comisión del nivel de entrada y tarjeta de crédito como único medio de pago.
 
 ## Qué es simulado
 
-- **Quién actúa:** se elige en una lista, sin contraseña. El servicio solo arranca con
-  `LIBOX_ENV=local` y solo escucha en tu máquina.
+- **El proveedor de acceso:** un programa del repositorio (`backend/cmd/localauth`) responde como Supabase Auth,
+  con las cuentas de `local/fixtures.json` y una contraseña que está a la vista. No envía correos ni guarda nada. Igual
+  que el servicio, solo arranca con `LIBOX_ENV=local` y solo escucha en tu máquina.
 - **La verificación de identidad:** el resultado se elige en la pantalla.
 - **El cobro:** no hay proveedor. Una ruta local lo abre, otra lo comprueba si ya estaba abierto y otra hace de
   aviso de que se cobró.
@@ -101,6 +105,6 @@ Lo que falta para usarlo de verdad está en [qué quedó fuera](mvp1-pendientes.
 
 ## Si no arranca
 
-- **«el puerto … está ocupado»:** otro programa usa el 3000, el 8080 o el 55417.
+- **«el puerto … está ocupado»:** otro programa usa el 3000, el 8080, el 8090 o el 55417.
 - **«ya hay una ejecución abierta»:** hay otro `make local` en marcha; ciérralo con Ctrl-C.
 - **«no existe LIBOX_MET» o «LIBOX_REV12»:** pon en esa variable la ruta de la carpeta.

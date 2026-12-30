@@ -126,8 +126,9 @@ La base queda detrás de `Sessions{Open, Check, Close}`.
 ### 7. Entrar y salir
 
 **Archivos:** `src/app/ingresar/page.tsx`, `src/app/ingresar/codigo/page.tsx`,
-`src/app/ingresar/actions.ts`, `src/components/site-header.tsx` y sus pruebas. Se borran
-`actor-picker.tsx` y `shown-actor.tsx`, y se avisa a la sesión de interfaz.
+`src/app/ingresar/actions.ts`, `src/components/site-header.tsx` y sus pruebas. Se borra
+`actor-picker.tsx` y se avisa a la sesión de interfaz. `shown-actor.tsx` se queda: sigue haciendo falta que
+una pestaña que enseña a otra persona no haga nada.
 
 - [ ] `returnPath(value: string): string`: solo una ruta que empiece por una barra y nada más;
   si no, `/organizadores`.
