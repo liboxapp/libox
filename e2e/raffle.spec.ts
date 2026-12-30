@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { queryAsOwner, setMarket } from './database';
+import { bearerOf } from './people';
 
 // The people and the documents of local/fixtures.json and local/seed_market.sql.
 const OWNER = 'a1000000-0000-4000-8000-000000000009';
@@ -31,7 +32,7 @@ class Caller {
   async post(actor: string, path: string, data: object = {}, headers: Record<string, string> = {}): Promise<Answer> {
     const response = await this.request.post(`${process.env.LIBOX_E2E_API_URL}/api/v2${path}`, {
       data,
-      headers: { 'X-Libox-Local-Actor': actor, 'X-Trace-Id': this.trace, ...headers },
+      headers: { Authorization: await bearerOf(actor), 'X-Trace-Id': this.trace, ...headers },
     });
     return { status: response.status(), body: await response.json() };
   }

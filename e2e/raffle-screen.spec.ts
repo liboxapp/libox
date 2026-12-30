@@ -1,12 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { queryAsOwner, setMarket } from './database';
+import { actAs, bearerOf, CARMEN, ELENA, HUGO, JORGE, JULIA, NADIA, PATRICIA, switchTo, TOMAS, type Person } from './people';
 
 // Tomás signs up here, so that no other scenario depends on this one. See local/fixtures.json.
-const TOMAS = { id: 'a1000000-0000-4000-8000-00000000000a', option: 'Tomás Vega · Titular' };
-const ELENA = { id: 'a1000000-0000-4000-8000-000000000008', option: 'Elena Rojas · Compradora' };
-const COMPLIANCE = 'a1000000-0000-4000-8000-000000000003';
-const RISK = { id: 'a1000000-0000-4000-8000-000000000004', option: 'Jorge Paredes · Riesgo' };
 const ORGANIZER = 'Rifas Tomás';
 
 let organizer: string;
@@ -15,7 +12,7 @@ test.describe.configure({ mode: 'serial' });
 
 const poster = (request: APIRequestContext) => async (actor: string, path: string, data: object = {}) => {
   const response = await request.post(`${process.env.LIBOX_E2E_API_URL}/api/v2${path}`, {
-    data, headers: { 'X-Libox-Local-Actor': actor, 'X-Trace-Id': randomUUID() },
+    data, headers: { Authorization: await bearerOf(actor), 'X-Trace-Id': randomUUID() },
   });
   expect(response.ok(), `${path}: ${await response.text()}`).toBe(true);
   return response.json();
@@ -28,16 +25,15 @@ test.beforeAll(async ({ request }) => {
   await post(TOMAS.id, `/clients/${organizer}/kyb`);
 });
 
-async function openAs(page: Page, person: string) {
+async function openAs(page: Page, person: Person) {
+  await actAs(page, person);
   await page.goto('/organizadores');
-  await page.getByLabel('Quién actúa').selectOption({ label: person });
-  await expect(page.getByTestId('current-actor')).toHaveText(person);
   await page.getByRole('link', { name: ORGANIZER }).click();
   await expect(page.getByRole('heading', { name: ORGANIZER, level: 1 })).toBeVisible();
 }
 
 test('an organizer that is not active yet is offered no raffle', async ({ page }) => {
-  await openAs(page, TOMAS.option);
+  await openAs(page, TOMAS);
   await expect(page.getByRole('link', { name: 'Crear sorteo' })).toHaveCount(0);
 
   await page.goto(`/organizadores/${organizer}/sorteos/nuevo`);
@@ -47,16 +43,16 @@ test('an organizer that is not active yet is offered no raffle', async ({ page }
 
 test('an active organizer creates a raffle and sees its accounts', async ({ page, request }) => {
   for (const [actor, path, data] of [
-    [COMPLIANCE, 'kyb/decisions', { outcome: 'APPROVED', reason: 'Expediente completo y revisado', expires_on: `${new Date().getFullYear() + 1}-12-01` }],
-    [RISK.id, 'activation', { reason: 'Organizador revisado, se activa' }],
+    [CARMEN.id, 'kyb/decisions', { outcome: 'APPROVED', reason: 'Expediente completo y revisado', expires_on: `${new Date().getFullYear() + 1}-12-01` }],
+    [JORGE.id, 'activation', { reason: 'Organizador revisado, se activa' }],
   ] as const) {
     const response = await request.post(`${process.env.LIBOX_E2E_API_URL}/api/v2/clients/${organizer}/${path}`, {
-      data, headers: { 'X-Libox-Local-Actor': actor },
+      data, headers: { Authorization: await bearerOf(actor) },
     });
     expect(response.ok()).toBe(true);
   }
 
-  await openAs(page, TOMAS.option);
+  await openAs(page, TOMAS);
   await page.getByRole('link', { name: 'Crear sorteo' }).click();
   await expect(page.getByText('Hoy solo se aprueban premios de hasta S/ 1,000')).toBeVisible();
 
@@ -100,7 +96,7 @@ test('an active organizer creates a raffle and sees its accounts', async ({ page
 });
 
 test('the staff is not offered to create the raffle of an organizer', async ({ page }) => {
-  await openAs(page, RISK.option);
+  await openAs(page, JORGE);
   await expect(page.getByTestId('client-status')).toHaveText('Activo');
   await expect(page.getByRole('link', { name: 'Crear sorteo' })).toHaveCount(0);
 
@@ -115,10 +111,9 @@ const TERMS = 'Bases del sorteo.\nEl premio se entrega en Lima.  \n';
 /** The part of the page where one step is taken. */
 const form = (page: Page, name: string) => page.getByRole('form', { name });
 const status = (page: Page) => page.getByTestId('raffle-status');
-const actAs = (page: Page, name: string) => page.getByRole('button', { name: `Actuar como ${name}` }).click();
 
 async function createRaffle(page: Page, title: string, prize = '500', net = '800') {
-  await openAs(page, TOMAS.option);
+  await openAs(page, TOMAS);
   await page.getByRole('link', { name: 'Crear sorteo' }).click();
   await page.getByLabel('Nombre del premio').fill('Bicicleta urbana');
   await page.getByLabel('Valor del premio').fill(prize);
@@ -253,7 +248,7 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
     const other = await page.context().newPage();
     await page.close();
     page = other;
-    await openAs(page, TOMAS.option);
+    await openAs(page, TOMAS);
     await page.getByRole('link', { name: 'Sorteo de punta a punta' }).click();
     await expect(status(page)).toHaveText('En valoración');
     await page.getByText('Leer las bases').click();
@@ -261,8 +256,8 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
   });
 
   await test.step('the valuator brings two prices and approves the value', async () => {
-    await expect(page.getByText('Le toca a Patricia Rivas · Valoración')).toBeVisible();
-    await actAs(page, 'Patricia Rivas');
+    await expect(page.getByText('Le toca a Valoración.')).toBeVisible();
+    await switchTo(page, PATRICIA);
     await addPrice(page, 'Comercio Uno', '500');
     await expect(page.getByRole('list', { name: 'Precios encontrados' })).toContainText(/^Comercio UnoVisto el \d\d\/\d\d\/\d{4}S\/ 500\.00$/);
     await expect(form(page, 'Aprobar el valor')).toHaveCount(0);
@@ -292,10 +287,10 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
   });
 
   await test.step('Legal lets it through and Moderation publishes it', async () => {
-    await actAs(page, 'Hugo Salinas');
+    await switchTo(page, HUGO);
     await expect(page.getByRole('region', { name: 'Bases del sorteo' })).toContainText('El premio se entrega en Lima.');
     await page.getByRole('button', { name: 'Dar por pasada' }).click();
-    await actAs(page, 'Nadia Flores');
+    await switchTo(page, NADIA);
     await expect(form(page, 'Publicación')).toContainText('63 boletos, S/ 625.00');
     await page.getByRole('button', { name: 'Publicar sorteo' }).click();
     await expect(status(page)).toHaveText('A la venta');
@@ -303,20 +298,17 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
   });
 
   await test.step('those who manage it see how the sale goes, and are not let in to buy', async () => {
-    for (const person of ['Nadia Flores · Moderación', TOMAS.option]) {
-      await page.getByLabel('Quién actúa').selectOption({ label: person });
-      await expect(page.getByTestId('current-actor')).toHaveText(person);
+    for (const person of [TOMAS, NADIA]) {
+      await actAs(page, person);
       await expect(page.getByRole('region', { name: 'Venta' })).toContainText(/0 de 100 boletos vendidos.*La venta cierra el/);
       await expect(page.getByRole('link', { name: 'Comprar boletos' })).toHaveCount(0);
     }
-    await page.getByLabel('Quién actúa').selectOption({ label: 'Nadia Flores · Moderación' });
-    await expect(page.getByTestId('current-actor')).toHaveText('Nadia Flores · Moderación');
     await page.getByRole('link', { name: 'Ver la página pública' }).click();
     await page.getByRole('link', { name: 'Comprar boletos' }).click();
     await expect(page.getByText('El personal de Libox no puede comprar boletos.')).toBeVisible();
-    await page.getByLabel('Quién actúa').selectOption({ label: TOMAS.option });
+    await switchTo(page, TOMAS);
     await expect(page.getByText('No puedes comprar boletos de tu propio sorteo.')).toBeVisible();
-    await actAs(page, 'Elena Rojas');
+    await switchTo(page, ELENA);
   });
 
   const pay = (amount: string) => page.getByRole('button', { name: `Pagar ${amount}` });
@@ -384,12 +376,12 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
   });
 
   await test.step('nobody else sees what she bought', async () => {
-    await page.getByLabel('Quién actúa').selectOption({ label: 'Julia Ccori · Titular' });
+    await actAs(page, JULIA);
     await expect(page.getByRole('list', { name: 'Camino de la compra' })).toBeVisible();
     await expect(page.getByTestId('bought-tickets')).toHaveCount(0);
     await page.goto('/organizadores/boletos');
     await expect(page.getByText('Todavía no tienes boletos.')).toBeVisible();
-    await page.getByLabel('Quién actúa').selectOption({ label: ELENA.option });
+    await actAs(page, ELENA);
     await expect(page.getByTestId('tickets-in-force')).toHaveText('2');
   });
 
@@ -475,10 +467,8 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
   });
 
   await test.step('a raffle that is not published is nobody\'s to buy', async () => {
-    await page.getByLabel('Quién actúa').selectOption({ label: TOMAS.option });
     const draft = await createRaffle(page, 'Sorteo sin publicar');
-    await page.getByLabel('Quién actúa').selectOption({ label: ELENA.option });
-    await expect(page.getByTestId('current-actor')).toHaveText(ELENA.option);
+    await actAs(page, ELENA);
     await page.goto(`/organizadores/sorteos/${draft}/comprar`);
     await expect(page.getByRole('heading', { name: 'No encontramos este sorteo' })).toBeVisible();
   });
@@ -494,7 +484,7 @@ test('a raffle whose sending got no answer goes on, and a prize over the limit s
   expect(queryAsOwner(`SELECT count(*) AS sent FROM state_transitions WHERE entity_type = 'raffle' AND entity_id = '${raffle}'
       AND to_state = 'PENDING_VALUATION'`)).toEqual([{ sent: 1 }]);
 
-  await actAs(page, 'Patricia Rivas');
+  await actAs(page, PATRICIA);
   await addPrice(page, 'Comercio Uno', '1500');
   await expect(page.getByRole('main').getByRole('alert')).toContainText('Hay que crear otro sorteo');
   await expect(form(page, 'Añadir un precio')).toHaveCount(0);
@@ -568,7 +558,7 @@ test('what changes in one tab is not lost nor hidden in another', async ({ page,
   });
 
   await test.step('a price that is refused comes back with what was typed', async () => {
-    await actAs(page, 'Patricia Rivas');
+    await actAs(page, PATRICIA);
     await expect(form(page, 'Añadir un precio')).toBeVisible();
     await other.goto(url);
     await addPrice(other, 'Comercio Uno', '500');
@@ -594,8 +584,8 @@ test('what changes in one tab is not lost nor hidden in another', async ({ page,
   });
 
   await test.step('whoever cannot read the valuation is not told whose turn it is', async () => {
-    await page.getByLabel('Quién actúa').selectOption({ label: 'Carmen Salas · Cumplimiento' });
-    await expect(page.getByText('La valoración la lleva Patricia Rivas · Valoración')).toBeVisible();
+    await actAs(page, CARMEN);
+    await expect(page.getByText('Este paso lo lleva Valoración.')).toBeVisible();
     await expect(page.getByText('Le toca a')).toHaveCount(0);
   });
 });
@@ -647,7 +637,6 @@ test('an affidavit that is missing can still be accepted after the raffle was se
 
 test('whoever reviews finds the raffle in their queue, and only while it is theirs', async ({ page, request }) => {
   const TITLE = 'Sorteo para la cola';
-  const LEGAL = 'Hugo Salinas · Legal';
   const raffle = await createRaffle(page, TITLE);
   const post = poster(request);
   await post(TOMAS.id, `/raffles/${raffle}/terms`, { content: TERMS, template_version_id: 'a3000000-0000-4000-8000-000000000005' });
@@ -656,20 +645,19 @@ test('whoever reviews finds the raffle in their queue, and only while it is thei
   const main = page.getByRole('main');
   const toQueue = page.getByRole('link', { name: 'Sorteos por revisar', exact: true });
   const row = main.getByRole('listitem').filter({ hasText: TITLE });
-  const act = async (person: string) => {
+  const act = async (person: Person) => {
+    await actAs(page, person);
     await page.goto('/organizadores');
-    await page.getByLabel('Quién actúa').selectOption({ label: person });
-    await expect(page.getByTestId('current-actor')).toHaveText(person);
     await expect(page.getByRole('heading', { name: 'Organizadores', level: 1 })).toBeVisible();
   };
-  const openQueue = async (person: string) => {
+  const openQueue = async (person: Person) => {
     await act(person);
     await toQueue.click();
     await expect(page.getByRole('heading', { name: 'Sorteos por revisar', level: 1 })).toBeVisible();
   };
 
   await test.step('neither the owner nor the staff that reviews nothing has a queue', async () => {
-    for (const person of [TOMAS.option, RISK.option]) {
+    for (const person of [TOMAS, JORGE]) {
       await act(person);
       await expect(toQueue).toHaveCount(0);
       await page.goto('/organizadores/revision');
@@ -682,15 +670,15 @@ test('whoever reviews finds the raffle in their queue, and only while it is thei
   });
 
   await test.step('Legal sees it from the valuation, and cannot approve the value', async () => {
-    await openQueue(LEGAL);
+    await openQueue(HUGO);
     await expect(row).toContainText(new RegExp(`^${TITLE}${ORGANIZER}Espera desde el .+En valoración$`));
     await row.getByRole('link').click();
-    await expect(page.getByText('La valoración la lleva Patricia Rivas · Valoración')).toBeVisible();
+    await expect(page.getByText('Este paso lo lleva Valoración.')).toBeVisible();
     await expect(main.getByRole('form')).toHaveCount(0);
   });
 
   await test.step('Valuation takes its two steps, and goes back to a queue without it', async () => {
-    await openQueue('Patricia Rivas · Valoración');
+    await openQueue(PATRICIA);
     await row.getByRole('link').click();
     await addPrice(page, 'Comercio Uno', '500');
     await expect(page.getByRole('list', { name: 'Precios encontrados' })).toContainText('Comercio Uno');
@@ -706,7 +694,7 @@ test('whoever reviews finds the raffle in their queue, and only while it is thei
   });
 
   await test.step('it is in the queue of Legal with its new step', async () => {
-    await openQueue(LEGAL);
+    await openQueue(HUGO);
     await expect(row).toContainText('En revisión legal');
   });
 });
@@ -723,7 +711,7 @@ test('a step that never got there says so, and keeps what was typed', async ({ p
 test('the raffles of an organizer come by pages, the last ones first', async ({ page, request }) => {
   for (let index = 1; index <= 21; index += 1) {
     const response = await request.post(`${process.env.LIBOX_E2E_API_URL}/api/v2/raffles`, {
-      headers: { 'X-Libox-Local-Actor': TOMAS.id },
+      headers: { Authorization: await bearerOf(TOMAS.id) },
       data: {
         client_id: organizer, title: `Sorteo de la lista ${index}`, slug: `sorteo-de-la-lista-${index}`,
         target_net: { amount: '80000', currency: 'PEN' }, ticket_price: { amount: '1000', currency: 'PEN' }, unclaimed_route: 'CANCEL',
@@ -734,7 +722,7 @@ test('the raffles of an organizer come by pages, the last ones first', async ({ 
     expect(response.ok(), await response.text()).toBe(true);
   }
 
-  await openAs(page, TOMAS.option);
+  await openAs(page, TOMAS);
   const raffles = page.getByRole('region', { name: 'Sorteos' }).getByRole('listitem');
   await expect(raffles).toHaveCount(20);
   await expect(raffles.first()).toContainText('Sorteo de la lista 21');
