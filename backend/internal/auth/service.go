@@ -21,7 +21,8 @@ const (
 // Session is what the database knows about a session that is open.
 type Session struct {
 	Actor store.Actor
-	// NeedsCode is a session of the staff that has only shown a password.
+	// NeedsCode is a session of the staff that has only shown a password. It lets nobody act yet, so
+	// it does not say who.
 	NeedsCode bool
 }
 
@@ -69,7 +70,7 @@ func (s *Service) SignIn(ctx context.Context, trace, email, password string) (Gr
 		s.endAtProvider(ctx, trace, grant.AccessToken)
 		var rejection *store.Error
 		if errors.As(err, &rejection) {
-			s.logger.Info("account refused", "trace_id", trace, "code", rejection.Code, "user_id", grant.Token.Subject)
+			s.logger.Info("account refused", "trace_id", trace, "code", rejection.Code, "auth_subject", grant.Token.Subject)
 			return Grant{}, &store.Error{Code: CodeInvalidCredentials, Cause: err}
 		}
 		return Grant{}, err
@@ -107,7 +108,7 @@ func (s *Service) VerifyCode(ctx context.Context, trace, access, factorID, code 
 	if err != nil {
 		return Grant{}, err
 	}
-	if _, err := s.sessions.Check(ctx, trace, grant.Token, false); err != nil {
+	if _, err := s.check(ctx, trace, grant.AccessToken, grant.Token, false); err != nil {
 		return Grant{}, err
 	}
 	return grant, nil
@@ -129,10 +130,7 @@ func (s *Service) Refresh(ctx context.Context, trace, refresh, access string) (G
 	if err != nil {
 		return Grant{}, err
 	}
-	if _, err := s.sessions.Check(ctx, trace, grant.Token, true); err != nil {
-		if store.HasCode(err, CodeExpired) {
-			s.endAtProvider(ctx, trace, grant.AccessToken)
-		}
+	if _, err := s.check(ctx, trace, grant.AccessToken, grant.Token, true); err != nil {
 		return Grant{}, err
 	}
 	return grant, nil
@@ -157,7 +155,17 @@ func (s *Service) session(ctx context.Context, trace, access string) (Session, e
 	if err != nil {
 		return Session{}, coded(err)
 	}
-	return s.sessions.Check(ctx, trace, token, false)
+	return s.check(ctx, trace, access, token, false)
+}
+
+// check asks the database for the session of a good token. One that is over there ends at the
+// provider too, or its tokens would go on being renewed.
+func (s *Service) check(ctx context.Context, trace, access string, token Token, passive bool) (Session, error) {
+	session, err := s.sessions.Check(ctx, trace, token, passive)
+	if store.HasCode(err, CodeExpired) {
+		s.endAtProvider(ctx, trace, access)
+	}
+	return session, err
 }
 
 // granted reads the token that the provider just signed.
@@ -178,7 +186,7 @@ func (s *Service) granted(ctx context.Context) func(pair, error) (Grant, error) 
 func (s *Service) endAtProvider(ctx context.Context, trace, access string) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanupTimeout)
 	defer cancel()
-	if err := s.provider.signOut(ctx, access); err != nil {
+	if err := s.provider.signOut(ctx, access); err != nil && !store.HasCode(err, CodeExpired) {
 		s.logger.Warn("the provider did not end the session", "trace_id", trace, "cause", err.Error())
 	}
 }

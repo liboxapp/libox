@@ -114,7 +114,9 @@ orientativos.
 | Cerrar | sesión del proveedor, motivo, traza | estado |
 
 - Abrir se niega si la cuenta no está `ACTIVE`. Hoy el disparador solo rechaza la cerrada y la
-  suspendida.
+  suspendida. **La base no lo hace así, y falta que Diego decida:** una cuenta congelada, restringida
+  o bloqueada por minoría de edad sí entra, porque el PRD (RN-151) dice que congelar no impide
+  reclamar premios, recibir reembolsos ni disponer del saldo. Lo prohibido lo rechaza cada operación.
 - Comprobar mueve la actividad como mucho una vez por minuto, y marca la que venció. Por eso
   devuelve el estado en vez de lanzar un error, que desharía la marca.
 - Comprobar exige `aal2` al personal, y recoge el paso de `aal1` a `aal2`.

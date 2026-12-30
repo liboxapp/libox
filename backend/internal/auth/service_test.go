@@ -248,6 +248,28 @@ func TestAuthenticate(t *testing.T) {
 	wantCode(t, "expired", err, CodeExpired)
 }
 
+// The database may close a session that the provider keeps: idle, or of an account that was suspended.
+func TestASessionThatIsOverEndsAtTheProvider(t *testing.T) {
+	w := newWorld(t)
+	grant := w.signIn("rosa@libox.test")
+	w.sessions.refuse = errors.New("connection refused")
+	w.service.Authenticate(context.Background(), testTrace, grant.AccessToken)
+	if w.signedOut.Load() != 0 {
+		t.Error("a database in trouble ended a session")
+	}
+	w.sessions.refuse = nil
+	w.sessions.closed[grant.Token.SessionID] = "IDLE_TIMEOUT"
+	_, err := w.service.Authenticate(context.Background(), testTrace, grant.AccessToken)
+	wantCode(t, "closed session", err, CodeExpired)
+	if w.signedOut.Load() != 1 {
+		t.Error("the provider keeps the session")
+	}
+	w.service.Authenticate(context.Background(), testTrace, grant.AccessToken)
+	if strings.Contains(w.log.String(), "WARN") {
+		t.Errorf("ending it twice is no trouble: %s", w.log)
+	}
+}
+
 func TestStaffNeedTheCode(t *testing.T) {
 	w := newWorld(t)
 	grant := w.signIn("carmen@libox.test")
