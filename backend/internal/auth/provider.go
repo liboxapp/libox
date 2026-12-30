@@ -26,7 +26,8 @@ const (
 
 const maxAnswerBytes = 64 << 10
 
-// translations of the error codes of Supabase Auth. Any other refusal is a session that is over.
+// translations of the error codes of Supabase Auth. Any other refusal says nothing of the session: taking
+// it for one that is over would sign out whoever renewed it twice at once.
 var translations = map[string]string{
 	"invalid_credentials":        CodeInvalidCredentials,
 	"validation_failed":          CodeInvalidCredentials,
@@ -36,6 +37,12 @@ var translations = map[string]string{
 	"mfa_challenge_expired":      CodeInvalidCredentials,
 	"mfa_factor_not_found":       store.CodeNotFound,
 	"refresh_token_already_used": CodeReuse,
+	"refresh_token_not_found":    CodeExpired,
+	"session_not_found":          CodeExpired,
+	"session_expired":            CodeExpired,
+	"user_not_found":             CodeExpired,
+	"bad_jwt":                    CodeExpired,
+	"no_authorization":           CodeExpired,
 }
 
 // Factor is a second factor of somebody, as the contract shows it.
@@ -146,12 +153,12 @@ func (p *provider) call(ctx context.Context, method, path, access string, body m
 		var refusal struct {
 			Code string `json:"error_code"`
 		}
-		answer.Decode(&refusal) // without a code, the status is all there is
+		answer.Decode(&refusal) // it may have no code
 		cause := fmt.Errorf("the provider answered %d %q", response.StatusCode, refusal.Code)
 		if code := translations[refusal.Code]; code != "" {
 			return &store.Error{Code: code, Cause: cause}
 		}
-		return &store.Error{Code: CodeExpired, Cause: cause}
+		return unavailable(cause)
 	case into == nil:
 		return nil
 	}
