@@ -15,6 +15,7 @@ import (
 type Person struct {
 	ID      string  `json:"id"`
 	Name    string  `json:"name"`
+	Email   string  `json:"email"`
 	Role    string  `json:"role"`
 	Subrole *string `json:"subrole"`
 }
@@ -22,24 +23,38 @@ type Person struct {
 // Fixtures is what the seed and the service share.
 type Fixtures struct {
 	People           []Person `json:"people"`
+	TestPassword     string   `json:"test_password"`
+	TestCode         string   `json:"test_code"`
 	IdentityProvider string   `json:"identity_provider"`
 	LegalDocuments   []string `json:"legal_documents"`
 }
+
+var errNotLocal = errors.New("LIBOX_ENV must be local: this is only for a developer's machine")
 
 // Config is everything the service needs to start.
 type Config struct {
 	DatabaseURL string
 	Addr        string
+	AuthURL     string
 	Fixtures    Fixtures
 }
+
+// ProviderConfig is what the stand-in for Supabase Auth starts with.
+type ProviderConfig struct {
+	Addr     string
+	Fixtures Fixtures
+}
+
+// AuthIssuer is who signs the tokens of the seed's accounts.
+const AuthIssuer = "https://auth.libox.test"
 
 // Load refuses to configure the service unless LIBOX_ENV is local and it listens on loopback:
 // anyone who reaches it can act as any of the fixtures' people.
 func Load(getenv func(string) string) (Config, error) {
 	if getenv("LIBOX_ENV") != "local" {
-		return Config{}, errors.New("LIBOX_ENV must be local: this service has no real authentication")
+		return Config{}, errNotLocal
 	}
-	config := Config{DatabaseURL: getenv("LIBOX_DATABASE_URL"), Addr: getenv("LIBOX_API_ADDR")}
+	config := Config{DatabaseURL: getenv("LIBOX_DATABASE_URL"), Addr: getenv("LIBOX_API_ADDR"), AuthURL: getenv("LIBOX_AUTH_URL")}
 	if config.DatabaseURL == "" {
 		return Config{}, errors.New("LIBOX_DATABASE_URL is missing")
 	}
@@ -53,9 +68,33 @@ func Load(getenv func(string) string) (Config, error) {
 	if err := checkLoopback(config.Addr); err != nil {
 		return Config{}, fmt.Errorf("LIBOX_API_ADDR: %w", err)
 	}
+	provider, err := url.Parse(config.AuthURL)
+	if err != nil || provider.Scheme != "http" || !IsLoopbackHost(provider.Hostname()) {
+		return Config{}, errors.New("LIBOX_AUTH_URL must point to this machine")
+	}
 	fixtures, err := readFixtures(getenv("LIBOX_LOCAL_FIXTURES"))
 	if err != nil {
 		return Config{}, fmt.Errorf("LIBOX_LOCAL_FIXTURES: %w", err)
+	}
+	config.Fixtures = fixtures
+	return config, nil
+}
+
+// LoadProvider reads the environment of the stand-in for Supabase Auth.
+func LoadProvider(getenv func(string) string) (ProviderConfig, error) {
+	if getenv("LIBOX_ENV") != "local" {
+		return ProviderConfig{}, errNotLocal
+	}
+	config := ProviderConfig{Addr: getenv("LIBOX_AUTH_ADDR")}
+	if err := checkLoopback(config.Addr); err != nil {
+		return ProviderConfig{}, fmt.Errorf("LIBOX_AUTH_ADDR: %w", err)
+	}
+	fixtures, err := readFixtures(getenv("LIBOX_LOCAL_FIXTURES"))
+	if err != nil {
+		return ProviderConfig{}, fmt.Errorf("LIBOX_LOCAL_FIXTURES: %w", err)
+	}
+	if fixtures.TestPassword == "" || fixtures.TestCode == "" {
+		return ProviderConfig{}, errors.New("LIBOX_LOCAL_FIXTURES: the test password or the test code is missing")
 	}
 	config.Fixtures = fixtures
 	return config, nil
@@ -89,17 +128,19 @@ func readFixtures(path string) (Fixtures, error) {
 	if len(fixtures.People) == 0 {
 		return Fixtures{}, errors.New("there are no people")
 	}
-	seen := make(map[string]bool, len(fixtures.People))
+	seen := make(map[string]bool, 2*len(fixtures.People))
 	for _, person := range fixtures.People {
 		switch {
 		case person.ID == "":
 			return Fixtures{}, fmt.Errorf("%q has no id", person.Name)
 		case seen[person.ID]:
 			return Fixtures{}, fmt.Errorf("the id %s is repeated", person.ID)
+		case person.Email == "" || seen[person.Email]:
+			return Fixtures{}, fmt.Errorf("the email of %s is empty or repeated", person.ID)
 		case person.Subrole != nil && *person.Subrole == "":
 			return Fixtures{}, fmt.Errorf("the subrole of %s is empty: use null for an owner", person.ID)
 		}
-		seen[person.ID] = true
+		seen[person.ID], seen[person.Email] = true, true
 	}
 	return fixtures, nil
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local stack of MVP1: PostgreSQL 17 in Docker, seed, Go API and Next.js.
+"""Local stack of MVP1: PostgreSQL 17 in Docker, seed, a test sign-in provider, Go API and Next.js.
 
   stack.py up              everything in the foreground at http://localhost:3000; Ctrl-C removes it
   stack.py e2e [args...]   its own stack on other ports, then Playwright; removes it at the end
@@ -32,11 +32,11 @@ LABEL = "libox.modulo=mvp1"
 DATABASE = "mod_esquema"
 SWEEP_SECONDS = 10
 
-# name of the container, database port, API port, web port
+# name of the container, database port, sign-in provider port, API port, web port
 PROFILES = {
-    "up": ("libox-mvp1-pg17", 55417, 8080, 3000),
-    "e2e": ("libox-mvp1-e2e-pg17", 55418, 8081, 3100),
-    "db": ("libox-mvp1-test-pg17", 55419, None, None),
+    "up": ("libox-mvp1-pg17", 55417, 8090, 8080, 3000),
+    "e2e": ("libox-mvp1-e2e-pg17", 55418, 8091, 8081, 3100),
+    "db": ("libox-mvp1-test-pg17", 55419, None, None, None),
 }
 
 
@@ -62,7 +62,7 @@ def forget_types(root):
 class Stack:
     def __init__(self, profile):
         self.profile = profile
-        self.container, self.db_port, self.api_port, self.web_port = PROFILES[profile]
+        self.container, self.db_port, self.auth_port, self.api_port, self.web_port = PROFILES[profile]
         self.processes = []
         self.container_started = False
         self.sweeper = None
@@ -91,7 +91,7 @@ class Stack:
                 say("esperando a que se cierre la ejecución anterior")
                 waiting = True
             time.sleep(0.5)
-        for port in (self.api_port, self.web_port):
+        for port in (self.auth_port, self.api_port, self.web_port):
             self.require_free(port)
         self.remove_container()
         self.require_free(self.db_port)
@@ -168,13 +168,23 @@ class Stack:
 
     # --- processes ----------------------------------------------------------------------
 
+    def start_go(self, name, **settings):
+        binary = ROOT / "backend" / "bin" / name
+        say("%s: compilando" % name)
+        subprocess.run(["go", "build", "-o", str(binary), "./cmd/" + name], cwd=ROOT / "backend", check=True)
+        self.spawn([str(binary)], ROOT, dict(
+            os.environ, LIBOX_ENV="local", LIBOX_LOCAL_FIXTURES=str(ROOT / "local" / "fixtures.json"), **settings))
+
+    def auth_url(self):
+        return "http://127.0.0.1:%d/auth/v1" % self.auth_port
+
+    def start_provider(self):
+        self.start_go("localauth", LIBOX_AUTH_ADDR="127.0.0.1:%d" % self.auth_port)
+        wait_http(self.auth_url() + "/.well-known/jwks.json", "el proveedor de ensayo", self.processes)
+
     def start_api(self):
-        binary = ROOT / "backend" / "bin" / "api"
-        say("api: compilando")
-        subprocess.run(["go", "build", "-o", str(binary), "./cmd/api"], cwd=ROOT / "backend", check=True)
-        env = dict(os.environ, LIBOX_ENV="local", LIBOX_DATABASE_URL=self.database_url(),
-                   LIBOX_API_ADDR="127.0.0.1:%d" % self.api_port, LIBOX_LOCAL_FIXTURES=str(ROOT / "local" / "fixtures.json"))
-        self.spawn([str(binary)], ROOT, env)
+        self.start_go("api", LIBOX_DATABASE_URL=self.database_url(), LIBOX_AUTH_URL=self.auth_url(),
+                      LIBOX_API_ADDR="127.0.0.1:%d" % self.api_port)
         wait_http("http://127.0.0.1:%d/healthz" % self.api_port, "la API", self.processes)
 
     def start_web(self):
@@ -335,6 +345,7 @@ def main(argv):
             env = dict(os.environ, LIBOX_TEST_DATABASE_URL=stack.database_url())
             code = subprocess.run(rest, cwd=ROOT / "backend", env=env).returncode
         else:
+            stack.start_provider()
             stack.start_api()
             stack.start_web()
             if profile == "e2e":

@@ -145,6 +145,10 @@ class Preflight(unittest.TestCase):
             self.preflight(docker, port=lambda port: port == 3000)
         self.assertFalse(docker.removed)
 
+    def test_the_port_of_the_provider_has_to_be_free(self):
+        with self.assertRaisesRegex(stack.StackError, "8090 está ocupado"):
+            self.preflight(FakeDocker(), port=lambda port: port == 8090)
+
     def test_never_touches_a_container_of_somebody_else(self):
         docker = FakeDocker(module="orga")
         with self.assertRaisesRegex(stack.StackError, "no lo toco"):
@@ -161,7 +165,7 @@ class Ports(unittest.TestCase):
 
 
 class OnlyThisMachine(unittest.TestCase):
-    """There is no password and no login: listening on every address would open them to the network."""
+    """The accounts and their password are public: listening on every address would open them to the network."""
 
     def test_the_database(self):
         asked = []
@@ -188,6 +192,13 @@ class OnlyThisMachine(unittest.TestCase):
     def test_the_api(self):
         _, env = self.spawned(stack.Stack.start_api)
         self.assertEqual(env["LIBOX_API_ADDR"], "127.0.0.1:8080")
+        self.assertEqual(env["LIBOX_AUTH_URL"], "http://127.0.0.1:8090/auth/v1")
+
+    def test_the_provider(self):
+        command, env = self.spawned(stack.Stack.start_provider)
+        self.assertTrue(command[0].endswith("/backend/bin/localauth"))
+        self.assertEqual(env["LIBOX_AUTH_ADDR"], "127.0.0.1:8090")
+        self.assertEqual(env["LIBOX_ENV"], "local")
 
     def test_the_web(self):
         command, _ = self.spawned(stack.Stack.start_web)
