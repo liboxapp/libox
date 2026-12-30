@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { BackLink, ServiceFailure } from '@/components/organizers/page-parts';
 import { PurchasePath } from '@/components/raffles/purchase-path';
-import { TurnOf } from '@/components/raffles/step-parts';
+import { SwitchAccount } from '@/components/raffles/step-parts';
 import type { Person } from '@/lib/organizers/api';
 import { publicPage, rafflePage } from '@/lib/organizers/copy';
 import { currentPerson } from '@/lib/organizers/local';
@@ -18,8 +18,8 @@ export default async function PurchasePage({ params }: PageProps<'/organizadores
   const { raffleId } = await params;
   const current = await currentPerson();
   if (!current.ok) return <ServiceFailure message={current.message} />;
-  const { person, people } = current.data;
-  const found = await fetchManagement(person.id, raffleId);
+  const { person } = current.data;
+  const found = await fetchManagement(raffleId);
   if (!found.ok) {
     if (found.status === 404) return <Purchase raffleId={raffleId} person={person} />;
     return <ServiceFailure message={found.message} />;
@@ -40,7 +40,7 @@ export default async function PurchasePage({ params }: PageProps<'/organizadores
         <p className="text-secondary-foreground">{published ? refusal : NOT_ON_SALE}</p>
         {notForSale && <p className="text-secondary-foreground">{notForSale}</p>}
       </div>
-      {published?.ok && !notForSale && <TurnOf person={people.find(({ role }) => role === 'Compradora')} />}
+      {published?.ok && !notForSale && <SwitchAccount>Para comprar hace falta otra cuenta.</SwitchAccount>}
     </div>
   );
 }
@@ -49,8 +49,8 @@ export default async function PurchasePage({ params }: PageProps<'/organizadores
 async function Purchase({ raffleId, person }: { raffleId: string; person: Person }) {
   const [raffle, orders, missing] = await Promise.all([
     fetchPublished(raffleId),
-    fetchOrders(person.id, raffleId),
-    fetchMissing(person.id, 'PURCHASE', raffleId),
+    fetchOrders(raffleId),
+    fetchMissing('PURCHASE', raffleId),
   ]);
   if (!raffle.ok) {
     if (raffle.status === 404) notFound();

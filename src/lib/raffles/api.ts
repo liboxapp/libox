@@ -15,8 +15,8 @@ import type {
 
 /* The service, from the terms of a raffle to its first paid ticket. Server only, as organizers/api.ts. */
 
-/** Who asks, and the trace of the raffle or of the purchase it is for. */
-export type Caller = { actor: string; trace?: string };
+/** The trace of the raffle, or of the purchase, that it is for. */
+export type Caller = { trace?: string };
 
 /**
  * Nobody knows whether it was done: only a 4xx says that it was not. A suspended market does too,
@@ -30,57 +30,57 @@ const post = <T>(caller: Caller, path: string, body?: object, key?: string) =>
   request<T>(path, { ...caller, method: 'POST', body, key });
 const id = encodeURIComponent;
 
-export function fetchManagement(actor: string, raffle: string) {
-  return request<Management>(`/raffles/${id(raffle)}/management`, { actor });
+export function fetchManagement(raffle: string) {
+  return request<Management>(`/raffles/${id(raffle)}/management`, {});
 }
 
 /** The raffle with its valuation. Whoever may not read the valuation is not told which one it is. */
-export async function fetchRaffle(actor: string, raffle: string): Promise<Result<Raffle>> {
-  const managed = await fetchManagement(actor, raffle);
+export async function fetchRaffle(raffle: string): Promise<Result<Raffle>> {
+  const managed = await fetchManagement(raffle);
   if (!managed.ok) return managed;
   const { valuation_id } = managed.data;
   if (!valuation_id) return { ok: true, data: { ...managed.data, valuation: null } };
-  const valuation = await request<Valuation>(`/valuations/${id(valuation_id)}`, { actor });
+  const valuation = await request<Valuation>(`/valuations/${id(valuation_id)}`, {});
   return valuation.ok ? { ok: true, data: { ...managed.data, valuation: valuation.data } } : valuation;
 }
 
 /** The last ones, or the page that a cursor leads to. */
-export function fetchRaffles(actor: string, organizer: string, cursor?: string) {
+export function fetchRaffles(organizer: string, cursor?: string) {
   const page = cursor === undefined ? '' : `?cursor=${id(cursor)}`;
-  return request<{ raffles: RaffleSummary[]; next_cursor: string | null }>(`/clients/${id(organizer)}/raffles${page}`, { actor });
+  return request<{ raffles: RaffleSummary[]; next_cursor: string | null }>(`/clients/${id(organizer)}/raffles${page}`, {});
 }
 
 /** What waits for a review, the first to get there first, or the page that a cursor leads to. */
-export function fetchWaiting(actor: string, cursor?: string) {
+export function fetchWaiting(cursor?: string) {
   const page = cursor === undefined ? '' : `?cursor=${id(cursor)}`;
-  return request<{ items: WaitingRaffle[]; next_cursor: string | null }>(`/staff/raffles/pending${page}`, { actor });
+  return request<{ items: WaitingRaffle[]; next_cursor: string | null }>(`/staff/raffles/pending${page}`, {});
 }
 
 /** Whether to lead them to the queue. Only the service knows, and a failure is not a no. */
-export async function mayReview({ id: actor, staff }: Person): Promise<boolean> {
+export async function mayReview({ staff }: Person): Promise<boolean> {
   if (!staff) return false;
-  const asked = await request('/staff/raffles/pending?limit=1', { actor, timeout: 2_000 });
+  const asked = await request('/staff/raffles/pending?limit=1', { timeout: 2_000 });
   return asked.ok || asked.status !== 403;
 }
 
 /** What is for sale, the first to close first, or the page that a cursor leads to. Nobody has to say who they are. */
 export function fetchCatalog(cursor?: string) {
   const page = cursor === undefined ? '' : `?cursor=${id(cursor)}`;
-  return request<{ items: CatalogRaffle[]; next_cursor: string | null }>(`/raffles${page}`, {});
+  return request<{ items: CatalogRaffle[]; next_cursor: string | null }>(`/raffles${page}`, { token: null });
 }
 
 /** Any raffle that was published, by its id or by its address. */
 export function fetchPublished(raffle: string) {
-  return request<PublishedRaffle>(`/raffles/${id(raffle)}`, {});
+  return request<PublishedRaffle>(`/raffles/${id(raffle)}`, { token: null });
 }
 
 /** Those of a person in a raffle, the last one first. All of them: the one to go on with can be behind others. */
-export async function fetchOrders(actor: string, raffle: string): Promise<Result<Order[]>> {
+export async function fetchOrders(raffle: string): Promise<Result<Order[]>> {
   const orders: Order[] = [];
   let cursor: string | null = null;
   do {
     const after: string = cursor === null ? '' : `&cursor=${id(cursor)}`;
-    const page: Result<{ items: Order[]; next_cursor: string | null }> = await request(`/me/orders/${id(raffle)}?limit=100${after}`, { actor });
+    const page: Result<{ items: Order[]; next_cursor: string | null }> = await request(`/me/orders/${id(raffle)}?limit=100${after}`, {});
     if (!page.ok) return page;
     orders.push(...page.data.items);
     cursor = page.data.next_cursor;
@@ -89,14 +89,14 @@ export async function fetchOrders(actor: string, raffle: string): Promise<Result
 }
 
 /** The raffles where a person has tickets, or the page that a cursor leads to. */
-export function fetchHoldings(actor: string, cursor?: string) {
+export function fetchHoldings(cursor?: string) {
   const page = cursor === undefined ? '' : `?cursor=${id(cursor)}`;
-  return request<{ items: Holding[]; next_cursor: string | null }>(`/me/tickets${page}`, { actor });
+  return request<{ items: Holding[]; next_cursor: string | null }>(`/me/tickets${page}`, {});
 }
 
 /** What a person has to accept before doing something with a raffle. */
-export async function fetchMissing(actor: string, action: 'PURCHASE' | 'PUBLISH_RAFFLE', raffle: string): Promise<Result<PendingDocument[]>> {
-  const gate = await request<{ missing: PendingDocument[] }>(`/legal/gate?action=${action}&raffle_id=${id(raffle)}`, { actor });
+export async function fetchMissing(action: 'PURCHASE' | 'PUBLISH_RAFFLE', raffle: string): Promise<Result<PendingDocument[]>> {
+  const gate = await request<{ missing: PendingDocument[] }>(`/legal/gate?action=${action}&raffle_id=${id(raffle)}`, {});
   return gate.ok ? { ok: true, data: gate.data.missing } : gate;
 }
 

@@ -10,8 +10,8 @@ import { RaffleRows } from './raffle-rows';
 const pageLink = cn(buttonVariants({ variant: 'outline' }), 'w-full sm:w-auto');
 
 /** The raffles of an organizer, the last ones first. A cursor leads to the ones before. */
-export async function OrganizerRaffles({ actor, organizer, cursor }: { actor: string; organizer: string; cursor?: string }) {
-  const found = await fetchRaffles(actor, organizer, cursor);
+export async function OrganizerRaffles({ organizer, cursor }: { organizer: string; cursor?: string }) {
+  const found = await fetchRaffles(organizer, cursor);
   const { raffles, next_cursor: next } = found.ok ? found.data : { raffles: [], next_cursor: null };
   return (
     <section id="sorteos" aria-label="Sorteos" className="grid scroll-mt-6 gap-3">

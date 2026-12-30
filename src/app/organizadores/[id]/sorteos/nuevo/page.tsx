@@ -13,7 +13,7 @@ export default async function NewRafflePage({ params }: PageProps<'/organizadore
   const current = await currentPerson();
   if (!current.ok) return <ServiceFailure message={current.message} />;
   const { person } = current.data;
-  const found = await fetchOrganizer(person.id, id);
+  const found = await fetchOrganizer(id);
   if (!found.ok) {
     if (found.status === 404) notFound();
     return <ServiceFailure message={found.message} />;
@@ -22,7 +22,7 @@ export default async function NewRafflePage({ params }: PageProps<'/organizadore
 
   let refusal = '';
   if (organizer.status !== 'ACTIVE') refusal = 'Este organizador todavía no está activo. Sigue los pasos de su ficha.';
-  if (person.staff) refusal = 'El sorteo lo crea el titular. Elígelo arriba, en «Quién actúa».';
+  if (person.staff) refusal = 'El sorteo lo crea el titular. Sal y entra con su cuenta.';
 
   return (
     <div className="grid max-w-2xl gap-6">

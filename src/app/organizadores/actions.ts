@@ -1,7 +1,6 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import {
   activateOrganizer,
@@ -12,7 +11,7 @@ import {
   submitKyb,
   type Result,
 } from '@/lib/organizers/api';
-import { ACTOR_COOKIE, actingPerson, currentPerson, SECTION_PATH, text } from '@/lib/organizers/local';
+import { actingPerson, SECTION_PATH, text } from '@/lib/organizers/local';
 import { centsOf, DRAFT_FIELDS, limaInstant, slugFrom, type DraftFields } from '@/lib/organizers/raffle-draft';
 import { maybeDone } from '@/lib/raffles/api';
 import { MAYBE_CREATED } from '@/lib/raffles/raffle';
@@ -38,12 +37,7 @@ const CODE_SLUG_TAKEN = 'ERR_RAFFLE_SLUG_TAKEN';
 const IDENTITY_FAILED =
   'La verificación no pasó, y sin ella no puedes seguir. Vuelve a intentarlo.';
 
-type StepCall = (
-  actor: string,
-  organizerId: string,
-  reason: string,
-  expiresOn: string,
-) => Promise<Result<unknown>>;
+type StepCall = (organizerId: string, reason: string, expiresOn: string) => Promise<Result<unknown>>;
 
 const STEPS = new Map<string, { call: StepCall; done: string }>([
   ['submit', { call: submitKyb, done: 'Presentaste el expediente.' }],
@@ -55,18 +49,6 @@ function refresh() {
   revalidatePath(SECTION_PATH, 'layout');
 }
 
-export async function chooseActor(personId: string): Promise<void> {
-  const current = await currentPerson();
-  if (current.ok && current.data.people.some((person) => person.id === personId)) {
-    (await cookies()).set(ACTOR_COOKIE, personId, {
-      httpOnly: true,
-      sameSite: 'lax',
-      path: SECTION_PATH,
-    });
-  }
-  refresh();
-}
-
 export async function registerIdentityResult(
   _previous: IdentityState,
   formData: FormData,
@@ -74,7 +56,7 @@ export async function registerIdentityResult(
   const acting = await actingPerson(formData);
   if (!acting.ok) return acting;
 
-  const result = await registerIdentity(acting.person.id, text(formData, 'result'));
+  const result = await registerIdentity(text(formData, 'result'));
   if (!result.ok) return { ok: false, message: result.message };
   if (!result.data.verified) return { ok: false, message: IDENTITY_FAILED };
   refresh();
@@ -86,7 +68,7 @@ export async function signUp(_previous: SignUpState, formData: FormData): Promis
   const acting = await actingPerson(formData);
   if (!acting.ok) return { message: acting.message, displayName };
 
-  const result = await createOrganizer(acting.person.id, displayName);
+  const result = await createOrganizer(displayName);
   if (!result.ok) return { message: result.message, displayName };
   redirect(`${SECTION_PATH}/${result.data.client_id}`);
 }
@@ -114,7 +96,7 @@ export async function createRaffle(_previous: RaffleState, formData: FormData): 
   if (!endsAt) return { message: 'Escribe la fecha y la hora del fin de la venta.', typed };
 
   const slug = typed.slug || slugFrom(typed.title);
-  const result = await sendRaffleDraft(acting.person.id, {
+  const result = await sendRaffleDraft({
     client_id: text(formData, 'organizer'),
     title: typed.title,
     slug,
@@ -150,7 +132,7 @@ export async function takeStep(previous: StepState, formData: FormData): Promise
   if (!taken) notFound();
   if (!acting.ok) return { step, ok: false, message: acting.message, typed };
 
-  const result = await taken.call(acting.person.id, text(formData, 'organizer'), reason, expiresOn);
+  const result = await taken.call(text(formData, 'organizer'), reason, expiresOn);
   // Also after a rejection: the page shows what the database has.
   refresh();
   return { step, ok: result.ok, message: result.ok ? taken.done : result.message, typed };

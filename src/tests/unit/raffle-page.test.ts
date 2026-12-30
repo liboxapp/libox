@@ -11,7 +11,7 @@ const PEOPLE = {
 let acting: keyof typeof PEOPLE = 'tomas';
 vi.mock('@/lib/organizers/local', async (original) => ({
   ...(await original<object>()),
-  currentPerson: async () => ({ ok: true, data: { person: PEOPLE[acting], people: Object.values(PEOPLE) } }),
+  currentPerson: async () => ({ ok: true, data: { person: PEOPLE[acting] } }),
 }));
 /* The steps have their own tests. */
 vi.mock('@/components/raffles/raffle-path', () => ({ RafflePath: () => '[los pasos]' }));

@@ -7,7 +7,7 @@ import { fetchManagement, fetchMissing, fetchOrders, fetchPublished } from '@/li
 vi.mock('@/lib/raffles/api', () => ({ fetchManagement: vi.fn(), fetchMissing: vi.fn(), fetchOrders: vi.fn(), fetchPublished: vi.fn() }));
 vi.mock('@/lib/organizers/local', async (original) => {
   const person = { id: 'elena', name: 'Elena Rojas', role: 'Compradora', verified: true, staff: false };
-  return { ...(await original<object>()), currentPerson: async () => ({ ok: true, data: { person, people: [person] } }) };
+  return { ...(await original<object>()), currentPerson: async () => ({ ok: true, data: { person } }) };
 });
 /* What was bought has its own tests. Here, only what it is given. */
 vi.mock('@/components/raffles/purchase-path', () => ({
@@ -56,7 +56,7 @@ describe('the page to buy', () => {
     answer(fetchManagement, { ok: true, data: managed });
     const text = textOf(await page());
     expect(text).toContain('No puedes comprar boletos de tu propio sorteo.');
-    expect(text).toContain('Le toca a Elena Rojas');
+    expect(text).toContain('Entrar con otra cuenta');
     expect(text).not.toContain('no vende');
   });
 
@@ -66,18 +66,18 @@ describe('the page to buy', () => {
     answer(fetchPublished, { ok: true, data: { ...RAFFLE, status: 'CANCELLED', sale_open: false } });
     const cancelled = textOf(await page());
     expect(cancelled).toContain('Este sorteo se canceló.');
-    expect(cancelled).not.toContain('Le toca a');
+    expect(cancelled).not.toContain('Entrar con otra cuenta');
 
     // Nobody knows: nothing is said of the sale, and nobody is sent.
     answer(fetchPublished, refusal);
     const unknown = textOf(await page());
     expect(unknown).toContain('No puedes comprar boletos de tu propio sorteo.');
-    expect(unknown).not.toMatch(/Le toca a|se canceló/);
+    expect(unknown).not.toMatch(/Entrar con otra cuenta|se canceló/);
 
     answer(fetchManagement, { ok: true, data: { ...managed, status: 'DRAFT', published_at: null } });
     const draft = textOf(await page());
     expect(draft).toContain('Este sorteo no vende boletos ahora.');
-    expect(draft).not.toContain('Le toca a');
+    expect(draft).not.toContain('Entrar con otra cuenta');
   });
 
   it('says why nothing is sold, by the hour it is', async () => {

@@ -13,7 +13,7 @@ export default async function NewOrganizerPage() {
   let intro = 'Paso 1 de 2. Verifica tu identidad; después le pondrás nombre al organizador.';
   if (person.verified) intro = 'Paso 2 de 2. Tu identidad está verificada: ponle nombre al organizador.';
   // Nobody approves the file of their own organizer: one of the staff would leave it without a way on.
-  if (person.staff) intro = 'El alta la hace un titular. Elígelo arriba, en «Quién actúa».';
+  if (person.staff) intro = 'El alta la hace un titular. Sal y entra con su cuenta.';
 
   return (
     <div className="grid max-w-xl gap-6">

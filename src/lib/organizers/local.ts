@@ -1,17 +1,16 @@
 import { cache } from 'react';
-import { cookies, headers } from 'next/headers';
-import { notFound } from 'next/navigation';
-import { fetchPeople, type Person, type Result } from './api';
+import { headers } from 'next/headers';
+import { notFound, redirect } from 'next/navigation';
+import { CODE_NEEDED, fetchSession } from '@/lib/auth';
+import { isLocal } from '@/lib/env';
+import { CODE_PATH, returnPath, SESSION_OVER, signInPage } from '@/lib/sign-in';
+import type { Person, Result } from './api';
 import { personLabel } from './copy';
 
 export { SECTION_PATH } from './copy';
 
-export const ACTOR_COOKIE = 'libox_local_actor';
-
-/** Read on every request: the build runs without the variable. */
-export function isLocal(): boolean {
-  return process.env.LIBOX_ENV === 'local' && !process.env.VERCEL;
-}
+/** Which page is asked for. The proxy writes it, over whatever the browser sent. */
+export const PATH_HEADER = 'x-libox-path';
 
 /** A page of another site can point its own name at this machine. Its Host gives it away. */
 async function askedAsLocalhost(): Promise<boolean> {
@@ -19,24 +18,22 @@ async function askedAsLocalhost(): Promise<boolean> {
   return /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host);
 }
 
-/** The layout and the page of one request share a single read. */
-const loadPeople = cache(fetchPeople);
-
-/**
- * Who acts: the person in the cookie or, without one that is known, the first of the staff, who
- * sees every organizer from the start.
- * There is no person outside the local environment, so whatever asks for one ends in a 404.
- */
-export async function currentPerson(): Promise<Result<{ person: Person; people: Person[] }>> {
+/** All of this is for the local environment only, for now. */
+export async function refuseOutsideLocal(): Promise<void> {
   if (!isLocal() || !(await askedAsLocalhost())) notFound();
-  const id = (await cookies()).get(ACTOR_COOKIE)?.value;
-  const people = await loadPeople();
-  if (!people.ok) return people;
-  const person =
-    people.data.find((candidate) => candidate.id === id) ??
-    people.data.find((candidate) => candidate.staff) ??
-    people.data[0];
-  return { ok: true, data: { person, people: people.data } };
+}
+
+/** The layout and the page of one request share a single read. */
+const loadSession = cache(fetchSession);
+
+/** Who is signed in. Whoever is not goes to do it, and comes back to the page. */
+export async function currentPerson(): Promise<Result<{ person: Person }>> {
+  await refuseOutsideLocal();
+  const session = await loadSession();
+  if (session.ok) return { ok: true, data: { person: session.data } };
+  if (session.status !== 401) return session;
+  const back = returnPath((await headers()).get(PATH_HEADER) ?? '');
+  redirect(session.code === CODE_NEEDED ? signInPage(back, CODE_PATH) : signInPage(back));
 }
 
 export function text(formData: FormData, name: string): string {
@@ -45,16 +42,17 @@ export function text(formData: FormData, name: string): string {
 }
 
 /**
- * Who acts is the person of the cookie, which all the tabs share. A form sent from a tab that still
- * shows somebody else is refused. The page is not read again then: it would bring the other person
- * in, and take away both the answer and what was typed.
+ * All the tabs share the session. A form sent from a tab that still shows somebody else is refused.
+ * The page is not read again then, nor when the session is over: it would take away both the answer
+ * and what was typed.
  */
 export async function actingPerson(
   formData: FormData,
 ): Promise<{ ok: true; person: Person } | { ok: false; message: string }> {
-  const current = await currentPerson();
-  if (!current.ok) return { ok: false, message: current.message };
-  const { person } = current.data;
+  await refuseOutsideLocal();
+  const session = await loadSession();
+  if (!session.ok) return { ok: false, message: session.status === 401 ? SESSION_OVER : session.message };
+  const person = session.data;
   if (text(formData, 'actor') === person.id) return { ok: true, person };
   return {
     ok: false,

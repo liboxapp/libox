@@ -6,7 +6,7 @@ import { fetchHoldings } from '@/lib/raffles/api';
 vi.mock('@/lib/raffles/api', () => ({ fetchHoldings: vi.fn() }));
 vi.mock('@/lib/organizers/local', async (original) => ({
   ...(await original<object>()),
-  currentPerson: async () => ({ ok: true, data: { person: { id: 'elena', staff: false }, people: [] } }),
+  currentPerson: async () => ({ ok: true, data: { person: { id: 'elena', staff: false } } }),
 }));
 
 async function shown(status: string) {

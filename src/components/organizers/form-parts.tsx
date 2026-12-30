@@ -4,6 +4,7 @@ import { useId, type ChangeEvent, type ReactNode } from 'react';
 import { useFormStatus } from 'react-dom';
 import { CircleAlert, CircleCheck, LoaderCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { SESSION_OVER, SIGN_IN_PATH } from '@/lib/sign-in';
 import { cn } from '@/lib/utils';
 
 /* 16px under a finger, also on the desktop scale: below that, iOS zooms the page when the field takes focus. */
@@ -124,7 +125,16 @@ export function Notice({ ok = false, focus = ok, children }: { ok?: boolean; foc
       )}
     >
       <Icon aria-hidden="true" className="mt-1 size-4 shrink-0" />
-      {children}
+      {children === SESSION_OVER ? (
+        <span>
+          {children}{' '}
+          <a href={SIGN_IN_PATH} target="_blank" className="underline underline-offset-4 hover:no-underline">
+            Ingresar
+          </a>
+        </span>
+      ) : (
+        children
+      )}
     </p>
   );
 }
@@ -133,6 +143,7 @@ export function SubmitButton({
   sending = false,
   blocked = false,
   variant = 'default',
+  className,
   children,
 }: {
   /** This form is being sent, when it is not React who sends it. */
@@ -140,6 +151,7 @@ export function SubmitButton({
   /** Another form of the page is being sent. */
   blocked?: boolean;
   variant?: 'default' | 'outline';
+  className?: string;
   children: ReactNode;
 }) {
   const pending = useFormStatus().pending || sending;
@@ -150,7 +162,7 @@ export function SubmitButton({
       disabled={pending || blocked}
       // Stays focusable, so that whoever uses a keyboard does not lose their place.
       focusableWhenDisabled
-      className="w-full aria-disabled:cursor-progress aria-disabled:opacity-60 sm:w-auto sm:justify-self-start"
+      className={cn('w-full aria-disabled:cursor-progress aria-disabled:opacity-60 sm:w-auto sm:justify-self-start', className)}
     >
       {pending && <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" />}
       {children}

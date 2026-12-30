@@ -18,7 +18,7 @@ vi.mock('next/navigation', () => ({
 
 const JULIA = 'a1000000-0000-4000-8000-000000000009';
 const TERMS_TEMPLATE = 'a3000000-0000-4000-8000-000000000005';
-const PEOPLE = { people: [{ id: JULIA, name: 'Julia Ccori', role: 'Titular', verified: true, staff: false }] };
+const SESSION = { user_id: JULIA, name: 'Julia Ccori', role: 'Titular', verified: true, staff: false, trace_id: 't' };
 
 const pen = (amount: string) => ({ amount, currency: 'PEN' });
 
@@ -36,9 +36,9 @@ const read = ({ valuation, ...management }: Raffle): [number, unknown][] =>
 
 const fetchMock = vi.fn<typeof fetch>();
 
-/** The service answers who the people are, and then each of these to the action. */
+/** The service answers who is signed in, and then each of these to the action. */
 const answers = (...list: [number, unknown][]) => {
-  fetchMock.mockResolvedValueOnce(Response.json(PEOPLE));
+  fetchMock.mockResolvedValueOnce(Response.json(SESSION));
   for (const [status, body] of list) fetchMock.mockResolvedValueOnce(Response.json(body, { status }));
 };
 const rejection = (status: number, code: string): [number, unknown] => [status, { error: { code, message: 'No se puede.', trace_id: 't' } }];
@@ -50,13 +50,13 @@ const form = (fields: Record<string, string> = {}) => {
   return data;
 };
 
-/** What went to the service, without the question of who the people are. */
+/** What went to the service, without the question of who is signed in. */
 const sent = () => fetchMock.mock.calls.slice(1).map(([url, init]) => {
   const headers = new Headers(init?.headers);
   return {
     path: String(url).replace('http://127.0.0.1:9999/api/v2', ''),
     body: init?.body ? JSON.parse(String(init.body)) : undefined,
-    actor: headers.get('X-Libox-Local-Actor'),
+    bearer: headers.get('Authorization'),
     trace: headers.get('X-Trace-Id'),
     key: headers.get('Idempotency-Key'),
   };
@@ -67,7 +67,7 @@ beforeEach(() => {
   vi.stubEnv('VERCEL', '');
   vi.stubEnv('LIBOX_API_URL', 'http://127.0.0.1:9999');
   vi.stubGlobal('fetch', fetchMock);
-  jar.get.mockReturnValue({ value: JULIA });
+  jar.get.mockReturnValue({ value: 'token' });
   request.host = 'localhost:3000';
 });
 
@@ -115,7 +115,7 @@ describe('taking a step', () => {
     const result = await takeRaffleStep('terms', RAFFLE, form({ content: 'Bases.\r\nEntrega en Lima.  \r\n' }));
 
     expect(sent().slice(1)).toEqual([{
-      path: '/raffles/r1/terms', body: { content: 'Bases.\nEntrega en Lima.  \n', template_version_id: TERMS_TEMPLATE }, actor: JULIA,
+      path: '/raffles/r1/terms', body: { content: 'Bases.\nEntrega en Lima.  \n', template_version_id: TERMS_TEMPLATE }, bearer: 'Bearer token',
       trace: 'trace-of-the-raffle', key: null,
     }]);
     expect(result).toEqual({ ok: true, message: 'Guardaste las bases.' });
@@ -157,7 +157,7 @@ describe('taking a step', () => {
     answers(gate({ ...AFFIDAVIT, document_code: 'ANOTHER', version_id: 'v1' }, AFFIDAVIT), [201, { acceptance_id: 'x' }]);
     expect(await takeRaffleStep('affidavit', RAFFLE, form({ accepted: 'on', version_id: 'v7' }))).toMatchObject({ ok: true });
     expect(sent()).toMatchObject([
-      { path: '/legal/gate?action=PUBLISH_RAFFLE&raffle_id=r1', actor: JULIA },
+      { path: '/legal/gate?action=PUBLISH_RAFFLE&raffle_id=r1', bearer: 'Bearer token' },
       {
         path: '/legal/acceptances',
         body: { client_id: 'c1', document_version_id: 'v7', evidence_hash: 'h7', scope_raffle_id: 'r1' },
@@ -452,7 +452,7 @@ describe('buying', () => {
 
       expect(await reserve()).toMatchObject({ ok: true });
       expect(sent().slice(1)).toEqual([{
-        path: '/orders', body: { raffle_id: 'r1', quantity: 2 }, actor: JULIA, trace: 'trace-of-the-purchase', key: 'key-1',
+        path: '/orders', body: { raffle_id: 'r1', quantity: 2 }, bearer: 'Bearer token', trace: 'trace-of-the-purchase', key: 'key-1',
       }]);
       expect(page()).toHaveLength(1);
     });
@@ -528,12 +528,14 @@ describe('buying', () => {
     const opened: Order = { ...order, purchase_state: 'PAYMENT_OPEN', payment_reference: 'LOCAL-1' };
     /** The check of a payment that is open. */
     const PASSES: [number, unknown] = [200, { order_id: 'o1' }];
+    /** What is public waits for no session, so it is asked for first. */
+    const reads = (mine: [number, unknown], raffle: [number, unknown], ...rest: [number, unknown][]) => answers(raffle, mine, ...rest);
     const pay = () => takePurchaseStep('pay', { raffle_id, order_id: 'o1' }, form());
     const written = () => sent().filter(({ body, path }) => body || path.startsWith('/local/'));
 
     it('opens the payment and charges what the database says that the order costs', async () => {
       // The reference of a payment that was rejected is not to be charged again.
-      answers(orders({ ...order, payment_reference: 'REJECTED-1' }), onSale, [201, { provider_reference: 'LOCAL-1' }], [200, settled]);
+      reads(orders({ ...order, payment_reference: 'REJECTED-1' }), onSale, [201, { provider_reference: 'LOCAL-1' }], [200, settled]);
 
       expect(await pay()).toMatchObject({ ok: true, message: expect.stringContaining('Pago recibido') });
       expect(written()).toMatchObject([
@@ -544,7 +546,7 @@ describe('buying', () => {
     });
 
     it('goes on with a payment that was already open', async () => {
-      answers(orders(opened), onSale, PASSES, [200, settled]);
+      reads(orders(opened), onSale, PASSES, [200, settled]);
 
       expect(await pay()).toMatchObject({ ok: true });
       expect(written()).toMatchObject([
@@ -554,7 +556,7 @@ describe('buying', () => {
     });
 
     it('charges nothing for a payment that would give no tickets any more', async () => {
-      answers(orders(opened), onSale, rejection(422, 'ERR_LIMIT_SELF_IMPOSED'), orders(opened));
+      reads(orders(opened), onSale, rejection(422, 'ERR_LIMIT_SELF_IMPOSED'), orders(opened));
 
       // The notice of the payment that was open may still come: only what was done now can be told.
       expect(await pay()).toMatchObject({ ok: false, code: 'ERR_LIMIT_SELF_IMPOSED', message: 'No se puede. Ahora no se envió ningún cobro.' });
@@ -562,7 +564,7 @@ describe('buying', () => {
     });
 
     it.each([opened, order])('charges nothing when nobody knows whether there would be tickets', async (pending) => {
-      answers(orders(pending), onSale);
+      reads(orders(pending), onSale);
       noAnswer();
       then(orders(opened));
 
@@ -571,7 +573,7 @@ describe('buying', () => {
     });
 
     it('does not say that it may be paid when nothing was charged', async () => {
-      answers(orders(opened), onSale);
+      reads(orders(opened), onSale);
       noAnswer();
       noAnswer();
 
@@ -583,18 +585,18 @@ describe('buying', () => {
     });
 
     it('says why it was refused though the purchases cannot be read', async () => {
-      answers(orders(opened), onSale, rejection(503, 'ERR_MARKET_SUSPENDED'));
+      reads(orders(opened), onSale, rejection(503, 'ERR_MARKET_SUSPENDED'));
       noAnswer();
       expect(await pay()).toEqual({ ok: false, code: 'ERR_MARKET_SUSPENDED', message: 'No se puede.' });
     });
 
     it('finds out from the check that another tab paid it', async () => {
-      answers(orders(opened), onSale, rejection(409, 'ERR_ORDER_RESERVATION_EXPIRED'), orders({ ...opened, purchase_state: 'PAID' }));
+      reads(orders(opened), onSale, rejection(409, 'ERR_ORDER_RESERVATION_EXPIRED'), orders({ ...opened, purchase_state: 'PAID' }));
       expect(await pay()).toMatchObject({ ok: true, message: expect.stringContaining('Pago recibido') });
     });
 
     it('finds out from the check that the money was in already', async () => {
-      answers(orders(opened), onSale, rejection(409, 'ERR_ORDER_PAYMENT_PENDING'), orders({ ...opened, purchase_state: 'CHARGED_WITHOUT_TICKETS' }));
+      reads(orders(opened), onSale, rejection(409, 'ERR_ORDER_PAYMENT_PENDING'), orders({ ...opened, purchase_state: 'CHARGED_WITHOUT_TICKETS' }));
       expect(await pay()).toMatchObject({ ok: false, message: expect.stringContaining('No pagues otra vez') });
     });
 
@@ -603,46 +605,46 @@ describe('buying', () => {
       ['CHARGED_WITHOUT_TICKETS', false, 'No pagues otra vez'],
       ['RESERVATION_EXPIRED', false, 'no se cobró nada'],
     ])('charges nothing for an order that is %s', async (purchase_state, ok, message) => {
-      answers(orders({ ...order, purchase_state }), onSale);
+      reads(orders({ ...order, purchase_state }), onSale);
 
       expect(await pay()).toMatchObject({ ok, message: expect.stringContaining(message) });
       expect(written()).toEqual([]);
     });
 
     it.each([order, opened])('charges nothing when the raffle would give no tickets', async (pending) => {
-      answers(orders(pending), [200, { status: 'CANCELLED', payment_open: false, ends_at: '2099-12-27T20:00:00Z', tickets_available: 90 }]);
+      reads(orders(pending), [200, { status: 'CANCELLED', payment_open: false, ends_at: '2099-12-27T20:00:00Z', tickets_available: 90 }]);
 
       expect(await pay()).toMatchObject({ ok: false, message: expect.stringContaining('no daría los boletos') });
       expect(written()).toEqual([]);
     });
 
     it('charges nothing while the market is suspended', async () => {
-      answers(orders(opened), [200, { status: 'ACTIVE', payment_open: false, ends_at: '2099-12-27T20:00:00Z', tickets_available: 90 }]);
+      reads(orders(opened), [200, { status: 'ACTIVE', payment_open: false, ends_at: '2099-12-27T20:00:00Z', tickets_available: 90 }]);
       expect(await pay()).toMatchObject({ ok: false, message: expect.stringContaining('no daría los boletos') });
       expect(written()).toEqual([]);
     });
 
     it.each([order, opened])('charges nothing once the reservation ran out, though the raffle sells', async (pending) => {
-      answers(orders({ ...pending, reserved_until: '2026-01-01T00:00:00Z' }), onSale);
+      reads(orders({ ...pending, reserved_until: '2026-01-01T00:00:00Z' }), onSale);
       expect(await pay()).toMatchObject({ ok: false, message: expect.stringContaining('no daría los boletos') });
       expect(written()).toEqual([]);
       expect(page()).toHaveLength(1);
     });
 
     it('charges nothing that would come too late for its tickets', async () => {
-      answers(orders({ ...opened, reserved_until: '2026-01-01T00:00:00Z' }), [200, { status: 'ENDED_TIME', payment_open: true, ends_at: '2026-01-01T00:00:00Z', tickets_available: 90 }]);
+      reads(orders({ ...opened, reserved_until: '2026-01-01T00:00:00Z' }), [200, { status: 'ENDED_TIME', payment_open: true, ends_at: '2026-01-01T00:00:00Z', tickets_available: 90 }]);
       expect(await pay()).toMatchObject({ ok: false, message: expect.stringContaining('no daría los boletos') });
       expect(written()).toEqual([]);
     });
 
     it('charges nothing for an order that is not hers', async () => {
-      answers(orders(), onSale);
+      reads(orders(), onSale);
       await expect(pay()).rejects.toThrow('NOT_FOUND');
       expect(written()).toEqual([]);
     });
 
     it('charges nothing while the order cannot be read', async () => {
-      answers(rejection(500, 'ERR_INTERNAL'), onSale);
+      reads(rejection(500, 'ERR_INTERNAL'), onSale);
       expect(await pay()).toMatchObject({ ok: false, message: 'No se puede.' });
       expect(written()).toEqual([]);
     });
@@ -652,7 +654,7 @@ describe('buying', () => {
       ['CHARGED_WITHOUT_TICKETS', false, 'No pagues otra vez'],
       ['PAYMENT_OPEN', false, 'no se cobrará dos veces'],
     ])('says what the database has when the notice gets no answer: %s', async (purchase_state, ok, message) => {
-      answers(orders(opened), onSale, PASSES);
+      reads(orders(opened), onSale, PASSES);
       noAnswer();
       then(orders({ ...opened, purchase_state }));
 
@@ -660,7 +662,7 @@ describe('buying', () => {
     });
 
     it('says that it may be paid when nothing can be read either', async () => {
-      answers(orders(opened), onSale, PASSES);
+      reads(orders(opened), onSale, PASSES);
       noAnswer();
       noAnswer();
 
@@ -669,22 +671,22 @@ describe('buying', () => {
     });
 
     it('gives the refusal of a payment that cannot be opened', async () => {
-      answers(orders(order), onSale, rejection(503, 'ERR_MARKET_SUSPENDED'), orders(order));
+      reads(orders(order), onSale, rejection(503, 'ERR_MARKET_SUSPENDED'), orders(order));
       expect(await pay()).toMatchObject({ ok: false, message: 'No se puede. No se cobró nada.' });
 
       fetchMock.mockReset();
       // Another tab opened it in between.
-      answers(orders(order), onSale, rejection(409, 'ERR_ORDER_PAYMENT_PENDING'), orders(opened));
+      reads(orders(order), onSale, rejection(409, 'ERR_ORDER_PAYMENT_PENDING'), orders(opened));
       expect(await pay()).toMatchObject({ ok: false, message: expect.stringContaining('no se cobrará dos veces') });
     });
 
     it('does not say that nothing was charged when the notice is refused', async () => {
-      answers(orders(opened), onSale, PASSES, rejection(422, 'ERR_PAYMENT_AMOUNT_MISMATCH'), orders(opened));
+      reads(orders(opened), onSale, PASSES, rejection(422, 'ERR_PAYMENT_AMOUNT_MISMATCH'), orders(opened));
       expect((await pay()).message).toBe('No se puede.');
     });
 
     it('does not call money without a ticket a success', async () => {
-      answers(orders(opened), onSale, PASSES, [200, { applied: false, rejection_code: 'ERR_MARKET_SUSPENDED', ticket_ids: [] }]);
+      reads(orders(opened), onSale, PASSES, [200, { applied: false, rejection_code: 'ERR_MARKET_SUSPENDED', ticket_ids: [] }]);
 
       expect(await pay()).toMatchObject({ ok: false, message: expect.stringContaining('No pagues otra vez'), code: 'ERR_MARKET_SUSPENDED' });
       expect(page()).toHaveLength(1);

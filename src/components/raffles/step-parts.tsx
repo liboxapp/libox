@@ -1,13 +1,12 @@
 'use client';
 
-import { useId, useState, useTransition, type ReactNode } from 'react';
-import { chooseActor } from '@/app/organizadores/actions';
+import { useId, useState, type ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
+import { endSession } from '@/app/ingresar/actions';
 import { Notice, SubmitButton } from '@/components/organizers/form-parts';
 import { ShownActorField } from '@/components/organizers/shown-actor';
-import { Button } from '@/components/ui/button';
-import type { Person } from '@/lib/organizers/api';
-import { personLabel } from '@/lib/organizers/copy';
 import type { StepResult } from '@/lib/raffles/raffle';
+import { RETURN_FIELD } from '@/lib/sign-in';
 import { cn } from '@/lib/utils';
 
 /** `turn` tells an answer from an equal one before it, for it to be read aloud again. */
@@ -40,8 +39,8 @@ export const isWebThere = () =>
   );
 
 /**
- * What had the focus goes away when another person takes over, or when a purchase starts again. The
- * focus goes on in the step that comes, not at the top. A form that is folded cannot take it.
+ * What had the focus goes away when a purchase starts again. The focus goes on in the step that comes,
+ * not at the top. A form that is folded cannot take it.
  */
 let focusIsDue = false;
 export const focusNextStep = () => {
@@ -129,30 +128,24 @@ export function OwnersTurn() {
   return <p className={cn(turnClass, 'text-secondary-foreground')}>Le toca al titular del sorteo.</p>;
 }
 
-/** The step is for somebody else. In local anybody can act as anybody. */
-export function TurnOf({ person, isValuing }: { person?: Person; isValuing?: boolean }) {
-  const [pending, startTransition] = useTransition();
-  if (!person) return null;
+/** Leaves, and comes back here as somebody else. In local one person plays all the parts. */
+export function SwitchAccount({ children }: { children: ReactNode }) {
+  const here = usePathname();
   return (
-    <div className={cn(turnClass, 'grid gap-3 sm:flex sm:items-center sm:justify-between sm:gap-6')}>
-      <p className="text-secondary-foreground">
-        {isValuing ? 'La valoración la lleva' : 'Le toca a'} <span className="font-medium text-foreground">{personLabel(person)}</span>.
-      </p>
-      <Button
-        variant="outline"
-        disabled={pending}
-        focusableWhenDisabled
-        onClick={() =>
-          startTransition(async () => {
-            focusNextStep();
-            await chooseActor(person.id);
-          })
-        }
-        className="w-full aria-disabled:cursor-progress aria-disabled:opacity-60 sm:w-auto"
-      >
-        Actuar como {person.name}
-      </Button>
-    </div>
+    <form action={endSession} className={cn(turnClass, 'grid gap-3 sm:flex sm:items-center sm:justify-between sm:gap-6')}>
+      <input type="hidden" name={RETURN_FIELD} value={here} />
+      <p className="text-secondary-foreground">{children}</p>
+      <SubmitButton variant="outline">Entrar con otra cuenta</SubmitButton>
+    </form>
+  );
+}
+
+/** The step is for somebody else of the staff. */
+export function TurnOf({ role, isValuing }: { role: string; isValuing?: boolean }) {
+  return (
+    <SwitchAccount>
+      {isValuing ? 'Este paso lo lleva' : 'Le toca a'} <span className="font-medium text-foreground">{role}</span>.
+    </SwitchAccount>
   );
 }
 
