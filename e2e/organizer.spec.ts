@@ -1,15 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
 import { queryAsOwner, trailOf } from './database';
+import { actAs, CARMEN, currentActor, JORGE, LUIS, ROSA, signIn, signInElsewhere } from './people';
 
-const ROSA = 'Rosa Quispe · Titular';
-const LUIS = 'Luis Mamani · Titular';
-const COMPLIANCE = { option: 'Carmen Salas · Cumplimiento', id: 'a1000000-0000-4000-8000-000000000003' };
-const RISK = { option: 'Jorge Paredes · Riesgo', id: 'a1000000-0000-4000-8000-000000000004' };
 const SEEDED = 'Sorteos Huamán';
 
-async function actAs(page: Page, person: string) {
-  await page.getByLabel('Quién actúa').selectOption({ label: person });
-  await expect(page.getByTestId('current-actor')).toHaveText(person);
+/** Leaves with the button of the header, and comes back to the page with another account. */
+async function changeAccount(page: Page, person: typeof ROSA) {
+  const here = page.url();
+  await page.getByRole('button', { name: 'Salir' }).click();
+  await expect(page.getByRole('heading', { name: 'Ingresa a Libox' })).toBeVisible();
+  await page.goto(here);
+  await signIn(page, person);
+  await expect(page).toHaveURL(here);
 }
 
 async function openOrganizer(page: Page, name: string) {
@@ -30,8 +32,8 @@ const kybStatus = (page: Page) => page.getByTestId('kyb-status');
 
 test.describe.configure({ mode: 'default' });
 
-test('the first visit shows the organizer that waits', async ({ page }) => {
-  await page.goto('/organizadores');
+test('the staff sees the organizer that waits', async ({ page }) => {
+  await actAs(page, CARMEN);
 
   await expect(page.getByRole('main').getByRole('listitem')).toHaveText(new RegExp(`${SEEDED}.*Pendiente`));
   await expect(page.getByText('Entorno local de prueba: datos ficticios')).toBeVisible();
@@ -39,7 +41,7 @@ test('the first visit shows the organizer that waits', async ({ page }) => {
 
 test('an organizer goes from sign-up to «Activo»', async ({ page }) => {
   await page.goto('/organizadores');
-  await actAs(page, ROSA);
+  await signIn(page, ROSA);
 
   await page.getByRole('link', { name: 'Dar de alta un organizador' }).click();
   await page.getByLabel('Resultado de la verificación').selectOption({ label: 'Pasa' });
@@ -61,12 +63,12 @@ test('an organizer goes from sign-up to «Activo»', async ({ page }) => {
   await expect(page.getByRole('main').getByRole('status')).toBeFocused();
   await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
 
-  await actAs(page, COMPLIANCE.option);
+  await changeAccount(page, CARMEN);
   await submitWithReason(page, 'Aprobar expediente', 'Expediente completo, revisado por Cumplimiento');
   await expect(kybStatus(page)).toHaveText('Aprobado');
   await expect(clientStatus(page)).toHaveText('Pendiente');
 
-  await actAs(page, RISK.option);
+  await changeAccount(page, JORGE);
   await submitWithReason(page, 'Activar organizador', 'Organizador revisado, se activa');
   await expect(clientStatus(page)).toHaveText('Activo');
 
@@ -76,18 +78,17 @@ test('an organizer goes from sign-up to «Activo»', async ({ page }) => {
   expect(trailOf('Sorteos Rosa')).toEqual([
     {
       trigger_code: 'APPROVE_KYB', from_state: 'PENDING', to_state: 'APPROVED',
-      actor_id: COMPLIANCE.id, actor_subrole: 'ADMIN_COMPLIANCE', events: 1, audits: 1,
+      actor_id: CARMEN.id, actor_subrole: 'ADMIN_COMPLIANCE', events: 1, audits: 1,
     },
     {
       trigger_code: 'ACTIVATE_CLIENT', from_state: 'PENDING_KYB', to_state: 'ACTIVE',
-      actor_id: RISK.id, actor_subrole: 'ADMIN_RISK', events: 1, audits: 1,
+      actor_id: JORGE.id, actor_subrole: 'ADMIN_RISK', events: 1, audits: 1,
     },
   ]);
 });
 
 test('Risk cannot approve a KYB file', async ({ page }) => {
-  await page.goto('/organizadores');
-  await actAs(page, RISK.option);
+  await actAs(page, JORGE);
   await openOrganizer(page, SEEDED);
 
   await submitWithReason(page, 'Aprobar expediente', 'Riesgo intenta aprobar el expediente');
@@ -99,8 +100,7 @@ test('Risk cannot approve a KYB file', async ({ page }) => {
 });
 
 test('an organizer without an approved KYB file is not activated', async ({ page }) => {
-  await page.goto('/organizadores');
-  await actAs(page, RISK.option);
+  await actAs(page, JORGE);
   await openOrganizer(page, SEEDED);
 
   await submitWithReason(page, 'Activar organizador', 'Se intenta activar sin expediente aprobado');
@@ -112,7 +112,6 @@ test('an organizer without an approved KYB file is not activated', async ({ page
 });
 
 test('a person whose identity check fails cannot sign up an organizer', async ({ page }) => {
-  await page.goto('/organizadores');
   await actAs(page, LUIS);
   await page.getByRole('link', { name: 'Dar de alta un organizador' }).click();
   await page.getByLabel('Resultado de la verificación').selectOption({ label: 'No pasa' });
@@ -123,7 +122,6 @@ test('a person whose identity check fails cannot sign up an organizer', async ({
 });
 
 test('a form that gets no answer does not leave the page in English, and it can be loaded again', async ({ page }) => {
-  await page.goto('/organizadores');
   await actAs(page, LUIS);
   await page.getByRole('link', { name: 'Dar de alta un organizador' }).click();
   await page.getByLabel('Resultado de la verificación').selectOption({ label: 'No pasa' });
@@ -131,16 +129,16 @@ test('a form that gets no answer does not leave the page in English, and it can 
   await page.getByRole('button', { name: 'Registrar verificación' }).click();
 
   await expect(page.getByRole('heading', { name: 'Algo falló en esta página', level: 1 })).toBeVisible();
-  await expect(page.getByTestId('current-actor')).toHaveText(LUIS);
+  await expect(currentActor(page)).toHaveText(LUIS.label);
   await page.getByRole('button', { name: 'Volver a cargar' }).click();
   await expect(page.getByLabel('Resultado de la verificación')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Algo falló en esta página' })).toHaveCount(0);
 });
 
-test('changing who acts without an answer leaves a page in Spanish, with a way out', async ({ page }) => {
-  await page.goto('/organizadores');
+test('leaving without an answer shows a page in Spanish, with a way out', async ({ page }) => {
+  await actAs(page, LUIS);
   await page.route(/\/organizadores/, (route) => (route.request().method() === 'POST' ? route.abort() : route.fallback()));
-  await page.getByLabel('Quién actúa').selectOption({ label: LUIS });
+  await page.getByRole('button', { name: 'Salir' }).click();
 
   await expect(page.getByRole('heading', { name: 'Algo falló en esta página', level: 1 })).toBeVisible();
   await page.getByRole('link', { name: 'Ver los sorteos' }).click();
@@ -148,78 +146,67 @@ test('changing who acts without an answer leaves a page in Spanish, with a way o
 });
 
 test('the staff is sent to an owner to sign up an organizer', async ({ page }) => {
-  await page.goto('/organizadores');
-  await actAs(page, COMPLIANCE.option);
+  await actAs(page, CARMEN);
   await page.getByRole('link', { name: 'Dar de alta un organizador' }).click();
 
   await expect(page.getByRole('main')).toContainText('El alta la hace un titular');
   await expect(page.getByRole('main').getByRole('button')).toHaveCount(0);
 
-  await actAs(page, LUIS);
+  await changeAccount(page, LUIS);
   await expect(page.getByLabel('Resultado de la verificación')).toBeVisible();
 });
 
-test('a tab that shows an owner verifies nobody when somebody else acts since another tab', async ({ context }) => {
-  const page = await context.newPage();
-  await page.goto('/organizadores');
+test('a tab that shows an owner verifies nobody when somebody else signs in in another tab', async ({ page }) => {
   await actAs(page, LUIS);
   await page.getByRole('link', { name: 'Dar de alta un organizador' }).click();
-  const other = await context.newPage();
-  await other.goto('/organizadores');
-  await actAs(other, ROSA);
+  await expect(page.getByLabel('Resultado de la verificación')).toBeVisible();
+  await signInElsewhere(page, ROSA);
 
   await page.getByLabel('Resultado de la verificación').selectOption({ label: 'Pasa' });
   await page.getByRole('button', { name: 'Registrar verificación' }).click();
 
-  await expect(page.getByRole('main').getByRole('alert')).toContainText(ROSA);
-  await actAs(other, LUIS);
-  await page.reload();
+  await expect(page.getByRole('main').getByRole('alert')).toContainText(ROSA.name);
+  await actAs(page, LUIS);
   await expect(page.getByLabel('Resultado de la verificación')).toBeVisible();
 });
 
 test('changing person hides the organizer of somebody else, and brings it back', async ({ page }) => {
-  await page.goto('/organizadores');
-  await actAs(page, RISK.option);
+  await actAs(page, JORGE);
   await openOrganizer(page, SEEDED);
 
   await actAs(page, LUIS);
   await expect(page.getByRole('main')).toContainText('No encontramos este organizador');
   await expect(page.getByText(SEEDED)).toHaveCount(0);
 
-  await actAs(page, RISK.option);
+  await actAs(page, JORGE);
   await expect(page.getByRole('heading', { name: SEEDED, level: 1 })).toBeVisible();
 });
 
 for (const [shown, acting] of [
-  [COMPLIANCE.option, RISK.option],
-  [RISK.option, COMPLIANCE.option],
+  [CARMEN, JORGE],
+  [JORGE, CARMEN],
 ]) {
-  test(`a tab that shows ${shown} does nothing when ${acting} acts since another tab`, async ({ context }) => {
-    const page = await context.newPage();
-    await page.goto('/organizadores');
+  test(`a tab that shows ${shown.name} does nothing when ${acting.name} signs in in another tab`, async ({ page }) => {
     await actAs(page, shown);
     // The page of the organizer may be read after the change: what counts is who the header names.
-    const other = await context.newPage();
-    await other.goto('/organizadores');
-    await actAs(other, acting);
+    await signInElsewhere(page, acting);
     await page.getByRole('link', { name: SEEDED }).click();
-    await expect(page.getByTestId('current-actor')).toHaveText(shown);
+    await expect(currentActor(page)).toHaveText(shown.label);
 
     await submitWithReason(page, 'Aprobar expediente', 'Expediente completo, revisado');
 
-    await expect(page.getByRole('main').getByRole('alert')).toContainText(acting);
-    await expect(page.getByTestId('current-actor')).toHaveText(shown);
+    await expect(page.getByRole('main').getByRole('alert')).toContainText(acting.name);
+    await expect(currentActor(page)).toHaveText(shown.label);
     await expect(page.getByRole('form', { name: 'Aprobar expediente' }).getByLabel('Motivo')).toHaveValue('Expediente completo, revisado');
     expect(trailOf(SEEDED)).toEqual([]);
 
     await page.reload();
-    await expect(page.getByTestId('current-actor')).toHaveText(acting);
+    await expect(currentActor(page)).toHaveText(acting.label);
   });
 }
 
 test('the expiry offers no date that the database rejects', async ({ page }) => {
-  await page.goto('/organizadores');
-  await actAs(page, COMPLIANCE.option);
+  await actAs(page, CARMEN);
   await openOrganizer(page, SEEDED);
 
   const [{ earliest }] = queryAsOwner<{ earliest: string }>('SELECT kyb_calendar_day() + 1 AS earliest');
@@ -233,8 +220,7 @@ test('two approvals at once leave one transition', async ({ browser }) => {
   const pages = await Promise.all(
     [0, 1].map(async () => {
       const page = await (await browser.newContext()).newPage();
-      await page.goto('/organizadores');
-      await actAs(page, COMPLIANCE.option);
+      await actAs(page, CARMEN);
       await openOrganizer(page, SEEDED);
       await page.getByRole('form', { name: 'Aprobar expediente' }).getByLabel('Motivo').fill('Expediente completo, revisado por Cumplimiento');
       return page;
