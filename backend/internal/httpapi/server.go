@@ -18,6 +18,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/liboxapp/libox/backend/internal/auth"
 	"github.com/liboxapp/libox/backend/internal/clients"
 	"github.com/liboxapp/libox/backend/internal/localenv"
 	"github.com/liboxapp/libox/backend/internal/raffles"
@@ -26,7 +27,6 @@ import (
 
 const (
 	traceHeader = "X-Trace-Id"
-	actorHeader = "X-Libox-Local-Actor"
 
 	maxBodyBytes   = 64 << 10
 	maxNameRunes   = 120
@@ -34,15 +34,24 @@ const (
 )
 
 type server struct {
+	auth    Auth
 	service clients.Service
 	raffles raffles.Service
 	people  []localenv.Person
+	test    testAccess
 	logger  *slog.Logger
 }
 
+// testAccess is what everybody signs in with in local. It is public, and good for nothing else.
+type testAccess struct {
+	Password string `json:"password"`
+	Code     string `json:"code"`
+}
+
 // New builds the handler of the whole service.
-func New(service clients.Service, raffleService raffles.Service, fixtures localenv.Fixtures, logger *slog.Logger) http.Handler {
-	s := &server{service: service, raffles: raffleService, people: fixtures.People, logger: logger}
+func New(access Auth, service clients.Service, raffleService raffles.Service, fixtures localenv.Fixtures, logger *slog.Logger) http.Handler {
+	s := &server{auth: access, service: service, raffles: raffleService, people: fixtures.People,
+		test: testAccess{fixtures.TestPassword, fixtures.TestCode}, logger: logger}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.handle(http.StatusOK, s.health))
 	mux.HandleFunc("GET /api/v2/clients", s.handle(http.StatusOK, s.listClients))
@@ -53,6 +62,7 @@ func New(service clients.Service, raffleService raffles.Service, fixtures locale
 	mux.HandleFunc("POST /api/v2/clients/{id}/activation", s.handle(http.StatusOK, s.activateClient))
 	mux.HandleFunc("GET /api/v2/local/people", s.handle(http.StatusOK, s.listPeople))
 	mux.HandleFunc("POST /api/v2/local/identity-verifications", s.handle(http.StatusOK, s.verifyIdentity))
+	s.authRoutes(mux)
 	s.raffleRoutes(mux)
 	s.raffleReads(mux)
 	s.purchaseReads(mux)
@@ -114,8 +124,11 @@ func (s *server) writeError(w http.ResponseWriter, r *http.Request, err error) {
 	}
 	result := failureOf(err)
 	level := slog.LevelInfo
-	if result.status == http.StatusInternalServerError || result.code == codeCatalogIncomplete {
+	if result.status == http.StatusInternalServerError || result.code == codeCatalogIncomplete || result.code == auth.CodeUnavailable {
 		level = slog.LevelError
+	}
+	if result.status == http.StatusUnauthorized {
+		w.Header().Set("WWW-Authenticate", "Bearer")
 	}
 	s.logger.Log(r.Context(), level, "request rejected", "trace_id", traceOf(r), "code", result.code,
 		"status", result.status, "method", r.Method, "path", r.URL.Path, "cause", err.Error())
@@ -139,21 +152,6 @@ func newUUID() string {
 }
 
 // --- input ------------------------------------------------------------------------------
-
-func (s *server) actorOf(r *http.Request) (clients.Actor, error) {
-	id := r.Header.Get(actorHeader)
-	for _, person := range s.people {
-		if person.ID != id {
-			continue
-		}
-		actor := clients.Actor{ID: person.ID}
-		if person.Subrole != nil {
-			actor.Subrole = *person.Subrole
-		}
-		return actor, nil
-	}
-	return clients.Actor{}, &clients.Error{Code: codeInvalidCredentials}
-}
 
 // actorAndID reads who acts and the id of the path, in that order.
 func (s *server) actorAndID(r *http.Request) (clients.Actor, string, error) {
@@ -409,27 +407,22 @@ func (s *server) activateClient(r *http.Request) (any, error) {
 	}{id, status, traceOf(r)}, nil
 }
 
-func (s *server) listPeople(r *http.Request) (any, error) {
+// listPeople gives the accounts of the seed and what they sign in with, for the page that asks for it.
+func (s *server) listPeople(*http.Request) (any, error) {
 	type personBody struct {
-		ID       string `json:"id"`
-		Name     string `json:"name"`
-		Role     string `json:"role"`
-		Verified bool   `json:"verified"`
-		Staff    bool   `json:"staff"`
-	}
-	ids := make([]string, 0, len(s.people))
-	for _, person := range s.people {
-		ids = append(ids, person.ID)
-	}
-	verified, err := s.service.Verified(r.Context(), ids)
-	if err != nil {
-		return nil, err
+		Name  string `json:"name"`
+		Role  string `json:"role"`
+		Email string `json:"email"`
+		Staff bool   `json:"staff"`
 	}
 	items := make([]personBody, 0, len(s.people))
 	for _, person := range s.people {
-		items = append(items, personBody{person.ID, person.Name, person.Role, verified[person.ID], person.Subrole != nil})
+		items = append(items, personBody{person.Name, person.Role, person.Email, person.Subrole != nil})
 	}
-	return map[string][]personBody{"people": items}, nil
+	return struct {
+		People []personBody `json:"people"`
+		testAccess
+	}{items, s.test}, nil
 }
 
 func (s *server) verifyIdentity(r *http.Request) (any, error) {

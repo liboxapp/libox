@@ -5,15 +5,15 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/liboxapp/libox/backend/internal/auth"
 	"github.com/liboxapp/libox/backend/internal/clients"
 )
 
 // Codes this service makes itself; the rest come from the database.
 const (
-	codeInvalidRequest     = "ERR_REQUEST_INVALID"
-	codeNotFound           = "ERR_RESOURCE_NOT_FOUND"
-	codeInvalidCredentials = "ERR_AUTH_INVALID_CREDENTIALS"
-	codeInternal           = "ERR_INTERNAL"
+	codeInvalidRequest = "ERR_REQUEST_INVALID"
+	codeNotFound       = "ERR_RESOURCE_NOT_FOUND"
+	codeInternal       = "ERR_INTERNAL"
 
 	// From the database.
 	codeArgument          = "ERR_OPER_ARGUMENT"
@@ -53,8 +53,15 @@ type rule struct {
 }
 
 var rules = map[string]rule{
-	codeInvalidCredentials: {http.StatusUnauthorized, "Elige quién actúa para continuar."},
-	codeNotFound:           {http.StatusNotFound, notFoundMessage},
+	codeNotFound: {http.StatusNotFound, notFoundMessage},
+
+	// Access. The messages are the ones of L3 V27, but for the last.
+	auth.CodeInvalidCredentials: {http.StatusUnauthorized, "Los datos de acceso no son correctos."},
+	auth.CodeCodeRequired:       {http.StatusUnauthorized, "Se requiere verificación adicional."},
+	auth.CodeExpired:            {http.StatusUnauthorized, "La sesión expiró. Ingresa nuevamente."},
+	auth.CodeReuse:              {http.StatusUnauthorized, "Se detectó un problema de seguridad. Ingresa nuevamente."},
+	auth.CodeRateLimited:        {http.StatusTooManyRequests, "Demasiados intentos. Espera unos minutos."},
+	auth.CodeUnavailable:        {http.StatusServiceUnavailable, "Ahora mismo no podemos comprobar tu acceso. Inténtalo en unos minutos."},
 
 	"ERR_OPER_NOT_FOUND":       {http.StatusNotFound, notFoundMessage},
 	"ERR_KYB_APPROVER_SUBROLE": {http.StatusForbidden, forbiddenMessage},

@@ -14,6 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/liboxapp/libox/backend/internal/auth"
 	"github.com/liboxapp/libox/backend/internal/clients"
 	"github.com/liboxapp/libox/backend/internal/httpapi"
 	"github.com/liboxapp/libox/backend/internal/localenv"
@@ -24,6 +25,7 @@ const (
 	maxConnections   = 10
 	statementTimeout = "15000" // ms
 	startTimeout     = 10 * time.Second
+	providerTimeout  = 10 * time.Second
 	stopTimeout      = 20 * time.Second // longer than statementTimeout
 )
 
@@ -49,9 +51,11 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	defer pool.Close()
 
 	organizers := clients.NewPostgres(pool, config.Fixtures, logger)
+	access := auth.New(config.AuthURL, localenv.AuthIssuer, &http.Client{Timeout: providerTimeout},
+		newMemorySessions(config.Fixtures.People), logger)
 	server := &http.Server{
 		Addr:              config.Addr,
-		Handler:           httpapi.New(organizers, raffles.NewPostgres(pool, logger), config.Fixtures, logger),
+		Handler:           httpapi.New(access, organizers, raffles.NewPostgres(pool, logger), config.Fixtures, logger),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      30 * time.Second,

@@ -56,10 +56,10 @@ Supabase Auth bajo `/auth/v1`: `POST /token?grant_type=password|refresh_token`, 
 `GET /.well-known/jwks.json`. Errores con `{"error_code", "msg"}`.
 
 - [ ] Pruebas: entrar da un testigo `aal1` con `iss`, `aud`, `sub`, `session_id` y `exp` a 900 s;
-  contraseña mala y correo desconocido dan el mismo `invalid_credentials`; un testigo de
-  renovación repetido antes de 10 s devuelve el mismo par, y después da
-  `refresh_token_already_used` y cierra la sesión; el código correcto da `aal2` en la misma
-  `session_id`; tras salir, renovar da `refresh_token_not_found`.
+  contraseña mala y correo desconocido dan el mismo `invalid_credentials`; el testigo de
+  renovación anterior al vigente devuelve siempre el vigente, y uno más viejo, solo durante 10 s:
+  después da `refresh_token_already_used` y cierra la sesión; el código correcto da `aal2` en la
+  misma `session_id`; tras salir, renovar da `refresh_token_not_found`.
 - [ ] `fixtures.json` gana `email` por persona, `test_password` y `test_code`. El personal tiene
   un segundo factor; los demás, no.
 
