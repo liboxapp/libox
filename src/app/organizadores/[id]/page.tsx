@@ -20,7 +20,7 @@ export default async function OrganizerPage({ params, searchParams }: PageProps<
   const current = await currentPerson();
   if (!current.ok) return <ServiceFailure message={current.message} />;
   const { person } = current.data;
-  const found = await fetchOrganizer(person.id, id);
+  const found = await fetchOrganizer(id);
   if (!found.ok) {
     if (found.status === 404) notFound();
     return <ServiceFailure message={found.message} />;
@@ -65,7 +65,7 @@ export default async function OrganizerPage({ params, searchParams }: PageProps<
           earliestExpiry={earliestExpiry(now)}
         />
         {organizer.status !== 'PENDING_KYB' && (
-          <OrganizerRaffles actor={person.id} organizer={organizer.client_id} cursor={cursor?.toString() || undefined} />
+          <OrganizerRaffles organizer={organizer.client_id} cursor={cursor?.toString() || undefined} />
         )}
       </div>
     </div>

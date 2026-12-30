@@ -10,9 +10,10 @@ const PEOPLE = {
   hugo: { id: 'hugo', name: 'Hugo Salinas', role: 'Legal', verified: true, staff: true },
 };
 let acting: keyof typeof PEOPLE = 'hugo';
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => ({ value: 'token' }) }) }));
 vi.mock('@/lib/organizers/local', async (original) => ({
   ...(await original<object>()),
-  currentPerson: async () => ({ ok: true, data: { person: PEOPLE[acting], people: Object.values(PEOPLE) } }),
+  currentPerson: async () => ({ ok: true, data: { person: PEOPLE[acting] } }),
 }));
 /* The steps have their own tests. */
 vi.mock('@/components/raffles/raffle-path', () => ({ RafflePath: () => '[los pasos]' }));

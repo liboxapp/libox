@@ -13,7 +13,7 @@ export default async function OrganizersPage() {
   const current = await currentPerson();
   if (!current.ok) return <ServiceFailure message={current.message} />;
   const { person } = current.data;
-  const [organizers, isReviewer] = await Promise.all([fetchOrganizers(person.id), mayReview(person)]);
+  const [organizers, isReviewer] = await Promise.all([fetchOrganizers(), mayReview(person)]);
   if (!organizers.ok) return <ServiceFailure message={organizers.message} />;
 
   return (

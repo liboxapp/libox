@@ -17,7 +17,7 @@ export default async function ReviewPage({ searchParams }: PageProps<'/organizad
   const cursor = desde?.toString() || undefined;
   const current = await currentPerson();
   if (!current.ok) return <ServiceFailure message={current.message} />;
-  const found = await fetchWaiting(current.data.person.id, cursor);
+  const found = await fetchWaiting(cursor);
   if (!found.ok && !(cursor && found.status === 400)) return <ServiceFailure message={found.message} />;
   const { items, next_cursor: next } = found.ok ? found.data : { items: [], next_cursor: null };
 

@@ -1,6 +1,8 @@
+import { accessToken } from '@/lib/session';
+
 /*
- * HTTP client of the organizers service. Server only: it takes the actor as given, and the
- * browser never talks to the service. An answer that is not a success is a result, never a throw.
+ * HTTP client of the service. Server only: the browser never talks to it. Every call goes out as
+ * whoever is signed in. An answer that is not a success is a result, never a throw.
  */
 
 const TIMEOUT_MS = 10_000;
@@ -8,6 +10,12 @@ const TIMEOUT_MS = 10_000;
 /** Nobody knows whether the service did it. */
 export const CODE_UNREACHABLE = 'ERR_UNREACHABLE';
 
+const SIGNED_OUT: Failure = {
+  ok: false,
+  status: 401,
+  code: 'ERR_AUTH_TOKEN_EXPIRED',
+  message: 'La sesión expiró. Ingresa nuevamente.',
+};
 const UNREACHABLE = 'El servicio no responde. Vuelve a intentarlo.';
 const UNREADABLE = 'El servicio respondió algo que no entendemos. Vuelve a intentarlo.';
 
@@ -46,7 +54,8 @@ export type RaffleDraft = {
 };
 
 type Call = {
-  actor?: string;
+  /** The one of the session, unless told otherwise. `null` is for what is open to anybody. */
+  token?: string | null;
   method?: 'GET' | 'POST';
   body?: object;
   /** The service makes one up for a call that has none. */
@@ -57,9 +66,11 @@ type Call = {
   timeout?: number;
 };
 
-export async function request<T>(path: string, { actor, method = 'GET', body, trace, key, timeout = TIMEOUT_MS }: Call): Promise<Result<T>> {
+export async function request<T>(path: string, { token, method = 'GET', body, trace, key, timeout = TIMEOUT_MS }: Call): Promise<Result<T>> {
+  const bearer = token === undefined ? await accessToken() : token;
+  if (bearer === undefined) return SIGNED_OUT;
   const headers = new Headers();
-  if (actor) headers.set('X-Libox-Local-Actor', actor);
+  if (bearer) headers.set('Authorization', `Bearer ${bearer}`);
   if (body) headers.set('Content-Type', 'application/json');
   if (trace) headers.set('X-Trace-Id', trace);
   if (key) headers.set('Idempotency-Key', key);
@@ -88,56 +99,47 @@ export async function request<T>(path: string, { actor, method = 'GET', body, tr
 
 const pathOf = (organizerId: string) => `/clients/${encodeURIComponent(organizerId)}`;
 
-export async function fetchPeople(): Promise<Result<Person[]>> {
-  const result = await request<{ people: Person[] }>('/local/people', {});
-  return result.ok ? { ok: true, data: result.data.people } : result;
-}
-
-export async function fetchOrganizers(actor: string): Promise<Result<Organizer[]>> {
-  const result = await request<{ clients: Organizer[] }>('/clients', { actor });
+export async function fetchOrganizers(): Promise<Result<Organizer[]>> {
+  const result = await request<{ clients: Organizer[] }>('/clients', {});
   return result.ok ? { ok: true, data: result.data.clients } : result;
 }
 
-export function fetchOrganizer(actor: string, id: string) {
-  return request<Organizer>(pathOf(id), { actor });
+export function fetchOrganizer(id: string) {
+  return request<Organizer>(pathOf(id), {});
 }
 
-export function registerIdentity(actor: string, result: string) {
+export function registerIdentity(result: string) {
   return request<{ verified: boolean }>('/local/identity-verifications', {
-    actor,
     method: 'POST',
     body: { result },
   });
 }
 
 /** The service only takes natural persons from Peru for now. */
-export function createOrganizer(actor: string, displayName: string) {
+export function createOrganizer(displayName: string) {
   return request<{ client_id: string }>('/clients', {
-    actor,
     method: 'POST',
     body: { kind: 'NATURAL', market: 'PE', display_name: displayName },
   });
 }
 
-export function submitKyb(actor: string, id: string) {
-  return request<{ status: string }>(`${pathOf(id)}/kyb`, { actor, method: 'POST' });
+export function submitKyb(id: string) {
+  return request<{ status: string }>(`${pathOf(id)}/kyb`, { method: 'POST' });
 }
 
-export function approveKyb(actor: string, id: string, reason: string, expiresOn: string) {
+export function approveKyb(id: string, reason: string, expiresOn: string) {
   return request<{ status: string }>(`${pathOf(id)}/kyb/decisions`, {
-    actor,
     method: 'POST',
     body: { outcome: 'APPROVED', reason, expires_on: expiresOn },
   });
 }
 
-export function sendRaffleDraft(actor: string, draft: RaffleDraft) {
-  return request<{ raffle_id: string }>('/raffles', { actor, method: 'POST', body: draft });
+export function sendRaffleDraft(draft: RaffleDraft) {
+  return request<{ raffle_id: string }>('/raffles', { method: 'POST', body: draft });
 }
 
-export function activateOrganizer(actor: string, id: string, reason: string) {
+export function activateOrganizer(id: string, reason: string) {
   return request<{ status: string }>(`${pathOf(id)}/activation`, {
-    actor,
     method: 'POST',
     body: { reason },
   });

@@ -254,14 +254,10 @@ describe('attemptAfter', () => {
 });
 
 describe('whoseTurn', () => {
-  const person = (id: string, role: string) => ({ id, name: id, role, verified: true, staff: role !== 'Titular' });
-  const people = [person('julia', 'Titular'), person('patricia', 'Valoración'), person('hugo', 'Legal'), person('nadia', 'Moderación')];
+  it('is of a role of the staff, and of nobody there when it is the owner', () => {
+    const turns = (['terms', 'affidavit', 'submit', 'valuation', 'valuation_gate', 'legal', 'publish'] as const).map(whoseTurn);
 
-  it('is whoever has the role, and nobody in particular when it is the owner', () => {
-    const turns = (['terms', 'affidavit', 'submit', 'valuation', 'valuation_gate', 'legal', 'publish'] as const)
-      .map((step) => whoseTurn(step, people)?.id);
-
-    expect(turns).toEqual([undefined, undefined, undefined, 'patricia', 'patricia', 'hugo', 'nadia']);
+    expect(turns).toEqual([undefined, undefined, undefined, 'Valoración', 'Valoración', 'Legal', 'Moderación']);
   });
 });
 

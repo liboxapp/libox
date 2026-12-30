@@ -1,5 +1,5 @@
 import { formatCount } from '@/lib/format';
-import type { Money, Person } from '@/lib/organizers/api';
+import type { Money } from '@/lib/organizers/api';
 import type { PathStep } from '@/lib/organizers/copy';
 import { centsOf } from '@/lib/organizers/raffle-draft';
 
@@ -283,9 +283,7 @@ const ROLES: Partial<Record<Stage, string>> = {
 export const isForOwner = (stage: Stage) => !(stage in ROLES);
 
 /** Who of the staff takes the step. Whether they may is for the service to say. */
-export function whoseTurn(stage: Stage, people: Person[]): Person | undefined {
-  return isForOwner(stage) ? undefined : people.find(({ role }) => role === ROLES[stage]);
-}
+export const whoseTurn = (stage: Stage): string | undefined => ROLES[stage];
 
 function pathOf<Id extends string>(labels: [Id, string][], current: Id | null): PathStep<Id>[] {
   const at = current === null ? labels.length : labels.findIndex(([id]) => id === current);

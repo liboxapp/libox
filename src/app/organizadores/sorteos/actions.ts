@@ -132,7 +132,7 @@ const decide: Take = async (caller, { valuation, prize: { declared_value: declar
  * them. Says why not to go on. It is not atomic: what is saved after this read is not seen.
  */
 async function whyNotWithTheseTerms(caller: Caller, { raffle_id, terms }: Raffle, undone: string, sending?: string): Promise<Taken | null> {
-  const now = await fetchManagement(caller.actor, raffle_id);
+  const now = await fetchManagement(raffle_id);
   // Nothing goes out now, but an earlier try may have got there: it is told as any other failure.
   if (!now.ok) return now;
   const content = now.data.terms?.content;
@@ -152,7 +152,7 @@ const STEPS: Record<RaffleStep, Take> = {
   },
   async affidavit(caller, { client_id, raffle_id }, formData) {
     if (!formData.has('accepted')) return unsent(TICK_THE_BOX);
-    const missing = await fetchMissing(caller.actor, 'PUBLISH_RAFFLE', raffle_id);
+    const missing = await fetchMissing('PUBLISH_RAFFLE', raffle_id);
     if (!missing.ok) return missing;
     const affidavit = missing.data.find(({ document_code }) => document_code === TITLE_AFFIDAVIT);
     if (!affidavit) return { ok: true, message: ALREADY_DONE };
@@ -181,10 +181,10 @@ const STEPS: Record<RaffleStep, Take> = {
 const readAgain = () => revalidatePath(SECTION_PATH, 'layout');
 
 /** The step failed, or its answer was lost: what the database has says which. */
-async function afterFailure(step: RaffleStep, actor: string, raffle: Raffle, failure: Failure, formData: FormData): Promise<StepResult> {
+async function afterFailure(step: RaffleStep, raffle: Raffle, failure: Failure, formData: FormData): Promise<StepResult> {
   const { code, message } = failure;
   const isLost = maybeDone(failure);
-  const now = await fetchRaffle(actor, raffle.raffle_id);
+  const now = await fetchRaffle(raffle.raffle_id);
   if (!now.ok) {
     // Reading the page again would take away what was typed.
     return isLost ? { ok: false, code, message: MAYBE_DONE, fate: 'lost' } : { ok: false, code, message };
@@ -201,9 +201,8 @@ export async function takeRaffleStep(step: RaffleStep, raffle: Raffle, formData:
   if (!Object.hasOwn(STEPS, step)) notFound();
   if (!acting.ok) return unsent(acting.message);
 
-  const actor = acting.person.id;
-  const taken = await STEPS[step]({ actor, trace: raffle.raffle_trace_id }, raffle, formData);
-  if ('status' in taken) return afterFailure(step, actor, raffle, taken, formData);
+  const taken = await STEPS[step]({ trace: raffle.raffle_trace_id }, raffle, formData);
+  if ('status' in taken) return afterFailure(step, raffle, taken, formData);
   if (taken.fate !== 'unsent') readAgain();
   return taken;
 }
@@ -212,27 +211,27 @@ const NOT_CHARGED = 'Algo falló antes de pagar, y ahora no se envió ningún co
 
 /** What the page showed when a step of the purchase was sent. */
 type Shown = { raffle_id: string; documents?: PendingDocument[]; attempt?: Attempt; order_id?: string };
-type Buy = (actor: string, shown: Shown, formData: FormData) => Promise<StepResult>;
+type Buy = (shown: Shown, formData: FormData) => Promise<StepResult>;
 
 /**
  * Its answer was lost, or it was refused: the orders of the database say which. Without them the page
  * is left alone, for reading it again would take it away.
  */
-async function ordersAfter(actor: string, raffle: string): Promise<Order[] | null> {
-  const now = await fetchOrders(actor, raffle);
+async function ordersAfter(raffle: string): Promise<Order[] | null> {
+  const now = await fetchOrders(raffle);
   if (!now.ok) return null;
   readAgain();
   return now.data;
 }
 
 const PURCHASE_STEPS: Record<PurchaseStep, Buy> = {
-  async documents(actor, { documents = [] }, formData) {
+  async documents({ documents = [] }, formData) {
     const missing = documents.filter(canAccept);
     if (!missing.every(({ version_id }) => formData.has(version_id))) {
       return unsent(missing.length === 1 ? TICK_THE_BOX : 'Marca todas las casillas para aceptarlos.');
     }
     for (const document of missing) {
-      const result = await acceptDocument({ actor }, evidenceOf(document));
+      const result = await acceptDocument({}, evidenceOf(document));
       if (result.ok || result.code === 'ERR_LEGAL_ALREADY_ACCEPTED') continue;
       const { code, message } = result;
       if (maybeDone(result)) return { ok: false, code, message: MAYBE_DONE, fate: 'lost' };
@@ -243,7 +242,7 @@ const PURCHASE_STEPS: Record<PurchaseStep, Buy> = {
     return { ok: true, message: missing.length === 1 ? 'Aceptaste el documento.' : 'Aceptaste los documentos.' };
   },
 
-  async reserve(actor, { raffle_id, attempt }) {
+  async reserve({ raffle_id, attempt }) {
     if (!attempt) notFound();
     const { key, trace, quantity } = attempt;
     const isMine = ({ order_trace_id }: Order) => order_trace_id === trace;
@@ -251,7 +250,7 @@ const PURCHASE_STEPS: Record<PurchaseStep, Buy> = {
       return unsent('Escribe cuántos boletos quieres, con un número entero.');
     }
     // The database takes two purchases of a person at once. A page that is not up to date would make the second unwanted.
-    const before = await fetchOrders(actor, raffle_id);
+    const before = await fetchOrders(raffle_id);
     if (!before.ok) return unsent(before.message);
     const reserved = (order: Order): StepResult => (isLive(order) ? { ok: true, message: RESERVED } : outcomeOf(order));
     const earlier = before.data.find(isMine);
@@ -264,20 +263,20 @@ const PURCHASE_STEPS: Record<PurchaseStep, Buy> = {
       return { ok: false, message: 'Ya tienes otra compra en este sorteo, y no se hizo una nueva.' };
     }
 
-    const result = await createOrder({ actor, trace }, key, raffle_id, Number(quantity));
+    const result = await createOrder({ trace }, key, raffle_id, Number(quantity));
     if (result.ok || !maybeDone(result)) {
       readAgain();
       return result.ok ? { ok: true, message: RESERVED } : { ok: false, code: result.code, message: result.message };
     }
-    const made = (await ordersAfter(actor, raffle_id))?.find(isMine);
+    const made = (await ordersAfter(raffle_id))?.find(isMine);
     if (made) return reserved(made);
     const message = 'Algo falló, y puede que la reserva ya exista. Vuelve a enviar la misma compra: no se hará dos veces.';
     return { ok: false, code: result.code, message, fate: 'lost' };
   },
 
   /** Goes on with the payment that is open, if there is one. The same notice can be given again: it is applied once. */
-  async pay(actor, { raffle_id, order_id }) {
-    const [orders, raffle] = await Promise.all([fetchOrders(actor, raffle_id), fetchPublished(raffle_id)]);
+  async pay({ raffle_id, order_id }) {
+    const [orders, raffle] = await Promise.all([fetchOrders(raffle_id), fetchPublished(raffle_id)]);
     if (!orders.ok) return unsent(orders.message);
     if (!raffle.ok) return unsent(raffle.message);
     const order = orders.data.find((one) => one.order_id === order_id);
@@ -291,7 +290,7 @@ const PURCHASE_STEPS: Record<PurchaseStep, Buy> = {
       return { ok: false, message: NO_PAYMENTS };
     }
 
-    const caller = { actor, trace: order.order_trace_id };
+    const caller = { trace: order.order_trace_id };
     const ready = await readyToCharge(caller, order);
     const charged = ready.ok ? await approvePayment(caller, ready.reference, order.cash_amount) : ready;
     if (charged.ok) {
@@ -301,7 +300,7 @@ const PURCHASE_STEPS: Record<PurchaseStep, Buy> = {
     }
     const { code, message } = charged;
     const isLost = maybeDone(charged);
-    const now = (await ordersAfter(actor, raffle_id))?.find((one) => one.order_id === order_id);
+    const now = (await ordersAfter(raffle_id))?.find((one) => one.order_id === order_id);
     if (!now && !isLost) return { ok: false, code, message };
     if (!now) return ready.ok ? { ok: false, code, message: MAYBE_DONE, fate: 'lost' } : { ok: false, code, message: NOT_CHARGED };
     // Somebody else opening the payment is not a reason not to charge it.
@@ -328,5 +327,5 @@ export async function takePurchaseStep(step: PurchaseStep, shown: Shown, formDat
   if (!Object.hasOwn(PURCHASE_STEPS, step)) notFound();
   if (!acting.ok) return unsent(acting.message);
 
-  return PURCHASE_STEPS[step](acting.person.id, shown, formData);
+  return PURCHASE_STEPS[step](shown, formData);
 }

@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchCatalog, fetchHoldings, fetchMissing, fetchOrders, fetchPublished, fetchRaffle, fetchRaffles } from '@/lib/raffles/api';
 
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => ({ value: 'token' }) }) }));
+
 const fetchMock = vi.fn<typeof fetch>();
 const answer = (status: number, body: unknown) => fetchMock.mockResolvedValueOnce(Response.json(body, { status }));
 const refuse = (status: number, code: string) => answer(status, { error: { code, message: 'No se puede.', trace_id: 't' } });
 const asked = () => fetchMock.mock.calls.map(([url, init]) => [
-  String(url).replace('http://127.0.0.1:9999/api/v2', ''), new Headers(init?.headers).get('X-Libox-Local-Actor'),
+  String(url).replace('http://127.0.0.1:9999/api/v2', ''), new Headers(init?.headers).get('Authorization'),
 ]);
 
 beforeEach(() => {
@@ -26,14 +28,14 @@ describe('fetchRaffle', () => {
     answer(200, managed);
     answer(200, { valuation_id: 'v1', outcome: 'PENDING' });
 
-    expect(await fetchRaffle('julia', 'r1')).toEqual({ ok: true, data: { ...managed, valuation: { valuation_id: 'v1', outcome: 'PENDING' } } });
-    expect(asked()).toEqual([['/raffles/r1/management', 'julia'], ['/valuations/v1', 'julia']]);
+    expect(await fetchRaffle('r1')).toEqual({ ok: true, data: { ...managed, valuation: { valuation_id: 'v1', outcome: 'PENDING' } } });
+    expect(asked()).toEqual([['/raffles/r1/management', 'Bearer token'], ['/valuations/v1', 'Bearer token']]);
   });
 
   it('asks for no valuation while it is told of none', async () => {
     answer(200, { raffle_id: 'r1', valuation_id: null });
 
-    expect(await fetchRaffle('julia', 'r1')).toMatchObject({ ok: true, data: { valuation: null } });
+    expect(await fetchRaffle('r1')).toMatchObject({ ok: true, data: { valuation: null } });
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
@@ -41,13 +43,13 @@ describe('fetchRaffle', () => {
     answer(200, managed);
     refuse(500, 'ERR_INTERNAL');
 
-    expect(await fetchRaffle('julia', 'r1')).toMatchObject({ ok: false, status: 500 });
+    expect(await fetchRaffle('r1')).toMatchObject({ ok: false, status: 500 });
   });
 
   it('gives the failure of the raffle as it is', async () => {
     refuse(404, 'ERR_RESOURCE_NOT_FOUND');
 
-    expect(await fetchRaffle('elena', 'r1')).toMatchObject({ ok: false, status: 404 });
+    expect(await fetchRaffle('r1')).toMatchObject({ ok: false, status: 404 });
   });
 });
 
@@ -56,10 +58,10 @@ describe('fetchRaffles', () => {
     answer(200, { raffles: [], next_cursor: null });
     answer(200, { raffles: [], next_cursor: null });
 
-    await fetchRaffles('julia', 'c1');
-    await fetchRaffles('julia', 'c1', 'a+b/c');
+    await fetchRaffles('c1');
+    await fetchRaffles('c1', 'a+b/c');
 
-    expect(asked()).toEqual([['/clients/c1/raffles', 'julia'], ['/clients/c1/raffles?cursor=a%2Bb%2Fc', 'julia']]);
+    expect(asked()).toEqual([['/clients/c1/raffles', 'Bearer token'], ['/clients/c1/raffles?cursor=a%2Bb%2Fc', 'Bearer token']]);
   });
 });
 
@@ -84,30 +86,30 @@ describe('what a buyer reads', () => {
     answer(200, { items: [{ order_id: 'o3' }, { order_id: 'o2' }], next_cursor: 'o2' });
     answer(200, { items: [{ order_id: 'o1' }], next_cursor: null });
 
-    expect(await fetchOrders('elena', 'r1')).toEqual({ ok: true, data: [{ order_id: 'o3' }, { order_id: 'o2' }, { order_id: 'o1' }] });
-    expect(asked()).toEqual([['/me/orders/r1?limit=100', 'elena'], ['/me/orders/r1?limit=100&cursor=o2', 'elena']]);
+    expect(await fetchOrders('r1')).toEqual({ ok: true, data: [{ order_id: 'o3' }, { order_id: 'o2' }, { order_id: 'o1' }] });
+    expect(asked()).toEqual([['/me/orders/r1?limit=100', 'Bearer token'], ['/me/orders/r1?limit=100&cursor=o2', 'Bearer token']]);
   });
 
   it('does not pass a part of the orders for all of them', async () => {
     answer(200, { items: [{ order_id: 'o3' }], next_cursor: 'o3' });
     refuse(500, 'ERR_INTERNAL');
 
-    expect(await fetchOrders('elena', 'r1')).toMatchObject({ ok: false, status: 500 });
+    expect(await fetchOrders('r1')).toMatchObject({ ok: false, status: 500 });
   });
 
   it('asks which documents are missing for something', async () => {
     answer(200, { missing: [{ document_code: 'RAFFLE_RULES' }] });
 
-    expect(await fetchMissing('elena', 'PURCHASE', 'r1')).toEqual({ ok: true, data: [{ document_code: 'RAFFLE_RULES' }] });
-    expect(asked()).toEqual([['/legal/gate?action=PURCHASE&raffle_id=r1', 'elena']]);
+    expect(await fetchMissing('PURCHASE', 'r1')).toEqual({ ok: true, data: [{ document_code: 'RAFFLE_RULES' }] });
+    expect(asked()).toEqual([['/legal/gate?action=PURCHASE&raffle_id=r1', 'Bearer token']]);
   });
 
   it('reads the tickets by pages', async () => {
     answer(200, { items: [], next_cursor: null });
     answer(200, { items: [], next_cursor: null });
 
-    await fetchHoldings('elena');
-    await fetchHoldings('elena', 'r 1');
-    expect(asked()).toEqual([['/me/tickets', 'elena'], ['/me/tickets?cursor=r%201', 'elena']]);
+    await fetchHoldings();
+    await fetchHoldings('r 1');
+    expect(asked()).toEqual([['/me/tickets', 'Bearer token'], ['/me/tickets?cursor=r%201', 'Bearer token']]);
   });
 });

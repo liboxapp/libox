@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { LiboxLogo } from '@/components/libox-logo';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { isLocal } from '@/lib/env';
+import { SIGN_IN_PATH } from '@/lib/sign-in';
 
 export function SiteHeader() {
   return (
@@ -13,9 +15,15 @@ export function SiteHeader() {
         >
           <LiboxLogo />
         </Link>
-        <Button variant="outline" disabled title="Disponible próximamente">
-          Ingresar
-        </Button>
+        {isLocal() ? (
+          <Link href={SIGN_IN_PATH} className={buttonVariants({ variant: 'outline' })}>
+            Ingresar
+          </Link>
+        ) : (
+          <Button variant="outline" disabled title="Disponible próximamente">
+            Ingresar
+          </Button>
+        )}
       </div>
     </header>
   );

@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fetchTestAccounts } from '@/lib/auth';
 import {
   activateOrganizer,
   approveKyb,
   createOrganizer,
   fetchOrganizer,
   fetchOrganizers,
-  fetchPeople,
   registerIdentity,
   submitKyb,
 } from '@/lib/organizers/api';
@@ -19,7 +19,8 @@ import {
   personLabel,
 } from '@/lib/organizers/copy';
 
-const ACTOR = 'a1000000-0000-4000-8000-000000000003';
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => ({ value: 'token' }) }) }));
+
 const CLIENT = 'c1000000-0000-4000-8000-000000000001';
 
 describe('status copy', () => {
@@ -134,7 +135,7 @@ describe('organizers API client', () => {
       url,
       method: init?.method,
       cache: init?.cache,
-      actor: new Headers(init?.headers).get('X-Libox-Local-Actor'),
+      bearer: new Headers(init?.headers).get('Authorization'),
       type: new Headers(init?.headers).get('Content-Type'),
       body: typeof body === 'string' ? JSON.parse(body) : undefined,
     };
@@ -152,59 +153,59 @@ describe('organizers API client', () => {
     vi.unstubAllEnvs();
   });
 
-  it('reads the people without an actor, because nobody has been chosen yet', async () => {
-    const people = [{ id: ACTOR, name: 'Carmen Salas', role: 'Cumplimiento', verified: false, staff: true }];
-    answer(200, { people });
+  it('reads the test accounts without a session, because nobody has signed in yet', async () => {
+    const accounts = { people: [{ name: 'Carmen Salas', role: 'Cumplimiento', email: 'carmen@libox.test', staff: true }], password: 'p', code: '1' };
+    answer(200, accounts);
 
-    expect(await fetchPeople()).toEqual({ ok: true, data: people });
+    expect(await fetchTestAccounts()).toEqual({ ok: true, data: accounts });
     expect(sent()).toMatchObject({
       url: 'http://127.0.0.1:9999/api/v2/local/people',
       method: 'GET',
       cache: 'no-store',
-      actor: null,
+      bearer: null,
     });
   });
 
-  it('lists the organizers the actor can see', async () => {
+  it('lists the organizers that whoever is signed in can see', async () => {
     const clients = [
       { client_id: CLIENT, display_name: 'Sorteos Huamán', kind: 'NATURAL', market: 'PE', status: 'PENDING_KYB', kyb_status: null },
     ];
     answer(200, { clients });
 
-    expect(await fetchOrganizers(ACTOR)).toEqual({ ok: true, data: clients });
+    expect(await fetchOrganizers()).toEqual({ ok: true, data: clients });
     expect(sent()).toMatchObject({
       url: 'http://127.0.0.1:9999/api/v2/clients',
       method: 'GET',
       cache: 'no-store',
-      actor: ACTOR,
+      bearer: 'Bearer token',
     });
   });
 
   it('keeps an identifier of the address inside its own path segment', async () => {
     answer(404, { error: { code: 'ERR_RESOURCE_NOT_FOUND', message: 'No encontramos lo que buscas.', trace_id: 't' } });
 
-    await fetchOrganizer(ACTOR, 'a/b?c');
+    await fetchOrganizer('a/b?c');
 
     expect(sent().url).toBe('http://127.0.0.1:9999/api/v2/clients/a%2Fb%3Fc');
   });
 
   it.each([
-    ['registerIdentity', () => registerIdentity(ACTOR, 'PASS'), '/local/identity-verifications', { result: 'PASS' }],
+    ['registerIdentity', () => registerIdentity('PASS'), '/local/identity-verifications', { result: 'PASS' }],
     [
       'createOrganizer',
-      () => createOrganizer(ACTOR, 'Sorteos Rosa'),
+      () => createOrganizer('Sorteos Rosa'),
       '/clients',
       { kind: 'NATURAL', market: 'PE', display_name: 'Sorteos Rosa' },
     ],
     [
       'approveKyb',
-      () => approveKyb(ACTOR, CLIENT, 'Completo', '2027-12-26'),
+      () => approveKyb(CLIENT, 'Completo', '2027-12-26'),
       `/clients/${CLIENT}/kyb/decisions`,
       { outcome: 'APPROVED', reason: 'Completo', expires_on: '2027-12-26' },
     ],
     [
       'activateOrganizer',
-      () => activateOrganizer(ACTOR, CLIENT, 'Revisado'),
+      () => activateOrganizer(CLIENT, 'Revisado'),
       `/clients/${CLIENT}/activation`,
       { reason: 'Revisado' },
     ],
@@ -216,7 +217,7 @@ describe('organizers API client', () => {
       url: `http://127.0.0.1:9999/api/v2${path}`,
       method: 'POST',
       cache: 'no-store',
-      actor: ACTOR,
+      bearer: 'Bearer token',
       type: 'application/json',
       body,
     });
@@ -225,11 +226,11 @@ describe('organizers API client', () => {
   it('submits the file without a body', async () => {
     answer(202, { verification_id: 'v', status: 'PENDING', trace_id: 't' });
 
-    expect((await submitKyb(ACTOR, CLIENT)).ok).toBe(true);
+    expect((await submitKyb(CLIENT)).ok).toBe(true);
     expect(sent()).toMatchObject({
       url: `http://127.0.0.1:9999/api/v2/clients/${CLIENT}/kyb`,
       method: 'POST',
-      actor: ACTOR,
+      bearer: 'Bearer token',
       body: undefined,
     });
   });
@@ -238,7 +239,7 @@ describe('organizers API client', () => {
     const message = 'Quien actúa no tiene permiso para esta acción.';
     answer(403, { error: { code: 'ERR_RBAC_FORBIDDEN', message, trace_id: 't' } });
 
-    expect(await approveKyb(ACTOR, CLIENT, 'Completo', '2027-12-26')).toEqual({
+    expect(await approveKyb(CLIENT, 'Completo', '2027-12-26')).toEqual({
       ok: false,
       status: 403,
       code: 'ERR_RBAC_FORBIDDEN',
@@ -249,7 +250,7 @@ describe('organizers API client', () => {
   it('turns a network failure into a result', async () => {
     fetchMock.mockRejectedValueOnce(new TypeError('fetch failed'));
 
-    expect(await fetchOrganizers(ACTOR)).toEqual({
+    expect(await fetchOrganizers()).toEqual({
       ok: false,
       status: 0,
       code: 'ERR_UNREACHABLE',
@@ -264,14 +265,14 @@ describe('organizers API client', () => {
       return Response.json({ clients: [] });
     });
 
-    expect(await fetchOrganizers(ACTOR)).toMatchObject({ ok: false, code: 'ERR_UNREACHABLE' });
+    expect(await fetchOrganizers()).toMatchObject({ ok: false, code: 'ERR_UNREACHABLE' });
     expect(timeout).toHaveBeenCalledWith(10_000);
   });
 
   it.each([502, 200])('turns a %s answer that is not JSON into a result', async (status) => {
     fetchMock.mockResolvedValueOnce(new Response('<html>Bad gateway</html>', { status }));
 
-    expect(await fetchOrganizers(ACTOR)).toEqual({
+    expect(await fetchOrganizers()).toEqual({
       ok: false,
       status,
       code: 'ERR_UNREADABLE',

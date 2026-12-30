@@ -51,12 +51,11 @@ type Sending = { step: RaffleStep; formData: FormData; shown: Raffle };
 type Props = {
   raffle: Raffle;
   person: Person;
-  people: Person[];
   /** The one that the owner has to accept, or why it cannot be told. */
   affidavit?: PendingDocument | string;
 };
 
-export function RafflePath({ raffle, person, people, affidavit }: Props) {
+export function RafflePath({ raffle, person, affidavit }: Props) {
   const router = useRouter();
   const terms = raffle.terms?.content;
   /** What is typed in the terms and not saved, and the terms it started from: the page may have read others since. */
@@ -89,10 +88,10 @@ export function RafflePath({ raffle, person, people, affidavit }: Props) {
   const stop = deadEnd(raffle);
   /** Of those who are not staff, only the owner can read the raffle. */
   const isOwner = !person.staff;
-  const turn = stage ? whoseTurn(stage, people) : undefined;
+  const turn = stage ? whoseTurn(stage) : undefined;
   /** Not everybody of the staff can read the valuation, and it may be over. */
   const isValuing = stage === 'valuation' && person.staff && !raffle.valuation;
-  const isMine = stage !== null && (isForOwner(stage) ? isOwner : turn?.id === person.id);
+  const isMine = stage !== null && (isForOwner(stage) ? isOwner : turn === person.role);
 
   const form = (step: RaffleStep) => ({
     send: (formData: FormData) => {
@@ -275,7 +274,7 @@ export function RafflePath({ raffle, person, people, affidavit }: Props) {
     if (stop) return <Notice>{stop}</Notice>;
     if (step === 'affidavit') return isOwner ? forms.affidavit() : <OwnersTurn />;
     if (isMine && stage) return forms[stage]();
-    return turn ? <TurnOf person={turn} isValuing={isValuing} /> : <OwnersTurn />;
+    return turn ? <TurnOf role={turn} isValuing={isValuing} /> : <OwnersTurn />;
   };
   const content = Object.fromEntries(
     path.map(({ id: step, state }) => [step, state === 'todo' ? null : contentOf(step, state === 'current')]),

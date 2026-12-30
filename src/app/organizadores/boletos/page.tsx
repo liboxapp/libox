@@ -21,7 +21,7 @@ export default async function TicketsPage({ searchParams }: PageProps<'/organiza
   const cursor = typeof desde === 'string' ? desde : undefined;
   const current = await currentPerson();
   if (!current.ok) return <ServiceFailure message={current.message} />;
-  const found = await fetchHoldings(current.data.person.id, cursor);
+  const found = await fetchHoldings(cursor);
   if (!found.ok && !(cursor && found.status === 400)) return <ServiceFailure message={found.message} />;
   const { items, next_cursor: next } = found.ok ? found.data : { items: [], next_cursor: null };
 

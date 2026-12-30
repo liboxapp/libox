@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { chooseActor, createRaffle, registerIdentityResult, signUp, takeStep } from '@/app/organizadores/actions';
+import { createRaffle, registerIdentityResult, signUp, takeStep } from '@/app/organizadores/actions';
+import { SESSION_OVER } from '@/lib/sign-in';
 
 const { jar, request, revalidatePath } = vi.hoisted(() => ({
   jar: { get: vi.fn(), set: vi.fn() },
@@ -21,12 +22,7 @@ vi.mock('next/navigation', () => ({
 const ROSA = 'a1000000-0000-4000-8000-000000000001';
 const CARMEN = 'a1000000-0000-4000-8000-000000000003';
 const CLIENT = 'c1000000-0000-4000-8000-000000000001';
-const PEOPLE = {
-  people: [
-    { id: ROSA, name: 'Rosa Quispe', role: 'Titular', verified: false, staff: false },
-    { id: CARMEN, name: 'Carmen Salas', role: 'Cumplimiento', verified: false, staff: true },
-  ],
-};
+const SESSION = { user_id: CARMEN, name: 'Carmen Salas', role: 'Cumplimiento', verified: false, staff: true, trace_id: 't' };
 
 const RAFFLE = {
   organizer: CLIENT, title: 'Sorteo de una bicicleta', slug: '', prize_title: 'Bicicleta', prize_description: 'Nueva',
@@ -36,10 +32,10 @@ const RAFFLE = {
 
 const fetchMock = vi.fn<typeof fetch>();
 
-/** The service answers who the people are, and then `body` to the action. */
+/** The service answers who is signed in, and then `body` to the action. */
 const answer = (status: number, body: unknown) =>
   fetchMock
-    .mockResolvedValueOnce(Response.json(PEOPLE))
+    .mockResolvedValueOnce(Response.json(SESSION))
     .mockResolvedValueOnce(Response.json(body, { status }));
 
 /** What a form sends: the person its page shows, Carmen unless told otherwise, and its fields. */
@@ -50,14 +46,11 @@ const form = (fields: Record<string, string>) => {
   return data;
 };
 
-const actorOfLastCall = () =>
-  new Headers(fetchMock.mock.lastCall?.[1]?.headers).get('X-Libox-Local-Actor');
-
 beforeEach(() => {
   vi.stubEnv('LIBOX_ENV', 'local');
   vi.stubEnv('LIBOX_API_URL', 'http://127.0.0.1:9999');
   vi.stubGlobal('fetch', fetchMock);
-  jar.get.mockReturnValue({ value: CARMEN });
+  jar.get.mockReturnValue({ value: 'token' });
   request.host = 'localhost:3000';
 });
 
@@ -69,7 +62,6 @@ afterEach(() => {
 
 describe('outside the local environment', () => {
   it.each([
-    ['chooseActor', () => chooseActor(ROSA)],
     ['registerIdentityResult', () => registerIdentityResult(null, form({ result: 'PASS' }))],
     ['signUp', () => signUp(null, form({ display_name: 'Sorteos Rosa' }))],
     ['takeStep', () => takeStep(null, form({ step: 'submit', organizer: CLIENT }))],
@@ -96,61 +88,30 @@ describe('outside the local environment', () => {
   });
 });
 
-describe('chooseActor', () => {
-  it('keeps the person in a cookie of the section that scripts cannot read', async () => {
-    fetchMock.mockResolvedValueOnce(Response.json(PEOPLE));
+describe('a form sent when the session is over', () => {
+  it.each([
+    ['takeStep', () => takeStep(null, form({ step: 'approve', organizer: CLIENT, reason: 'Completo' })), { typed: { approve: { reason: 'Completo' } } }],
+    ['signUp', () => signUp(null, form({ display_name: 'Sorteos Rosa' })), { displayName: 'Sorteos Rosa' }],
+    ['createRaffle', () => createRaffle(null, form(RAFFLE)), { typed: { title: RAFFLE.title } }],
+  ])('%s says so, keeps what was typed and leaves the page alone', async (_name, act, typed) => {
+    fetchMock.mockResolvedValueOnce(Response.json({ error: { code: 'ERR_AUTH_TOKEN_EXPIRED', message: 'No.', trace_id: 't' } }, { status: 401 }));
 
-    await chooseActor(ROSA);
-
-    expect(jar.set).toHaveBeenCalledWith('libox_local_actor', ROSA, {
-      httpOnly: true,
-      sameSite: 'lax',
-      path: '/organizadores',
-    });
+    expect(await act()).toMatchObject({ message: SESSION_OVER, ...typed });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
-
-  it('ignores somebody who is not in the list', async () => {
-    fetchMock.mockResolvedValueOnce(Response.json(PEOPLE));
-
-    await chooseActor('nobody');
-
-    expect(jar.set).not.toHaveBeenCalled();
-  });
-});
-
-describe('who acts', () => {
-  it('is the person of the cookie', async () => {
-    jar.get.mockReturnValue({ value: ROSA });
-    answer(200, { status: 'PENDING' });
-
-    await takeStep(null, form({ step: 'submit', organizer: CLIENT, actor: ROSA }));
-
-    expect(actorOfLastCall()).toBe(ROSA);
-  });
-
-  it.each([undefined, { value: 'nobody' }])(
-    'is somebody of the staff, who sees every organizer, with the cookie %o',
-    async (cookie) => {
-      jar.get.mockReturnValue(cookie);
-      answer(200, { status: 'APPROVED' });
-
-      await takeStep(null, form({ step: 'approve', organizer: CLIENT }));
-
-      expect(actorOfLastCall()).toBe(CARMEN);
-    },
-  );
 });
 
 describe('a form of a tab that shows somebody else', () => {
   const nothingWasDone = () => {
-    // The only call asks who the people are.
+    // The only call asks who is signed in.
     expect(fetchMock).toHaveBeenCalledTimes(1);
     // Reading the page again would bring the other person in, and take the answer away.
     expect(revalidatePath).not.toHaveBeenCalled();
   };
 
   beforeEach(() => {
-    fetchMock.mockResolvedValueOnce(Response.json(PEOPLE));
+    fetchMock.mockResolvedValueOnce(Response.json(SESSION));
   });
 
   it('takes no step, says who acts now and keeps what was typed', async () => {
@@ -218,7 +179,7 @@ describe('createRaffle', () => {
   });
 
   it('asks to send the same again when nobody knows whether the raffle was created', async () => {
-    fetchMock.mockResolvedValueOnce(Response.json(PEOPLE)).mockRejectedValueOnce(new Error('timeout'));
+    fetchMock.mockResolvedValueOnce(Response.json(SESSION)).mockRejectedValueOnce(new Error('timeout'));
 
     expect(await createRaffle(null, form(RAFFLE))).toMatchObject({ message: expect.stringContaining('sin cambiar nada') });
   });
@@ -238,7 +199,7 @@ describe('createRaffle', () => {
     [{ ticket_price: '' }, 'el precio del boleto'],
     [{ ends_at: '' }, 'fin de la venta'],
   ])('does not send %o, and says what to look at', async (fields, says) => {
-    fetchMock.mockResolvedValueOnce(Response.json(PEOPLE));
+    fetchMock.mockResolvedValueOnce(Response.json(SESSION));
 
     const state = await createRaffle(null, form({ ...RAFFLE, ...fields }));
 
@@ -247,7 +208,7 @@ describe('createRaffle', () => {
   });
 
   it('creates nothing from a tab that shows somebody else', async () => {
-    fetchMock.mockResolvedValueOnce(Response.json(PEOPLE));
+    fetchMock.mockResolvedValueOnce(Response.json(SESSION));
 
     const state = await createRaffle(null, form({ ...RAFFLE, actor: ROSA }));
 
@@ -288,7 +249,7 @@ describe('takeStep', () => {
   });
 
   it('refuses a step it does not know', async () => {
-    fetchMock.mockResolvedValueOnce(Response.json(PEOPLE));
+    fetchMock.mockResolvedValueOnce(Response.json(SESSION));
 
     await expect(takeStep(null, form({ step: 'close', organizer: CLIENT }))).rejects.toThrow('NOT_FOUND');
     expect(fetchMock).toHaveBeenCalledTimes(1);
