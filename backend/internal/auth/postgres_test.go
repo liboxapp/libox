@@ -91,12 +91,12 @@ func TestASessionLastsUntilItIsClosed(t *testing.T) {
 	s.open(token) // an answer that was lost
 	s.wantCheck("open", token, Session{Actor: store.Actor{ID: id}})
 
-	if err := s.Close(t.Context(), testTrace, token.SessionID, reasonLogout); err != nil {
+	if err := s.Close(t.Context(), testTrace, token, reasonLogout); err != nil {
 		t.Fatal(err)
 	}
 	s.wantNoSession("closed", token)
 	wantCode(t, "open again", s.Open(t.Context(), testTrace, token), CodeExpired)
-	if err := s.Close(t.Context(), testTrace, token.SessionID, reasonLogout); err != nil {
+	if err := s.Close(t.Context(), testTrace, token, reasonLogout); err != nil {
 		t.Errorf("close again: %v", err)
 	}
 	if got := dbtest.Count(t, `SELECT count(*) FROM app_sessions
@@ -114,9 +114,16 @@ func TestNobodyUsesTheSessionOfAnother(t *testing.T) {
 	_, another := dbtest.NewAccount(t, s.pool)
 	token := s.token(subject, AAL1)
 	s.open(token)
-	token.Subject = another
-	s.wantNoSession("the session of another", token)
-	wantCode(t, "opening the session of another", s.Open(t.Context(), testTrace, token), CodeInvalidCredentials)
+	theirs := token
+	theirs.Subject = another
+	s.wantNoSession("the session of another", theirs)
+	wantCode(t, "opening the session of another", s.Open(t.Context(), testTrace, theirs), CodeInvalidCredentials)
+	if err := s.Close(t.Context(), testTrace, theirs, reasonLogout); err != nil {
+		t.Errorf("closing the session of another: %v", err)
+	}
+	if _, err := s.Check(t.Context(), testTrace, token, false); err != nil {
+		t.Errorf("another closed it: %v", err)
+	}
 }
 
 func TestAStrangerOpensNoSession(t *testing.T) {
@@ -145,7 +152,7 @@ func TestAReuseLeavesARiskEvent(t *testing.T) {
 	id, subject := dbtest.NewAccount(t, s.pool)
 	token, trace := s.token(subject, AAL1), dbtest.UUID(t, s.pool)
 	s.open(token)
-	if err := s.Close(t.Context(), trace, token.SessionID, reasonReuse); err != nil {
+	if err := s.Close(t.Context(), trace, token, reasonReuse); err != nil {
 		t.Fatal(err)
 	}
 	s.wantNoSession("reused", token)

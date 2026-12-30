@@ -67,9 +67,9 @@ func (p *Postgres) Check(ctx context.Context, trace string, token Token, passive
 }
 
 // Close closes a session for a reason of the closed list. One that is not open stays as it is.
-func (p *Postgres) Close(ctx context.Context, trace, sessionID, reason string) error {
+func (p *Postgres) Close(ctx context.Context, trace string, token Token, reason string) error {
 	return p.InTx(ctx, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, "SELECT op_session_close($1, $2, $3)", sessionID, reason, trace)
+		_, err := tx.Exec(ctx, "SELECT op_session_close($1, $2, $3, $4, $5)", p.issuer, token.Subject, token.SessionID, reason, trace)
 		return err
 	})
 }

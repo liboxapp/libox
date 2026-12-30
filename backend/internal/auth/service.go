@@ -31,7 +31,7 @@ type Session struct {
 type Sessions interface {
 	Open(ctx context.Context, trace string, token Token) error
 	Check(ctx context.Context, trace string, token Token, passive bool) (Session, error)
-	Close(ctx context.Context, trace, sessionID, reason string) error
+	Close(ctx context.Context, trace string, token Token, reason string) error
 }
 
 // Grant is a pair of tokens and what the access token says.
@@ -120,9 +120,7 @@ func (s *Service) Refresh(ctx context.Context, trace, refresh, access string) (G
 	grant, err := s.granted(ctx)(s.provider.refresh(ctx, refresh))
 	if store.HasCode(err, CodeReuse) {
 		if token, unknown := s.verifier.Identify(ctx, access); unknown == nil {
-			if failed := s.sessions.Close(ctx, trace, token.SessionID, reasonReuse); failed != nil {
-				s.logger.Error("reused session not closed", "trace_id", trace, "cause", failed.Error())
-			}
+			s.closeReused(ctx, trace, token)
 		} else {
 			s.logger.Warn("a token was reused and nothing names its session", "trace_id", trace)
 		}
@@ -143,7 +141,7 @@ func (s *Service) SignOut(ctx context.Context, trace, access string) error {
 	if err != nil {
 		return coded(err)
 	}
-	if err := s.sessions.Close(ctx, trace, token.SessionID, reasonLogout); err != nil {
+	if err := s.sessions.Close(ctx, trace, token, reasonLogout); err != nil {
 		return err
 	}
 	s.endAtProvider(ctx, trace, access)
@@ -166,6 +164,22 @@ func (s *Service) check(ctx context.Context, trace, access string, token Token, 
 		s.endAtProvider(ctx, trace, access)
 	}
 	return session, err
+}
+
+// closeReused closes a session whose tokens somebody else may have, though the request is gone. Without
+// its risk event if there is no other way: what matters most is that nobody goes on using it.
+func (s *Service) closeReused(ctx context.Context, trace string, token Token) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanupTimeout)
+	defer cancel()
+	err := s.sessions.Close(ctx, trace, token, reasonReuse)
+	if err == nil {
+		return
+	}
+	s.logger.Error("a token was reused and the database did not record it", "trace_id", trace,
+		"auth_subject", token.Subject, "session_id", token.SessionID, "cause", err.Error())
+	if err := s.sessions.Close(ctx, trace, token, reasonLogout); err != nil {
+		s.logger.Error("reused session not closed", "trace_id", trace, "session_id", token.SessionID, "cause", err.Error())
+	}
 }
 
 // granted reads the token that the provider just signed.
