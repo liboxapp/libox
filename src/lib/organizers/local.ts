@@ -3,7 +3,7 @@ import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { CODE_NEEDED, fetchSession } from '@/lib/auth';
 import { isLocal } from '@/lib/env';
-import { CODE_PATH, returnPath, SESSION_OVER, signInPage } from '@/lib/sign-in';
+import { CODE_PATH, SESSION_OVER, signInPage } from '@/lib/sign-in';
 import type { Person, Result } from './api';
 import { personLabel } from './copy';
 
@@ -32,7 +32,7 @@ export async function currentPerson(): Promise<Result<{ person: Person }>> {
   const session = await loadSession();
   if (session.ok) return { ok: true, data: { person: session.data } };
   if (session.status !== 401) return session;
-  const back = returnPath((await headers()).get(PATH_HEADER) ?? '');
+  const back = (await headers()).get(PATH_HEADER) ?? '';
   redirect(session.code === CODE_NEEDED ? signInPage(back, CODE_PATH) : signInPage(back));
 }
 
