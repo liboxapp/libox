@@ -23,8 +23,11 @@ export function cookiesOf({ access_token, refresh_token }: Grant) {
   ];
 }
 
+/** Anybody can write a cookie, and what does not look like a token does not fit in a header. */
+export const tokenIn = (value: string | undefined) => (value && /^[\w.-]+$/.test(value) ? value : undefined);
+
 export async function accessToken(): Promise<string | undefined> {
-  return (await cookies()).get(ACCESS_COOKIE)?.value;
+  return tokenIn((await cookies()).get(ACCESS_COOKIE)?.value);
 }
 
 /** Only in an action: Next cannot write cookies while it makes a page. */

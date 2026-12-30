@@ -49,7 +49,7 @@ export function SignInForm({ back, accounts }: { back: string; accounts: TestAcc
               className={controlClass}
             />
           </Field>
-          {state && <Notice>{state.message}</Notice>}
+          {state && <Notice key={state.turn}>{state.message}</Notice>}
           <SubmitButton>Ingresar</SubmitButton>
         </form>
       </div>

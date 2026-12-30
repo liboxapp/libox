@@ -55,6 +55,11 @@ para que lo use alguien de verdad.
   Ahora la base lo rechaza y ninguna operación de MVP1 lo cierra. La página lo explica. Mientras siga abierto, esa
   persona no puede reservar otros boletos en el mismo sorteo: si el cobro viejo entrara tarde, tendría las dos
   compras. Si puede reservar otra vez lo decide Diego.
+- **Renovar la sesión.** Dos cosas se apoyan en cómo se comporta Supabase, y en local solo las hace el simulado: que
+  acepte el testigo anterior al vigente, y que con dos renovaciones a la vez responda un conflicto, que no cierra la
+  sesión. Se comprueban con el proyecto de verdad.
+- **Salir con el servicio caído** borra la sesión de este navegador, pero no avisa de que en el servicio sigue
+  abierta hasta que venza.
 - **Los tres sellos de la portada** afirman cosas que hoy no se comprueban: la prueba criptográfica de cada
   sorteo, el RUC activo y las pasarelas reguladas. El texto es de Adrián `[LEGAL→ABOGADO]`.
 - **Un corte de conexión al verificar la identidad, en el alta, en cualquier paso de la ficha del organizador, al

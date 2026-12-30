@@ -21,9 +21,14 @@ export function requestSession(email: string, password: string) {
   return request<Grant>('/auth/login', { token: null, method: 'POST', body: { email, password } });
 }
 
+/** Every page waits for it. */
+const RENEWAL_TIMEOUT_MS = 5000;
+
 /** The old token, good or not, tells the service which session to close if this one was used twice. */
 export function renewSession(refresh: string, access: string | undefined) {
-  return request<Grant>('/auth/refresh', { token: access ?? null, method: 'POST', body: { refresh_token: refresh } });
+  return request<Grant>('/auth/refresh', {
+    token: access ?? null, method: 'POST', body: { refresh_token: refresh }, timeout: RENEWAL_TIMEOUT_MS,
+  });
 }
 
 export async function fetchSession(): Promise<Result<Person>> {

@@ -1,9 +1,11 @@
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { endSession, signIn, submitCode } from '@/app/ingresar/actions';
+import CodePage from '@/app/ingresar/codigo/page';
+import SignInPage from '@/app/ingresar/page';
 import { currentPerson, actingPerson } from '@/lib/organizers/local';
 import { expiresSoon } from '@/lib/session';
-import { returnPath, SESSION_OVER, signInPage } from '@/lib/sign-in';
+import { ACCESS_UNKNOWN, returnPath, SESSION_OVER, signInPage } from '@/lib/sign-in';
 import { config, proxy } from '@/proxy';
 
 const { jar, sent: headersSent } = vi.hoisted(() => ({
@@ -60,6 +62,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
   headersSent.host = 'localhost:3000';
   headersSent['x-libox-path'] = '/organizadores/c1?sorteos=2';
+  delete headersSent['x-libox-renewal'];
   signedInWith(GOOD, 'refresh');
 });
 
@@ -157,13 +160,47 @@ describe('the proxy', () => {
     ]);
   });
 
-  it.each([429, 503])('keeps the session when the service answers %s, which says nothing of it', async (status) => {
+  it.each([429, 503])('keeps the session when the service answers %s, which says nothing of it, and tells the page', async (status) => {
     refusal(status, 'ERR_AUTH_UNAVAILABLE');
 
     const response = await visit({ libox_access: OLD, libox_refresh: 'refresh' });
 
     expect(response.headers.get('set-cookie')).toBeNull();
     expect(passedOn(response, 'cookie')).toBe(`libox_access=${OLD}; libox_refresh=refresh`);
+    expect(passedOn(response, 'x-libox-renewal')).toBe('failed');
+  });
+
+  it('does not let the browser say that the renewal failed', async () => {
+    const sent = { 'x-libox-renewal': 'failed' };
+    expect(passedOn(await visit({ libox_access: GOOD, libox_refresh: 'refresh' }, undefined, sent), 'x-libox-renewal')).toBeNull();
+    refusal(401, 'ERR_AUTH_TOKEN_EXPIRED');
+    expect(passedOn(await visit({ libox_access: OLD, libox_refresh: 'refresh' }, undefined, sent), 'x-libox-renewal')).toBeNull();
+  });
+
+  it('does not make anybody wait long for a renewal', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    answer(200, GRANT);
+    await visit({ libox_refresh: 'refresh' });
+    expect(timeout).toHaveBeenCalledExactlyOnceWith(5000);
+  });
+
+  // Next makes the page again when an action comes with cookies to write, and what was typed goes with it.
+  it('writes no cookies for an action, which gets the new session all the same', async () => {
+    answer(200, GRANT);
+    const renewed = await visit({ libox_access: OLD, libox_refresh: 'refresh' }, undefined, { 'next-action': 'a1' });
+    expect(passedOn(renewed, 'cookie')).toBe('libox_access=new-access; libox_refresh=new-refresh');
+    expect(renewed.headers.get('set-cookie')).toBeNull();
+
+    refusal(401, 'ERR_AUTH_TOKEN_EXPIRED');
+    const over = await visit({ libox_access: OLD, libox_refresh: 'refresh', other: '1' }, undefined, { 'next-action': 'a1' });
+    expect(passedOn(over, 'cookie')).toBe('other=1');
+    expect(over.headers.get('set-cookie')).toBeNull();
+  });
+
+  it('gives the service no token that does not fit in a header', async () => {
+    answer(200, GRANT);
+    await visit({ libox_access: '%C5%84', libox_refresh: 'refresh' });
+    expect(calls()).toMatchObject([{ path: '/auth/refresh', bearer: null }]);
   });
 
   it('has nothing to renew for whoever has not signed in', async () => {
@@ -208,6 +245,23 @@ describe('who acts', () => {
     expect(await currentPerson()).toMatchObject({ ok: false, code: 'ERR_UNREACHABLE' });
   });
 
+  it('is not known either when the session could not be renewed, which does not mean that it is over', async () => {
+    headersSent['x-libox-renewal'] = 'failed';
+    refusal(401, 'ERR_AUTH_TOKEN_EXPIRED');
+    expect(await currentPerson()).toMatchObject({ ok: false, message: ACCESS_UNKNOWN });
+    refusal(401, 'ERR_AUTH_TOKEN_EXPIRED');
+    expect(await actingPerson(form({ actor: 'rosa' }))).toEqual({ ok: false, message: ACCESS_UNKNOWN });
+    // The token was still good: what is missing is the code.
+    refusal(401, 'ERR_AUTH_MFA_REQUIRED');
+    await expect(currentPerson()).rejects.toThrow('REDIRECT /ingresar/codigo?volver=');
+  });
+
+  it.each(['\u0144', 'a.b.c\u0144', 'a.b.c\n'])('is nobody with %j in the cookie', async (value) => {
+    signedInWith(value);
+    await expect(currentPerson()).rejects.toThrow('REDIRECT /ingresar?volver=');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('keeps the form of a session that is over where it is', async () => {
     refusal(401, 'ERR_AUTH_TOKEN_EXPIRED');
     expect(await actingPerson(form({ actor: 'rosa' }))).toEqual({ ok: false, message: SESSION_OVER });
@@ -223,6 +277,7 @@ describe('signing in', () => {
   const typed = form({ email: 'rosa@libox.test', password: 'secret', volver: '/organizadores/c1' });
 
   it('keeps the session where no script can read it, and goes back', async () => {
+    signedInWith();
     answer(200, GRANT);
 
     await expect(signIn(null, typed)).rejects.toThrow('REDIRECT /organizadores/c1');
@@ -234,11 +289,28 @@ describe('signing in', () => {
     ]);
   });
 
+  it('closes the session that was open, once there is another', async () => {
+    answer(200, GRANT);
+    answer(200, { scope: 'CURRENT', status: 'REVOKED', trace_id: 't' });
+
+    await expect(signIn(null, typed)).rejects.toThrow('REDIRECT /organizadores/c1');
+
+    expect(calls().slice(1)).toEqual([{ path: '/auth/sessions/revoke', bearer: `Bearer ${GOOD}`, body: { scope: 'CURRENT' } }]);
+    expect(jar.set).toHaveBeenCalledTimes(2);
+  });
+
   it('says the same whichever is wrong, and gives back the email but not the password', async () => {
     refusal(401, 'ERR_AUTH_INVALID_CREDENTIALS');
     const state = await signIn(null, typed);
-    expect(state).toEqual({ message: 'El correo o la contraseña no son correctos.', email: 'rosa@libox.test' });
+    expect(state).toEqual({ message: 'El correo o la contraseña no son correctos.', email: 'rosa@libox.test', turn: 1 });
     expect(jar.set).not.toHaveBeenCalled();
+    expect(calls()).toHaveLength(1);
+  });
+
+  it('counts the answers, so that the same one is announced again', async () => {
+    refusal(401, 'ERR_AUTH_INVALID_CREDENTIALS');
+    refusal(401, 'ERR_AUTH_INVALID_CREDENTIALS');
+    expect(await signIn(await signIn(null, typed), typed)).toMatchObject({ turn: 2 });
   });
 
   it('says what the service says of anything else', async () => {
@@ -267,7 +339,11 @@ describe('the code', () => {
   it('says that it is wrong, or late', async () => {
     answer(200, FACTORS);
     refusal(401, 'ERR_AUTH_INVALID_CREDENTIALS');
-    expect(await submitCode(null, typed)).toEqual({ message: 'El código no es correcto o ya venció. Escribe el que ves ahora.' });
+    const wrong = await submitCode(null, typed);
+    expect(wrong).toEqual({ message: 'El código no es correcto o ya venció. Escribe el que ves ahora.', turn: 1 });
+
+    answer(200, { items: [], trace_id: 't' });
+    expect(await submitCode(wrong, typed)).toMatchObject({ turn: 2 });
   });
 
   it('says that the account has no second step to give one', async () => {
@@ -309,12 +385,37 @@ describe('a form that somebody else filled', () => {
   const typed = form({ volver: '//evil.example/x' });
 
   it.each<[string, () => Promise<unknown>, unknown[], string]>([
-    ['signIn', () => signIn(null, typed), [GRANT], '/organizadores'],
+    ['signIn', () => signIn(null, typed), [GRANT, {}], '/organizadores'],
     ['submitCode', () => submitCode(null, typed), [{ items: [{ factor_id: 'f1', status: 'VERIFIED' }] }, GRANT], '/organizadores'],
     ['endSession', () => endSession(typed), [{}], signInPage('/organizadores')],
   ])('%s takes nobody out of Libox', async (_name, act, answers, path) => {
     for (const body of answers) answer(200, body);
     await expect(act()).rejects.toThrow(new Error(`REDIRECT ${path}`));
+  });
+});
+
+describe('the pages to sign in', () => {
+  const PEOPLE = { people: [], password: 'p', code: '123456' };
+  const asked = (volver: string) => ({ params: Promise.resolve({}), searchParams: Promise.resolve({ volver }) });
+  const HOME = 'volver=%2Forganizadores';
+  /** They ask two things at once. */
+  const session = (status: number, body: object) =>
+    fetchMock.mockImplementation(async (url) => (String(url).endsWith('/local/people') ? Response.json(PEOPLE) : Response.json(body, { status })));
+  const without = (code: string) => session(401, { error: { code, message: 'Lo que dice el servicio.', trace_id: 't' } });
+
+  it.each([['the password', SignInPage], ['the code', CodePage]])('the one of %s has nothing for whoever is in, and takes nobody out of Libox', async (_name, Page) => {
+    session(200, ROSA);
+    await expect(Page(asked('//evil.example/x'))).rejects.toThrow(new Error('REDIRECT /organizadores'));
+  });
+
+  it('asks for the code when that is what is missing', async () => {
+    without('ERR_AUTH_MFA_REQUIRED');
+    await expect(SignInPage(asked('//evil.example/x'))).rejects.toThrow(new Error(`REDIRECT /ingresar/codigo?${HOME}`));
+  });
+
+  it('asks for the password first', async () => {
+    without('ERR_AUTH_TOKEN_EXPIRED');
+    await expect(CodePage(asked('//evil.example/x'))).rejects.toThrow(new Error(`REDIRECT /ingresar?${HOME}`));
   });
 });
 
