@@ -64,6 +64,7 @@ type provider struct {
 	options Options
 	key     *ecdsa.PrivateKey
 	keyID   string
+	started time.Time
 
 	mu       sync.Mutex
 	sessions map[string]*session
@@ -79,7 +80,7 @@ func New(options Options) http.Handler {
 	if err != nil {
 		panic(err) // the system has no randomness
 	}
-	p := &provider{options: options, key: key, keyID: newID(),
+	p := &provider{options: options, key: key, keyID: newID(), started: options.Now(),
 		sessions: map[string]*session{}, tokens: map[string]*refreshToken{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /auth/v1/.well-known/jwks.json", p.publishKey)
@@ -172,7 +173,8 @@ func (p *provider) renew(w http.ResponseWriter, token string) {
 func (p *provider) user(w http.ResponseWriter, _ *http.Request, open *session) {
 	factors := []map[string]string{}
 	if open.account.SecondFactor {
-		factors = append(factors, map[string]string{"id": factorOf(open.account), "factor_type": "totp", "status": "verified"})
+		factors = append(factors, map[string]string{"id": factorOf(open.account), "factor_type": "totp", "status": "verified",
+			"created_at": p.started.UTC().Format(time.RFC3339)})
 	}
 	write(w, http.StatusOK, map[string]any{"id": open.account.ID, "email": open.account.Email, "factors": factors})
 }
