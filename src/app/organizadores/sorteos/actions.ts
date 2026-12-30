@@ -9,6 +9,7 @@ import {
   acceptDocument,
   addReference,
   approvePayment,
+  checkPayment,
   approveValue,
   createOrder,
   fetchManagement,
@@ -289,7 +290,8 @@ const PURCHASE_STEPS: Record<PurchaseStep, Buy> = {
     }
 
     const caller = { actor, trace: order.order_trace_id };
-    const charged = await charge(caller, order);
+    const ready = await readyToCharge(caller, order);
+    const charged = ready.ok ? await approvePayment(caller, ready.reference, order.cash_amount) : ready;
     if (charged.ok) {
       readAgain();
       const { applied, rejection_code } = charged.data;
@@ -302,18 +304,18 @@ const PURCHASE_STEPS: Record<PurchaseStep, Buy> = {
     // Somebody else opening the payment is not a reason not to charge it.
     const isRefused = isLive(now) && !isLost && code !== 'ERR_ORDER_PAYMENT_PENDING';
     if (!isRefused) return { code, ...outcomeOf(now) };
-    return { ok: false, code, message: now.purchase_state === 'RESERVED' ? `${message} No se cobró nada.` : message };
+    return { ok: false, code, message: ready.ok ? message : `${message} No se cobró nada.` };
   },
 };
 
-async function charge(caller: Caller, { order_id, purchase_state, payment_reference, cash_amount }: Order) {
-  let reference = purchase_state === 'PAYMENT_OPEN' ? payment_reference : null;
-  if (reference === null) {
-    const opened = await openPayment(caller, order_id);
-    if (!opened.ok) return opened;
-    reference = opened.data.provider_reference;
+/** The reference to charge. Neither opening the payment nor checking the one that is open goes on if there would be no tickets. */
+async function readyToCharge(caller: Caller, { order_id, purchase_state, payment_reference }: Order) {
+  if (purchase_state === 'PAYMENT_OPEN' && payment_reference !== null) {
+    const checked = await checkPayment(caller, order_id);
+    return checked.ok ? { ok: true as const, reference: payment_reference } : checked;
   }
-  return approvePayment(caller, reference, cash_amount);
+  const opened = await openPayment(caller, order_id);
+  return opened.ok ? { ok: true as const, reference: opened.data.provider_reference } : opened;
 }
 
 export async function takePurchaseStep(step: PurchaseStep, shown: Shown, formData: FormData): Promise<StepResult> {

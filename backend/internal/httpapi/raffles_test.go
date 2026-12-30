@@ -98,6 +98,10 @@ func (f *fakeRaffles) RegisterPayment(_ context.Context, actor raffles.Actor, or
 	return raffles.Payment{ID: newID, Provider: "mercadopago", Reference: "LOCAL-1"}, f.record("RegisterPayment", actor, order)
 }
 
+func (f *fakeRaffles) CheckPayment(_ context.Context, actor raffles.Actor, order string) error {
+	return f.record("CheckPayment", actor, order)
+}
+
 func (f *fakeRaffles) ApprovePayment(_ context.Context, trace string, notice raffles.Notice) (raffles.Settlement, error) {
 	return f.settlement, f.record("ApprovePayment", trace, notice)
 }
@@ -205,6 +209,9 @@ func TestRaffleEndpoints(t *testing.T) {
 		"payment": {"/local/orders/" + orderID + "/payments", ``, fakeRaffles{}, 201,
 			`{"payment_id": "` + newID + `", "order_id": "` + orderID + `", "provider": "mercadopago", "provider_reference": "LOCAL-1", ` + trace + `}`,
 			raffleCall{"RegisterPayment", []any{owner, orderID}}},
+		"payment check": {"/local/orders/" + orderID + "/payment-checks", ``, fakeRaffles{}, 200,
+			`{"order_id": "` + orderID + `", ` + trace + `}`,
+			raffleCall{"CheckPayment", []any{owner, orderID}}},
 		"settled": {"/local/payment-approvals", `{"provider_reference": "LOCAL-1", "amount": {"amount": "1000", "currency": "PEN"}}`,
 			fakeRaffles{settlement: raffles.Settlement{PaymentID: newID, OrderID: orderID, ApprovedAt: &instant, TicketIDs: []string{prizeID}, Created: true, Applied: true}}, 200,
 			`{"payment_id": "` + newID + `", "order_id": "` + orderID + `", "approved_at": "2099-01-05T12:00:00Z", "ticket_ids": ["` + prizeID + `"], "created": true, "applied": true, "rejection_code": null, ` + trace + `}`,
@@ -386,7 +393,7 @@ func TestANoticeIsNeverLostForItsForm(t *testing.T) {
 func TestRafflePathsNeedAnActorAndAnID(t *testing.T) {
 	for _, path := range []string{"/raffles", "/raffles/x/terms", "/raffles/x/submit", "/prizes/x/valuations", "/valuations/x/references", "/valuations/x/decisions",
 		"/raffles/x/valuation-gate/decisions", "/raffles/x/legal-gate/decisions", "/raffles/x/moderation/decisions", "/legal/acceptances", "/orders",
-		"/local/orders/x/payments", "/local/payment-approvals"} {
+		"/local/orders/x/payments", "/local/orders/x/payment-checks", "/local/payment-approvals"} {
 		api := newTestAPI()
 		assertError(t, api.do("POST", "/api/v2"+path, "", `{}`), http.StatusUnauthorized, codeInvalidCredentials)
 		if strings.Contains(path, "/x/") {
@@ -417,6 +424,9 @@ func TestRaffleRejections(t *testing.T) {
 		{"ERR_ORDER_SELF_PURCHASE", 403, "tu propio"},
 		{"ERR_IDENTITY_VERIFICATION_REQUIRED", 403, "identidad"},
 		{"ERR_COMPLIANCE_INCOME_SOURCE_REQUIRED", 422, "información"},
+		{"ERR_COMPLIANCE_SOURCE_DECLARATION_REQUIRED", 428, "que declares el origen de los fondos"},
+		{"ERR_COMPLIANCE_SOURCE_DOCUMENTATION_REQUIRED", 428, "documentación que respalde el origen de los fondos"},
+		{"ERR_COMPLIANCE_PRIOR_APPROVAL_REQUIRED", 428, "una revisión previa"},
 		{"ERR_RBAC_FORBIDDEN", 403, "permiso"},
 		{"ERR_RAFFLE_REASON_REQUIRED", 400, "motivo"},
 		{"ERR_ORDER_RESERVATION_EXPIRED", 409, "ya está pagada"}, // the database says the same of both

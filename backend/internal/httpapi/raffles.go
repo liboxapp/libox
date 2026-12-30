@@ -60,6 +60,7 @@ func (s *server) raffleRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v2/legal/acceptances", s.handle(http.StatusCreated, s.acceptDocument))
 	mux.HandleFunc("POST /api/v2/orders", s.handle(http.StatusCreated, s.createOrder))
 	mux.HandleFunc("POST /api/v2/local/orders/{id}/payments", s.handle(http.StatusCreated, s.registerPayment))
+	mux.HandleFunc("POST /api/v2/local/orders/{id}/payment-checks", s.handle(http.StatusOK, s.checkPayment))
 	mux.HandleFunc("POST /api/v2/local/payment-approvals", s.handle(http.StatusOK, s.approvePayment))
 }
 
@@ -527,6 +528,21 @@ func (s *server) registerPayment(r *http.Request) (any, error) {
 		Reference string `json:"provider_reference"`
 		TraceID   string `json:"trace_id"`
 	}{payment.ID, orderID, payment.Provider, payment.Reference, traceOf(r)}, nil
+}
+
+// checkPayment is for a payment that is open since a while ago: before the person is sent to pay it.
+func (s *server) checkPayment(r *http.Request) (any, error) {
+	actor, orderID, err := s.actorAndID(r)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.raffles.CheckPayment(r.Context(), actor, orderID); err != nil {
+		return nil, err
+	}
+	return struct {
+		OrderID string `json:"order_id"`
+		TraceID string `json:"trace_id"`
+	}{orderID, traceOf(r)}, nil
 }
 
 // maxLoggedNotice is how much of a notice that is not understood goes to the log, in bytes.

@@ -155,6 +155,11 @@ export function openPayment(caller: Caller, order: string) {
   return post<{ provider_reference: string }>(caller, `/local/orders/${id(order)}/payments`);
 }
 
+/** For a payment that is open since a while ago: whether paying it now would still give the tickets. */
+export function checkPayment(caller: Caller, order: string) {
+  return post<unknown>(caller, `/local/orders/${id(order)}/payment-checks`);
+}
+
 /** Plays the provider, which does not exist in local. */
 export function approvePayment(caller: Caller, reference: string, amount: Money) {
   return post<{ applied: boolean; rejection_code: string | null }>(caller, '/local/payment-approvals', {

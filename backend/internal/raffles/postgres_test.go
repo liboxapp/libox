@@ -441,6 +441,40 @@ func TestTheCodeOfARaffleIsDrawnAgainIfItIsTaken(t *testing.T) {
 	}
 }
 
+func TestCheckingAPaymentWritesNothing(t *testing.T) {
+	f := connect(t)
+	buyer, order := f.newOrder()
+	check := func(actor Actor, id string, code string) {
+		t.Helper()
+		err := f.CheckPayment(t.Context(), actor, id)
+		if code != "" {
+			f.wantCode(err, code)
+		} else if err != nil {
+			t.Errorf("CheckPayment() = %v", err)
+		}
+	}
+	payments := func() int { return dbtest.Count(t, `SELECT count(*) FROM payments WHERE order_id = $1`, order.ID) }
+
+	check(buyer, order.ID, "")
+	check(f.newBuyer(), order.ID, "ERR_RBAC_FORBIDDEN")
+	check(buyer, f.uuid(), "ERR_OPER_NOT_FOUND")
+	if got := payments(); got != 0 {
+		t.Errorf("checking left %d payments", got)
+	}
+
+	payment := must[Payment](f)(f.RegisterPayment(t.Context(), buyer, order.ID))
+	check(buyer, order.ID, "")
+	if got := payments(); got != 1 {
+		t.Errorf("%d payments after checking the open one, want 1", got)
+	}
+
+	settled := must[Settlement](f)(f.ApprovePayment(t.Context(), f.uuid(), Notice{payment.Reference, order.Cash, order.Currency}))
+	if !settled.Applied {
+		t.Errorf("what passed the check is not applied: %+v", settled)
+	}
+	check(buyer, order.ID, "ERR_ORDER_RESERVATION_EXPIRED")
+}
+
 func TestAnApprovedPaymentIssuesTheTicketOnce(t *testing.T) {
 	f := connect(t)
 	buyer, order := f.newOrder()
