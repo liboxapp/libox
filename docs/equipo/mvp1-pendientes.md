@@ -27,7 +27,8 @@ para que lo use alguien de verdad.
 | **Probabilidad.** El PRD (PU-03) la pide junto al precio y los boletos. La página da los vendidos y el total, sin calcularla | Cómo se expresa mientras se siguen vendiendo | Adrián |
 | **Premios de más de S/ 1.000.** La base los rechaza al aprobarlos | Las bandas siguientes de valoración | Diego: módulo de valoración |
 | **Verificación de identidad.** El resultado se elige en la pantalla | Proveedor contratado y su integración | Diego y el proveedor |
-| **Autenticación.** Quién actúa se elige en una lista | Integrar Supabase Auth en el servicio y en la web | Diego |
+| **Inicio de sesión de verdad.** Ya se entra con correo, contraseña y, el personal, un código, pero contra un proveedor simulado | Un proyecto de Supabase con sus claves, y repetir las pruebas contra él | Diego |
+| **Cuentas.** Nadie puede crear la suya, recuperar la contraseña, dar de alta el segundo paso ni cerrar sus otras sesiones | Las pantallas y rutas de cada cosa, y quien envíe los correos | Diego |
 | **Cifrado.** Los campos cifrados llevan un byte de prueba | Un KMS y quién guarda las claves | Diego |
 | **Idempotencia.** Dos envíos del expediente a la vez pueden dejar dos expedientes | Código de una zona sin generación asistida | Diego, a mano |
 | **Contrato V22.** Seis huecos en el [organizador](../superpowers/specs/2026-12-26-mvp1-organizador-design.md#huecos-del-contrato-v22) y cuatro en el [sorteo](../superpowers/specs/2026-12-26-mvp1-sorteo-design.md#huecos-del-contrato-v22) | Una versión nueva del contrato | Diego y Adrián |
@@ -56,8 +57,8 @@ para que lo use alguien de verdad.
   compras. Si puede reservar otra vez lo decide Diego.
 - **Los tres sellos de la portada** afirman cosas que hoy no se comprueban: la prueba criptográfica de cada
   sorteo, el RUC activo y las pasarelas reguladas. El texto es de Adrián `[LEGAL→ABOGADO]`.
-- **Un corte de conexión al verificar la identidad, en el alta, en cualquier paso de la ficha del organizador o al
-  cambiar de persona** cambia la página por la de error y se pierde lo escrito. Los demás pasos del sorteo y de la
+- **Un corte de conexión al verificar la identidad, en el alta, en cualquier paso de la ficha del organizador, al
+  ingresar o al salir** cambia la página por la de error y se pierde lo escrito. Los demás pasos del sorteo y de la
   compra lo aguantan sin salir de la página. Si la conexión no ha vuelto, sus botones acaban en la página de error
   del navegador.
 
