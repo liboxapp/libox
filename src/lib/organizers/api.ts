@@ -10,10 +10,12 @@ const TIMEOUT_MS = 10_000;
 /** Nobody knows whether the service did it. */
 export const CODE_UNREACHABLE = 'ERR_UNREACHABLE';
 
+export const CODE_EXPIRED = 'ERR_AUTH_TOKEN_EXPIRED';
+
 const SIGNED_OUT: Failure = {
   ok: false,
   status: 401,
-  code: 'ERR_AUTH_TOKEN_EXPIRED',
+  code: CODE_EXPIRED,
   message: 'La sesión expiró. Ingresa nuevamente.',
 };
 const UNREACHABLE = 'El servicio no responde. Vuelve a intentarlo.';

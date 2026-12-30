@@ -398,7 +398,8 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
     await expect(visitor.getByRole('region', { name: 'Bases del sorteo' })).toContainText('El premio se entrega en Lima.');
     await expect(visitor.getByText('Lo organiza Rifas Tomás')).toBeVisible();
     await visitor.getByRole('link', { name: 'Comprar boletos' }).click();
-    await expect(visitor).toHaveURL(new RegExp(`${buying}$`));
+    // Buying asks to sign in first, and comes back to it.
+    await expect(visitor).toHaveURL(`/ingresar?volver=${encodeURIComponent(buying)}`);
     await visitor.context().close();
     await page.goto(buying);
     await expect(page.getByText('Premio: Bicicleta urbana')).toBeVisible();

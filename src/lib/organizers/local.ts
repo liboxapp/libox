@@ -4,7 +4,7 @@ import { notFound, redirect } from 'next/navigation';
 import { CODE_NEEDED, fetchSession } from '@/lib/auth';
 import { isLocal } from '@/lib/env';
 import { ACCESS_UNKNOWN, CODE_PATH, SESSION_OVER, signInPage } from '@/lib/sign-in';
-import type { Person, Result } from './api';
+import { CODE_EXPIRED, type Failure, type Person, type Result } from './api';
 import { personLabel } from './copy';
 
 export { SECTION_PATH } from './copy';
@@ -25,13 +25,16 @@ export async function refuseOutsideLocal(): Promise<void> {
   if (!isLocal() || !(await askedAsLocalhost())) notFound();
 }
 
+/** A token that nobody could renew ends, and the session may go on. */
+export async function orUnknown(failure: Failure): Promise<Failure> {
+  const isUnknown = failure.code === CODE_EXPIRED && (await headers()).has(RENEWAL_HEADER);
+  return isUnknown ? { ok: false, status: 503, code: 'ERR_AUTH_UNAVAILABLE', message: ACCESS_UNKNOWN } : failure;
+}
+
 /** The layout and the page of one request share a single read. */
-const loadSession = cache(async (): Promise<Result<Person>> => {
+export const loadSession = cache(async (): Promise<Result<Person>> => {
   const session = await fetchSession();
-  if (session.ok || session.code === CODE_NEEDED) return session;
-  // A token that nobody could renew ends, and the session may go on.
-  const isUnknown = (await headers()).has(RENEWAL_HEADER);
-  return isUnknown ? { ok: false, status: 503, code: 'ERR_AUTH_UNAVAILABLE', message: ACCESS_UNKNOWN } : session;
+  return session.ok ? session : orUnknown(session);
 });
 
 /** Who is signed in. Whoever is not goes to do it, and comes back to the page. */

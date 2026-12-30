@@ -1,8 +1,10 @@
 import { NextRequest } from 'next/server';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { endSession, signIn, submitCode } from '@/app/ingresar/actions';
 import CodePage from '@/app/ingresar/codigo/page';
 import SignInPage from '@/app/ingresar/page';
+import OrganizersLayout from '@/app/organizadores/layout';
 import { currentPerson, actingPerson } from '@/lib/organizers/local';
 import { expiresSoon } from '@/lib/session';
 import { ACCESS_UNKNOWN, returnPath, SESSION_OVER, signInPage } from '@/lib/sign-in';
@@ -197,6 +199,13 @@ describe('the proxy', () => {
     expect(over.headers.get('set-cookie')).toBeNull();
   });
 
+  // The code changes the session once more: the browser would be left two tokens behind if no answer came.
+  it('writes them for the one that sends the code, which has nothing long typed in it', async () => {
+    answer(200, GRANT);
+    const response = await visit({ libox_access: OLD, libox_refresh: 'refresh' }, '/ingresar/codigo?volver=/organizadores', { 'next-action': 'a1' });
+    expect(response.headers.getSetCookie()).toHaveLength(2);
+  });
+
   it('gives the service no token that does not fit in a header', async () => {
     answer(200, GRANT);
     await visit({ libox_access: '%C5%84', libox_refresh: 'refresh' });
@@ -254,6 +263,13 @@ describe('who acts', () => {
     // The token was still good: what is missing is the code.
     refusal(401, 'ERR_AUTH_MFA_REQUIRED');
     await expect(currentPerson()).rejects.toThrow('REDIRECT /ingresar/codigo?volver=');
+  });
+
+  it('can sign in again from a page that does not know who it is', async () => {
+    headersSent['x-libox-renewal'] = 'failed';
+    refusal(401, 'ERR_AUTH_TOKEN_EXPIRED');
+    const page = renderToStaticMarkup(await OrganizersLayout({ children: null, params: Promise.resolve({}) }));
+    expect(page).toMatch(/<a [^>]*href="\/ingresar"[^>]*>Ingresar<\/a>/);
   });
 
   it.each(['\u0144', 'a.b.c\u0144', 'a.b.c\n'])('is nobody with %j in the cookie', async (value) => {
@@ -351,6 +367,16 @@ describe('the code', () => {
     expect(await submitCode(null, typed)).toMatchObject({ message: expect.stringContaining('todavía no tiene un segundo paso') });
   });
 
+  it('does not say that the session is over when it could not be renewed', async () => {
+    headersSent['x-libox-renewal'] = 'failed';
+    refusal(401, 'ERR_AUTH_TOKEN_EXPIRED');
+    expect(await submitCode(null, typed)).toMatchObject({ message: ACCESS_UNKNOWN });
+    // The token was still good, and the code was not.
+    answer(200, FACTORS);
+    refusal(401, 'ERR_AUTH_INVALID_CREDENTIALS');
+    expect(await submitCode(null, typed)).toMatchObject({ message: expect.stringContaining('El código no es correcto') });
+  });
+
   it('starts again when the session is over meanwhile', async () => {
     refusal(401, 'ERR_AUTH_TOKEN_EXPIRED');
     await expect(submitCode(null, typed)).rejects.toThrow('REDIRECT /ingresar?volver=%2Forganizadores%2Frevision');
@@ -416,6 +442,10 @@ describe('the pages to sign in', () => {
   it('asks for the password first', async () => {
     without('ERR_AUTH_TOKEN_EXPIRED');
     await expect(CodePage(asked('//evil.example/x'))).rejects.toThrow(new Error(`REDIRECT /ingresar?${HOME}`));
+
+    // Unless nobody can tell.
+    headersSent['x-libox-renewal'] = 'failed';
+    expect((await CodePage(asked('/organizadores/c1'))).props).toMatchObject({ back: '/organizadores/c1' });
   });
 });
 

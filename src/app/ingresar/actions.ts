@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation';
 import { closeSession, fetchFactors, requestSession, sendCode, WRONG_CREDENTIALS } from '@/lib/auth';
 import type { Failure } from '@/lib/organizers/api';
-import { refuseOutsideLocal, text } from '@/lib/organizers/local';
+import { orUnknown, refuseOutsideLocal, text } from '@/lib/organizers/local';
 import { accessToken, forgetSession, saveSession } from '@/lib/session';
 import { RETURN_FIELD, returnPath, SIGN_IN_PATH, signInPage } from '@/lib/sign-in';
 
@@ -33,7 +33,8 @@ export async function submitCode(previous: CodeState, formData: FormData): Promi
   await refuseOutsideLocal();
   const back = backOf(formData);
   const says = (message: string) => ({ message, turn: turnAfter(previous) });
-  const refused = ({ code, status, message }: Failure) => {
+  const refused = async (failure: Failure) => {
+    const { code, status, message } = await orUnknown(failure);
     if (code === WRONG_CREDENTIALS) return says('El código no es correcto o ya venció. Escribe el que ves ahora.');
     if (status === 401) redirect(signInPage(back));
     return says(message);
