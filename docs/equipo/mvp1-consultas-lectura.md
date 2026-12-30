@@ -24,7 +24,8 @@ y sin confirmar ([diseño](../superpowers/specs/2026-12-28-mvp1-cola-personal-de
 
 **Quién organiza.** Diego decidió el 29/12/2026 que lo público enseña el nombre comercial. Lo da otra función,
 `read_public_raffle_organizer`, que se lee junto al catálogo y al detalle. Nunca trae el nombre legal: si no hay
-comercial, la página no dice quién organiza. La base la está verificando. El nivel del organizador sigue sin salir.
+comercial, la página no dice quién organiza. La base la tiene verificada desde ese día, a falta de que Diego la
+confirme. El nivel del organizador sigue sin salir.
 
 Medido el 27/12/2026 sobre `esquema_mvp1_t2.sql`, antes de las funciones, en PostgreSQL 17. «V22» es el contrato OpenAPI, y
 «L3» y «PRD», la V27 y la V28 de rev12. Están fuera del repositorio.
