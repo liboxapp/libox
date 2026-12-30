@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { CodeForm } from '@/components/sign-in/code-form';
-import { CODE_NEEDED, fetchSession, fetchTestAccounts } from '@/lib/auth';
-import { refuseOutsideLocal } from '@/lib/organizers/local';
+import { CODE_NEEDED, fetchTestAccounts } from '@/lib/auth';
+import { loadSession, refuseOutsideLocal } from '@/lib/organizers/local';
 import { returnPath, signInPage } from '@/lib/sign-in';
 
 export const metadata: Metadata = { title: 'Código de verificación' };
@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: 'Código de verificación' };
 export default async function CodePage({ searchParams }: PageProps<'/ingresar/codigo'>) {
   await refuseOutsideLocal();
   const back = returnPath((await searchParams).volver?.toString() ?? '');
-  const [session, accounts] = await Promise.all([fetchSession(), fetchTestAccounts()]);
+  const [session, accounts] = await Promise.all([loadSession(), fetchTestAccounts()]);
   if (session.ok) redirect(back);
   if (session.status === 401 && session.code !== CODE_NEEDED) redirect(signInPage(back));
   return <CodeForm back={back} testCode={accounts.ok ? accounts.data.code : null} />;

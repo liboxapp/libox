@@ -149,6 +149,8 @@ Son `read_raffle_management`, `read_client_raffles` y `read_prize_valuation`. Si
 | `getRaffleTerms` admite 2.000 caracteres; el servicio acepta bases de hasta 32 KiB | Diego y el abogado |
 | **Nombre legal del organizador.** El público es el comercial (Diego, 29/12/2026), y el alta lo guarda en `trade_name`. Nada pide el legal, así que `legal_name` recibe el mismo texto | Diego: alta |
 | Si entra un cobro y no se emite boleto, el motivo solo lo da la respuesta: `payments` no tiene dónde guardarlo | Diego: base |
+| V22 no dice quién ha entrado: las pantallas lo leen de `GET /auth/session`, que no está en el contrato | Diego: contrato |
+| V22 y L3 no prevén que el proveedor de acceso no responda: el servicio da 503 `ERR_AUTH_UNAVAILABLE` | Diego: contrato |
 | No hay índice de `prize_valuations` por premio ni de `raffles` por estado de revisión | Diego: base |
 
 ## Cómo se sabrá que están bien

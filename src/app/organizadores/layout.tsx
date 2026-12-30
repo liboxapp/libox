@@ -4,7 +4,9 @@ import { LiboxLogo } from '@/components/libox-logo';
 import { LocalNotice } from '@/components/local-notice';
 import { ShownActorProvider } from '@/components/organizers/shown-actor';
 import { SignedIn } from '@/components/organizers/signed-in';
+import { buttonVariants } from '@/components/ui/button';
 import { currentPerson, SECTION_PATH } from '@/lib/organizers/local';
+import { SIGN_IN_PATH } from '@/lib/sign-in';
 
 /* A plain title here would leave the pages below without the template of the root layout. */
 export const metadata: Metadata = {
@@ -30,7 +32,13 @@ export default async function OrganizersLayout({ children }: LayoutProps<'/organ
           >
             <LiboxLogo />
           </Link>
-          {current.ok && <SignedIn person={current.data.person} />}
+          {current.ok ? (
+            <SignedIn person={current.data.person} />
+          ) : (
+            <Link href={SIGN_IN_PATH} className={buttonVariants({ variant: 'outline' })}>
+              Ingresar
+            </Link>
+          )}
         </div>
       </header>
       {/*

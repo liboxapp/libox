@@ -8,6 +8,14 @@ const signInForm = (page: Page) => page.getByRole('heading', { name: 'Ingresa a 
 const alert = (page: Page) => page.getByRole('main').getByRole('alert');
 const accessOf = async (page: Page) => (await page.context().cookies()).find(({ name }) => name === 'libox_access');
 
+/** The same answer twice is another notice: a screen reader says nothing of one that does not change. */
+async function sayAgain(page: Page, act: () => Promise<void>) {
+  const said = await alert(page).textContent();
+  await alert(page).evaluate((notice) => notice.setAttribute('data-said', ''));
+  await act();
+  await expect(page.getByRole('main').locator('[role=alert]:not([data-said])')).toHaveText(said!);
+}
+
 /** Whoever has the token is in: the service, asked without a browser. */
 const api = (page: Page, method: 'get' | 'post', path: string, token: string, data?: object) =>
   page.request[method](`${process.env.LIBOX_E2E_API_URL}/api/v2/auth${path}`, { headers: { Authorization: `Bearer ${token}` }, data });
@@ -59,6 +67,10 @@ test('a wrong password says so, and keeps the address', async ({ page }) => {
   await page.keyboard.press('Enter');
 
   await expect(alert(page)).toHaveText('El correo o la contraseña no son correctos.');
+  await sayAgain(page, async () => {
+    await page.getByLabel('Contraseña').fill('otra más');
+    await page.keyboard.press('Enter');
+  });
   await expect(page.getByLabel('Correo')).toHaveValue(LUIS.email);
   await expect(page.getByLabel('Contraseña')).toHaveValue('');
   await page.goto('/organizadores');
@@ -81,6 +93,10 @@ test('the staff gets nowhere with the password alone', async ({ page }) => {
   await code.fill('000 000');
   await page.getByRole('button', { name: 'Confirmar' }).click();
   await expect(alert(page)).toContainText('El código no es correcto');
+  await sayAgain(page, async () => {
+    await code.fill('000 001');
+    await page.getByRole('button', { name: 'Confirmar' }).click();
+  });
   await code.fill(`${CODE.slice(0, 3)} ${CODE.slice(3)}`);
   await page.getByRole('button', { name: 'Confirmar' }).click();
   await expect(currentActor(page)).toHaveText(CARMEN.label);
