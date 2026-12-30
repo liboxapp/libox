@@ -91,6 +91,7 @@ func (f *fakeService) Verified(_ context.Context, ids []string) (map[string]bool
 
 // testAPI is the handler over a fake service, with its log at hand.
 type testAPI struct {
+	auth    *fakeAuth
 	service *fakeService
 	raffles *fakeRaffles
 	handler http.Handler
@@ -99,22 +100,22 @@ type testAPI struct {
 
 func newTestAPI() *testAPI {
 	subrole := "ADMIN_COMPLIANCE"
-	fixtures := localenv.Fixtures{People: []localenv.Person{
-		{ID: ownerID, Name: "Rosa Quispe", Role: "Titular"},
-		{ID: staffID, Name: "Carmen Salas", Role: "Cumplimiento", Subrole: &subrole},
+	fixtures := localenv.Fixtures{TestPassword: "test-password", TestCode: "123456", People: []localenv.Person{
+		{ID: ownerID, Name: "Rosa Quispe", Email: "rosa@libox.test", Role: "Titular"},
+		{ID: staffID, Name: "Carmen Salas", Email: "carmen@libox.test", Role: "Cumplimiento", Subrole: &subrole},
 	}}
-	api := &testAPI{service: &fakeService{}, raffles: &fakeRaffles{}, log: &bytes.Buffer{}}
-	api.handler = New(api.service, api.raffles, fixtures, slog.New(slog.NewJSONHandler(api.log, nil)))
+	api := &testAPI{auth: &fakeAuth{}, service: &fakeService{}, raffles: &fakeRaffles{}, log: &bytes.Buffer{}}
+	api.handler = New(api.auth, api.service, api.raffles, fixtures, slog.New(slog.NewJSONHandler(api.log, nil)))
 	return api
 }
 
-// do sends a request with a fixed trace id. An empty actor sends no actor header.
+// do sends a request with a fixed trace id. The fake takes the id of the actor as their token.
 func (api *testAPI) do(method, path, actor, body string) *httptest.ResponseRecorder {
 	request := httptest.NewRequest(method, path, strings.NewReader(body))
 	request.Host = "127.0.0.1:8080"
 	request.Header.Set("X-Trace-Id", traceID)
 	if actor != "" {
-		request.Header.Set("X-Libox-Local-Actor", actor)
+		request.Header.Set("Authorization", "Bearer "+actor)
 	}
 	response := httptest.NewRecorder()
 	api.handler.ServeHTTP(response, request)
@@ -318,34 +319,11 @@ func TestVerifyIdentity(t *testing.T) {
 	}
 }
 
-func TestPeopleNeedsNoActorAndHidesTheSubrole(t *testing.T) {
-	api := newTestAPI()
-	assertJSON(t, api.do("GET", "/api/v2/local/people", "", ""), http.StatusOK, `{"people": [
-		{"id": "`+ownerID+`", "name": "Rosa Quispe", "role": "Titular", "verified": true, "staff": false},
-		{"id": "`+staffID+`", "name": "Carmen Salas", "role": "Cumplimiento", "verified": false, "staff": true}
-	]}`)
-	assertCalls(t, api.service, call{"Verified", clients.Actor{}, []string{ownerID, staffID}})
-}
-
-func TestActorMustBeOneOfTheFixtures(t *testing.T) {
-	routes := []struct{ method, path string }{
-		{"GET", "/api/v2/clients"},
-		{"POST", "/api/v2/clients"},
-		{"GET", clientURL},
-		{"POST", clientURL + "/kyb"},
-		{"POST", clientURL + "/kyb/decisions"},
-		{"POST", clientURL + "/activation"},
-		{"POST", "/api/v2/local/identity-verifications"},
-	}
-	for _, route := range routes {
-		for _, actor := range []string{"", "rosa", "a1000000-0000-4000-8000-000000000099"} {
-			t.Run(route.method+" "+route.path+" as "+actor, func(t *testing.T) {
-				api := newTestAPI()
-				assertError(t, api.do(route.method, route.path, actor, "{}"), http.StatusUnauthorized, "ERR_AUTH_INVALID_CREDENTIALS")
-				assertCalls(t, api.service)
-			})
-		}
-	}
+func TestPeopleAreTheAccountsToSignInWith(t *testing.T) {
+	assertJSON(t, newTestAPI().do("GET", "/api/v2/local/people", "", ""), http.StatusOK, `{"people": [
+		{"name": "Rosa Quispe", "role": "Titular", "email": "rosa@libox.test", "staff": false},
+		{"name": "Carmen Salas", "role": "Cumplimiento", "email": "carmen@libox.test", "staff": true}
+	], "password": "test-password", "code": "123456"}`)
 }
 
 func TestInvalidBodiesAreRejectedBeforeTheService(t *testing.T) {

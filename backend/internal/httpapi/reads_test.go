@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/liboxapp/libox/backend/internal/auth"
 	"github.com/liboxapp/libox/backend/internal/raffles"
 )
 
@@ -154,14 +155,14 @@ func TestTheQueueGoesByPositions(t *testing.T) {
 
 func TestTheQueueNeedsAnActor(t *testing.T) {
 	api := newTestAPI()
-	assertError(t, api.do("GET", queueURL, "", ""), http.StatusUnauthorized, codeInvalidCredentials)
+	assertError(t, api.do("GET", queueURL, "", ""), http.StatusUnauthorized, auth.CodeExpired)
 	assertRaffleCalls(t, api)
 }
 
 func TestReadsNeedAnActorAndAnID(t *testing.T) {
 	for _, path := range []string{"/raffles/x/management", "/valuations/x", "/clients/x/raffles"} {
 		api := newTestAPI()
-		assertError(t, api.do("GET", "/api/v2"+path, "", ""), http.StatusUnauthorized, codeInvalidCredentials)
+		assertError(t, api.do("GET", "/api/v2"+path, "", ""), http.StatusUnauthorized, auth.CodeExpired)
 		assertError(t, api.do("GET", "/api/v2"+path, ownerID, ""), http.StatusNotFound, codeNotFound)
 		if len(api.raffles.calls) != 0 {
 			t.Errorf("%s reached the service: %+v", path, api.raffles.calls)

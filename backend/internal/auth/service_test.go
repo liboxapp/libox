@@ -205,28 +205,25 @@ func TestAProviderInTrouble(t *testing.T) {
 func TestAuthenticate(t *testing.T) {
 	w := newWorld(t)
 	grant := w.signIn("rosa@libox.test")
-	actor, err := w.service.Authenticate(context.Background(), testTrace, grant.AccessToken, false)
+	actor, err := w.service.Authenticate(context.Background(), testTrace, grant.AccessToken)
 	if err != nil || actor != (store.Actor{ID: testSubject}) {
 		t.Fatalf("Authenticate = %+v, %v", actor, err)
 	}
-	if _, err := w.service.Authenticate(context.Background(), testTrace, grant.AccessToken, true); err != nil {
-		t.Fatal(err)
-	}
-	w.wantCalls("two requests", "check aal1", "check aal1 passive")
+	w.wantCalls("a request", "check aal1")
 
 	for name, token := range map[string]string{"none": "", "refresh token": grant.RefreshToken, "garbage": "a.b.c"} {
-		_, err := w.service.Authenticate(context.Background(), testTrace, token, false)
+		_, err := w.service.Authenticate(context.Background(), testTrace, token)
 		wantCode(t, name, err, CodeExpired)
 	}
 	w.clock.now = testNow.Add(15 * time.Minute)
-	_, err = w.service.Authenticate(context.Background(), testTrace, grant.AccessToken, false)
+	_, err = w.service.Authenticate(context.Background(), testTrace, grant.AccessToken)
 	wantCode(t, "expired", err, CodeExpired)
 }
 
 func TestStaffNeedTheCode(t *testing.T) {
 	w := newWorld(t)
 	grant := w.signIn("carmen@libox.test")
-	_, err := w.service.Authenticate(context.Background(), testTrace, grant.AccessToken, false)
+	_, err := w.service.Authenticate(context.Background(), testTrace, grant.AccessToken)
 	wantCode(t, "with the password only", err, CodeCodeRequired)
 
 	factors, err := w.service.Factors(context.Background(), testTrace, grant.AccessToken)
@@ -242,7 +239,7 @@ func TestStaffNeedTheCode(t *testing.T) {
 	if err != nil || raised.Token.AAL != AAL2 || raised.Token.SessionID != grant.Token.SessionID {
 		t.Fatalf("VerifyCode = %+v, %v", raised, err)
 	}
-	actor, err := w.service.Authenticate(context.Background(), testTrace, raised.AccessToken, false)
+	actor, err := w.service.Authenticate(context.Background(), testTrace, raised.AccessToken)
 	if err != nil || actor != (store.Actor{ID: staffSubject, Subrole: "ADMIN_COMPLIANCE"}) {
 		t.Errorf("Authenticate = %+v, %v", actor, err)
 	}
@@ -333,7 +330,7 @@ func TestSignOut(t *testing.T) {
 	if w.signedOut.Load() != 1 {
 		t.Error("the provider keeps the session")
 	}
-	_, err := w.service.Authenticate(context.Background(), testTrace, grant.AccessToken, false)
+	_, err := w.service.Authenticate(context.Background(), testTrace, grant.AccessToken)
 	wantCode(t, "a good token of a closed session", err, CodeExpired)
 	_, err = w.service.Refresh(context.Background(), testTrace, grant.RefreshToken, "")
 	wantCode(t, "renewal afterwards", err, CodeExpired)

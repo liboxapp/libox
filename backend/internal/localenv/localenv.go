@@ -49,7 +49,7 @@ type ProviderConfig struct {
 const AuthIssuer = "https://auth.libox.test"
 
 // Load refuses to configure the service unless LIBOX_ENV is local and it listens on loopback:
-// anyone who reaches it can act as any of the fixtures' people.
+// the password of the fixtures' people is public, so anyone who reaches it can sign in as them.
 func Load(getenv func(string) string) (Config, error) {
 	if getenv("LIBOX_ENV") != "local" {
 		return Config{}, errNotLocal

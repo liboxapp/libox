@@ -77,9 +77,10 @@ func (s *Service) SignIn(ctx context.Context, trace, email, password string) (Gr
 	return grant, nil
 }
 
-// Authenticate tells who sends a request. A passive one does not count as activity.
-func (s *Service) Authenticate(ctx context.Context, trace, access string, passive bool) (store.Actor, error) {
-	session, _, err := s.session(ctx, trace, access, passive)
+// Authenticate tells who sends a request, and counts it as activity. The contract has a passive
+// request, the one that asks how an order goes; this service does not serve it yet.
+func (s *Service) Authenticate(ctx context.Context, trace, access string) (store.Actor, error) {
+	session, err := s.session(ctx, trace, access)
 	if err != nil {
 		return store.Actor{}, err
 	}
@@ -91,7 +92,7 @@ func (s *Service) Authenticate(ctx context.Context, trace, access string, passiv
 
 // Factors are the second factors of whoever sends the request. The code may still be missing.
 func (s *Service) Factors(ctx context.Context, trace, access string) ([]Factor, error) {
-	if _, _, err := s.session(ctx, trace, access, false); err != nil {
+	if _, err := s.session(ctx, trace, access); err != nil {
 		return nil, err
 	}
 	return s.provider.factors(ctx, access)
@@ -99,7 +100,7 @@ func (s *Service) Factors(ctx context.Context, trace, access string) ([]Factor, 
 
 // VerifyCode raises the session with a second factor.
 func (s *Service) VerifyCode(ctx context.Context, trace, access, factorID, code string) (Grant, error) {
-	if _, _, err := s.session(ctx, trace, access, false); err != nil {
+	if _, err := s.session(ctx, trace, access); err != nil {
 		return Grant{}, err
 	}
 	grant, err := s.granted(ctx)(s.provider.verifyCode(ctx, access, factorID, code))
@@ -151,13 +152,12 @@ func (s *Service) SignOut(ctx context.Context, trace, access string) error {
 	return nil
 }
 
-func (s *Service) session(ctx context.Context, trace, access string, passive bool) (Session, Token, error) {
+func (s *Service) session(ctx context.Context, trace, access string) (Session, error) {
 	token, err := s.verifier.Verify(ctx, access)
 	if err != nil {
-		return Session{}, Token{}, coded(err)
+		return Session{}, coded(err)
 	}
-	session, err := s.sessions.Check(ctx, trace, token, passive)
-	return session, token, err
+	return s.sessions.Check(ctx, trace, token, false)
 }
 
 // granted reads the token that the provider just signed.

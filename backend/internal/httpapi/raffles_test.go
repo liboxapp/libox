@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/liboxapp/libox/backend/internal/auth"
 	"github.com/liboxapp/libox/backend/internal/raffles"
 )
 
@@ -240,7 +241,7 @@ func (api *testAPI) order(key, body string) *httptest.ResponseRecorder {
 	request := httptest.NewRequest("POST", "/api/v2/orders", strings.NewReader(body))
 	request.Host = "127.0.0.1:8080"
 	request.Header.Set("X-Trace-Id", traceID)
-	request.Header.Set("X-Libox-Local-Actor", ownerID)
+	request.Header.Set("Authorization", "Bearer "+ownerID)
 	if key != "" {
 		request.Header.Set("Idempotency-Key", key)
 	}
@@ -399,7 +400,7 @@ func TestRafflePathsNeedAnActorAndAnID(t *testing.T) {
 		"/raffles/x/valuation-gate/decisions", "/raffles/x/legal-gate/decisions", "/raffles/x/moderation/decisions", "/legal/acceptances", "/orders",
 		"/local/orders/x/payments", "/local/orders/x/payment-checks", "/local/payment-approvals"} {
 		api := newTestAPI()
-		assertError(t, api.do("POST", "/api/v2"+path, "", `{}`), http.StatusUnauthorized, codeInvalidCredentials)
+		assertError(t, api.do("POST", "/api/v2"+path, "", `{}`), http.StatusUnauthorized, auth.CodeExpired)
 		if strings.Contains(path, "/x/") {
 			assertError(t, api.do("POST", "/api/v2"+path, ownerID, `{}`), http.StatusNotFound, codeNotFound)
 		}

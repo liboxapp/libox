@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/liboxapp/libox/backend/internal/auth"
 	"github.com/liboxapp/libox/backend/internal/raffles"
 )
 
@@ -196,7 +197,7 @@ func TestACatalogWithoutDocumentsIsAnAlarm(t *testing.T) {
 func TestWhatIsNotPublicNeedsAnActor(t *testing.T) {
 	for _, path := range []string{ordersURL, "/api/v2/me/orders/x", ticketsURL, gateURL + "?action=IDENTITY_VERIFICATION"} {
 		api := newTestAPI()
-		assertError(t, api.do("GET", path, "", ""), http.StatusUnauthorized, codeInvalidCredentials)
+		assertError(t, api.do("GET", path, "", ""), http.StatusUnauthorized, auth.CodeExpired)
 		assertRaffleCalls(t, api)
 	}
 	assertError(t, newTestAPI().do("GET", "/api/v2/me/orders/x", ownerID, ""), http.StatusNotFound, codeNotFound)
