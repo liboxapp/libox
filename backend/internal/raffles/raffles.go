@@ -410,6 +410,9 @@ type Service interface {
 	// Publish freezes the terms and publishes, or does neither. Without terms it only asks to publish.
 	Publish(ctx context.Context, actor Actor, traceID, raffleID string, terms *Terms, reason string) (Moved, error)
 	Order(ctx context.Context, actor Actor, traceID string, request OrderRequest) (Order, error)
+	// RegisterPayment opens no payment that would give no tickets.
 	RegisterPayment(ctx context.Context, actor Actor, orderID string) (Payment, error)
+	// CheckPayment fails if paying the order now would give no tickets. It charges and writes nothing.
+	CheckPayment(ctx context.Context, actor Actor, orderID string) error
 	ApprovePayment(ctx context.Context, traceID string, notice Notice) (Settlement, error)
 }

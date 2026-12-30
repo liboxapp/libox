@@ -2,7 +2,7 @@
 title: MVP1 — un sorteo, del borrador al primer boleto pagado
 status: borrador
 tags: [libox, mvp1, sorteos, go, diseno]
-updated: 2026-12-26
+updated: 2026-12-30
 description: Diseño corto del segundo hito de MVP1 - las rutas del servicio Go para los nueve pasos del sorteo, su semilla y su prueba de punta a punta.
 ---
 
@@ -49,6 +49,7 @@ Todas son `POST`. «Actúa» es quien lo tiene permitido en la base: el servicio
 | 8 | `/raffles/{id}/moderation/decisions` | Moderación | `op_raffle_terms_freeze` y puerta `APPROVE_IMMEDIATE`, en una transacción | `decideModeration`, con las bases y el mínimo |
 | 9.1 | `/orders` | Comprador | `op_order_create` | `createOrder` |
 | 9.2 | `/local/orders/{id}/payments` | Comprador | `op_payment_register` | Solo local |
+| 9.2 bis | `/local/orders/{id}/payment-checks` | Comprador | `op_payment_check` | Solo local. Añadida el 30/12/2026: comprueba un cobro ya abierto antes de pagarlo |
 | 9.3 | `/local/payment-approvals` | El sistema | `op_payment_approve` | Solo local: hace de aviso del proveedor |
 
 El paso 1 es el primer hito. El comprador se verifica con `/local/identity-verifications`, que ya existe.

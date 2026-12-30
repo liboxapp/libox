@@ -232,6 +232,12 @@ test('money that comes in while the market is suspended issues no ticket, and sa
 
   setMarket('SUSPENDED_L1');
   try {
+    // Asking first says it before anybody pays.
+    const before = written();
+    const checked = await buyer.post(BUYER, `/local/orders/${order.order_id}/payment-checks`);
+    expect([checked.status, checked.body.error?.code]).toEqual([503, 'ERR_MARKET_SUSPENDED']);
+    expect(written()).toEqual(before);
+
     expect(await buyer.ok(BUYER, '/local/payment-approvals', notice))
       .toMatchObject({ applied: false, rejection_code: 'ERR_MARKET_SUSPENDED', order_id: order.order_id, ticket_ids: [] });
   } finally {

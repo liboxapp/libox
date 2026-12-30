@@ -526,6 +526,8 @@ describe('buying', () => {
     const onSale: [number, unknown] = [200, { status: 'ACTIVE', payment_open: true, ends_at: '2099-12-27T20:00:00Z', tickets_available: 90 }];
     const settled = { applied: true, rejection_code: null, ticket_ids: ['b1', 'b2'] };
     const opened: Order = { ...order, purchase_state: 'PAYMENT_OPEN', payment_reference: 'LOCAL-1' };
+    /** The check of a payment that is open. */
+    const PASSES: [number, unknown] = [200, { order_id: 'o1' }];
     const pay = () => takePurchaseStep('pay', { raffle_id, order_id: 'o1' }, form());
     const written = () => sent().filter(({ body, path }) => body || path.startsWith('/local/'));
 
@@ -542,10 +544,25 @@ describe('buying', () => {
     });
 
     it('goes on with a payment that was already open', async () => {
-      answers(orders(opened), onSale, [200, settled]);
+      answers(orders(opened), onSale, PASSES, [200, settled]);
 
       expect(await pay()).toMatchObject({ ok: true });
-      expect(written()).toMatchObject([{ path: '/local/payment-approvals', body: { provider_reference: 'LOCAL-1' } }]);
+      expect(written()).toMatchObject([
+        { path: '/local/orders/o1/payment-checks', trace: 'trace-of-the-order' },
+        { path: '/local/payment-approvals', body: { provider_reference: 'LOCAL-1' } },
+      ]);
+    });
+
+    it('charges nothing for a payment that would give no tickets any more', async () => {
+      answers(orders(opened), onSale, rejection(422, 'ERR_LIMIT_SELF_IMPOSED'), orders(opened));
+
+      expect(await pay()).toMatchObject({ ok: false, code: 'ERR_LIMIT_SELF_IMPOSED', message: 'No se puede. No se cobró nada.' });
+      expect(written()).toMatchObject([{ path: '/local/orders/o1/payment-checks' }]);
+    });
+
+    it('finds out from the check that the money was in already', async () => {
+      answers(orders(opened), onSale, rejection(409, 'ERR_ORDER_PAYMENT_PENDING'), orders({ ...opened, purchase_state: 'CHARGED_WITHOUT_TICKETS' }));
+      expect(await pay()).toMatchObject({ ok: false, message: expect.stringContaining('No pagues otra vez') });
     });
 
     it.each([
@@ -595,7 +612,7 @@ describe('buying', () => {
       ['CHARGED_WITHOUT_TICKETS', false, 'No pagues otra vez'],
       ['PAYMENT_OPEN', false, 'no se cobrará dos veces'],
     ])('says what the database has when the notice gets no answer: %s', async (purchase_state, ok, message) => {
-      answers(orders(opened), onSale);
+      answers(orders(opened), onSale, PASSES);
       noAnswer();
       then(orders({ ...opened, purchase_state }));
 
@@ -603,7 +620,7 @@ describe('buying', () => {
     });
 
     it('says that it may be paid when nothing can be read either', async () => {
-      answers(orders(opened), onSale);
+      answers(orders(opened), onSale, PASSES);
       noAnswer();
       noAnswer();
 
@@ -621,13 +638,13 @@ describe('buying', () => {
       expect(await pay()).toMatchObject({ ok: false, message: expect.stringContaining('no se cobrará dos veces') });
     });
 
-    it('does not say that nothing was charged while the payment is open', async () => {
-      answers(orders(opened), onSale, rejection(422, 'ERR_PAYMENT_AMOUNT_MISMATCH'), orders(opened));
+    it('does not say that nothing was charged when the notice is refused', async () => {
+      answers(orders(opened), onSale, PASSES, rejection(422, 'ERR_PAYMENT_AMOUNT_MISMATCH'), orders(opened));
       expect((await pay()).message).toBe('No se puede.');
     });
 
     it('does not call money without a ticket a success', async () => {
-      answers(orders(opened), onSale, [200, { applied: false, rejection_code: 'ERR_MARKET_SUSPENDED', ticket_ids: [] }]);
+      answers(orders(opened), onSale, PASSES, [200, { applied: false, rejection_code: 'ERR_MARKET_SUSPENDED', ticket_ids: [] }]);
 
       expect(await pay()).toMatchObject({ ok: false, message: expect.stringContaining('No pagues otra vez'), code: 'ERR_MARKET_SUSPENDED' });
       expect(page()).toHaveLength(1);

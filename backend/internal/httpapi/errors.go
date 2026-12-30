@@ -132,6 +132,11 @@ var rules = map[string]rule{
 	"ERR_ORDER_SELF_PURCHASE":            {http.StatusForbidden, "No puedes comprar boletos de tu propio sorteo."},
 	"ERR_ORDER_INTERNAL_ACCOUNT":         {http.StatusForbidden, "El personal de Libox no puede comprar boletos."},
 
+	// What the prevention rules ask for before this much is spent. The words are the ones of L3 V27, §7.3.
+	"ERR_COMPLIANCE_SOURCE_DECLARATION_REQUIRED":   {http.StatusPreconditionRequired, "Para continuar, necesitamos que declares el origen de los fondos."},
+	"ERR_COMPLIANCE_SOURCE_DOCUMENTATION_REQUIRED": {http.StatusPreconditionRequired, "Para continuar, necesitamos documentación que respalde el origen de los fondos."},
+	"ERR_COMPLIANCE_PRIOR_APPROVAL_REQUIRED":       {http.StatusPreconditionRequired, "Esta operación requiere una revisión previa."},
+
 	// Defects of the system: the code helps whoever reads the report, the message stays generic.
 	"ERR_GUARD_EDGE_DISABLED":     {http.StatusInternalServerError, internalMessage},
 	"ERR_GUARD_UNKNOWN_PREDICATE": {http.StatusInternalServerError, internalMessage},

@@ -2,7 +2,7 @@
 title: MVP1 en local — levantarlo y probarlo
 status: borrador
 tags: [mvp1, desarrollo, pruebas]
-updated: 2026-12-29
+updated: 2026-12-30
 description: Cómo levantar MVP1 en tu máquina, qué pulsar desde el alta de un organizador hasta el primer boleto pagado, qué órdenes lo prueban y qué es simulado.
 ---
 
@@ -92,7 +92,8 @@ comisión del nivel de entrada y tarjeta de crédito como único medio de pago.
 - **Quién actúa:** se elige en una lista, sin contraseña. El servicio solo arranca con
   `LIBOX_ENV=local` y solo escucha en tu máquina.
 - **La verificación de identidad:** el resultado se elige en la pantalla.
-- **El cobro:** no hay proveedor. Una ruta local lo abre y otra hace de aviso de que se cobró.
+- **El cobro:** no hay proveedor. Una ruta local lo abre, otra lo comprueba si ya estaba abierto y otra hace de
+  aviso de que se cobró.
 - **Los documentos legales:** son textos de ensayo, también la plantilla de las bases. `[LEGAL→ABOGADO]`
 - **El cifrado:** las columnas cifradas guardan un byte de prueba. No pongas datos de personas reales.
 

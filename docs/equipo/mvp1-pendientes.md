@@ -2,7 +2,7 @@
 title: MVP1 — qué quedó fuera
 status: borrador
 tags: [mvp1, pendientes]
-updated: 2026-12-29
+updated: 2026-12-30
 description: Lo que MVP1 no hace todavía, qué le falta a cada cosa y de quién depende.
 ---
 
@@ -41,11 +41,13 @@ para que lo use alguien de verdad.
   trae esos dos datos.
 - **Mercado suspendido.** La portada sale vacía y no dice por qué; la página de cada sorteo sí. La página de compra
   no ofrece un pago que no daría boletos.
-- **Cobros que entran sin boletos.** Al abrir un cobro, la base no comprueba lo que comprobará al aprobarlo. El
-  dinero puede entrar sin boletos si, entre reservar y aprobar, se suspende el mercado o cambia el sorteo, si la
-  reserva vence con la venta ya cerrada, o si la persona deja de poder comprar. Esto último pasa hoy con dos
-  reservas de la misma persona, al pagar la segunda. La página lo dice y pide no pagar otra vez; evitarlo es de
-  la base (Diego), y con un proveedor real hará falta un margen antes de que venza la reserva.
+- **Cobros que entran sin boletos.** Desde el 30/12/2026 la base ensaya la compra antes de abrir el cobro: si no
+  daría boletos, no lo abre. Un cobro que ya estaba abierto se comprueba otra vez antes de cobrarlo. El dinero
+  todavía puede entrar sin boletos en dos casos, y la página lo dice y pide no pagar otra vez:
+  - Algo cambia entre abrir el cobro y aprobarlo: el mercado, el sorteo, la persona, o la reserva, que vence con la
+    venta ya cerrada. Con un proveedor real hará falta un margen antes de ese vencimiento.
+  - La misma persona abre dos cobros a la vez, y los dos juntos pasan de un límite. Cada comprobación cuenta lo ya
+    pagado, no lo que está por cobrarse. Lo decide Diego.
 - **Los tres sellos de la portada** afirman cosas que hoy no se comprueban: la prueba criptográfica de cada
   sorteo, el RUC activo y las pasarelas reguladas. El texto es de Adrián `[LEGAL→ABOGADO]`.
 - **Un corte de conexión al verificar la identidad, en el alta, en cualquier paso de la ficha del organizador o al

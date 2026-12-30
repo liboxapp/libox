@@ -191,6 +191,14 @@ func (p *Postgres) RegisterPayment(ctx context.Context, actor Actor, orderID str
 	return payment, err
 }
 
+// CheckPayment implements Service.
+func (p *Postgres) CheckPayment(ctx context.Context, actor Actor, orderID string) error {
+	return p.InTx(ctx, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `SELECT op_payment_check($1, $2)`, actor.ID, orderID)
+		return err
+	})
+}
+
 // ApprovePayment implements Service. The money is in already, so it goes on even if whoever sent the
 // notice does not wait for the answer.
 func (p *Postgres) ApprovePayment(ctx context.Context, traceID string, notice Notice) (Settlement, error) {
