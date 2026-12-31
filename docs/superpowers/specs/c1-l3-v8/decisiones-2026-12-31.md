@@ -84,8 +84,9 @@ DA-G95 no menciona otras dos cosas:
 1. **El código de hoy no se puede desplegar.** El servicio Go se niega a arrancar fuera de una máquina
    local, y las páginas privadas responden 404 fuera de ella. Es a propósito:
    [esto falta](../../../equipo/mvp1-pendientes.md).
-2. **El modo local tiene que apagarse en Render.** Solo miraba si estaba en Vercel, y decide además si
-   las cookies de la sesión llevan `Secure`. Se corrige en un PR aparte.
+2. **El modo local, apagado también en Render.** Solo miraba si estaba en Vercel, y decide además si
+   las cookies de la sesión llevan `Secure`. Hecho el mismo día en
+   [liboxapp/libox#88](https://github.com/liboxapp/libox/pull/88).
 3. **Quién puede llamar a la API.** Un [servicio privado](https://render.com/docs/private-services) no
    recibe tráfico de internet, pero el aviso de cobro de Mercado Pago necesita una entrada pública, y la
    futura aplicación nativa, también.
