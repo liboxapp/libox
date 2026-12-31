@@ -8,7 +8,7 @@ import { rafflePage } from '@/lib/organizers/copy';
 import { DRAFT_FIELDS, type DraftFields } from '@/lib/organizers/raffle-draft';
 import { MAYBE_CREATED } from '@/lib/raffles/raffle';
 import { cn } from '@/lib/utils';
-import { controlClass, Field, MoneyField, Notice, SubmitButton, TextField } from './form-parts';
+import { controlClass, Field, MoneyField, Notice, SubmitButton, TextField, Unwrapped } from './form-parts';
 import { ShownActorField } from './shown-actor';
 
 /** Once the raffle exists, its own page takes over. */
@@ -78,7 +78,7 @@ export function RaffleForm({ organizer, saleEnd }: { organizer: string; saleEnd:
           label="Fin de la venta"
           hint="Hora de Lima. Entre un día y 30 días, contados desde que se publica."
           defaultValue={typed.ends_at ?? saleEnd}
-          className="h-11 sm:w-64"
+          className="h-[2.75rem] sm:w-64"
         />
         <Choice
           name="unclaimed_route"
@@ -132,7 +132,7 @@ function Choice({
   const id = useId();
   return (
     <Field id={id} label={label}>
-      <div className="relative">
+      <Unwrapped>
         <select
           // React resets the form after sending it, and a select would go back to its first default.
           key={defaultValue}
@@ -151,7 +151,7 @@ function Choice({
           aria-hidden="true"
           className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground"
         />
-      </div>
+      </Unwrapped>
     </Field>
   );
 }

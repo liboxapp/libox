@@ -39,9 +39,9 @@ export function PublicRaffle({ raffle, now }: { raffle: PublishedRaffle; now: Da
               </>
             }
           >
-            <p className="flex items-baseline justify-between gap-4">
-              <span className="text-secondary-foreground">Precio del boleto</span>
-              <span className="text-money tabular-nums">{solesOf(raffle.ticket_price)}</span>
+            <p className="flex flex-wrap items-baseline gap-x-4">
+              <span className="grow basis-[6.5rem] text-secondary-foreground">Precio del boleto</span>
+              <span className="ml-auto text-right text-money tabular-nums">{solesOf(raffle.ticket_price)}</span>
             </p>
             <TicketsSold sold={raffle.tickets_sold} total={raffle.total_tickets} />
             {notForSale && <p className="text-secondary-foreground">{notForSale}</p>}

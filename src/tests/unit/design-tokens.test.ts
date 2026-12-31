@@ -202,6 +202,7 @@ describe('the stylesheet says nothing else', () => {
       'color: var(--foreground)',
       'font-size: var(--text-body)',
       'line-height: var(--text-body--line-height)',
+      'overflow-wrap: anywhere',
       'background: var(--state-brand-bg)',
       'color: var(--ink-primary)',
     ]);

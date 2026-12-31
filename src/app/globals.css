@@ -138,6 +138,12 @@
   --text-probability--line-height: 1.5rem;
   --text-probability--font-weight: 700;
 
+  /*
+   * The step of 4px. On a narrow screen it does not grow when the text is enlarged: margins at double
+   * size would leave no room for what is typed in a field.
+   */
+  --spacing: min(0.25rem, max(4px, 1.25vw));
+
   --font-*: initial;
   --font-weight-*: initial;
   --font-weight-normal: 400;
@@ -260,6 +266,8 @@
     color: var(--foreground);
     font-size: var(--text-body);
     line-height: var(--text-body--line-height);
+    /* With the text enlarged, a long word would push the page sideways (WCAG 1.4.4 and 1.4.10). */
+    overflow-wrap: anywhere;
   }
 
   ::selection {

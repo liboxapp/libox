@@ -75,12 +75,12 @@ function RaffleTicket({ raffle }: { raffle: CatalogRaffle }) {
           <p className="-mt-3 text-caption text-muted-foreground wrap-anywhere">Lo organiza {raffle.organizer.display_name}</p>
         )}
         <TicketsSold sold={raffle.tickets_sold} total={raffle.total_tickets} />
-        <dl className="mt-auto flex items-end justify-between gap-4">
+        <dl className="mt-auto flex flex-wrap items-end gap-x-4 gap-y-2">
           <div>
             <dt className="text-caption text-muted-foreground">Boleto</dt>
             <dd className="text-money tabular-nums">{solesOf(raffle.ticket_price)}</dd>
           </div>
-          <div className="text-right text-caption">
+          <div className="grow basis-[6.5rem] text-right text-caption">
             <dt className="text-muted-foreground">Cierra</dt>
             <dd className="font-medium">{limaDateTime(raffle.ends_at)}</dd>
           </div>

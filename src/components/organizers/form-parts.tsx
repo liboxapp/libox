@@ -25,7 +25,8 @@ export function Field({
   children: ReactNode;
 }) {
   return (
-    <div className="grid gap-1.5">
+    // Without this column, the widest control would set how narrow the page can be.
+    <div className="grid grid-cols-1 gap-1.5">
       <label htmlFor={id} className="text-caption font-medium">
         {label}
       </label>
@@ -35,6 +36,18 @@ export function Field({
           {hint}
         </p>
       )}
+    </div>
+  );
+}
+
+/**
+ * For what cannot wrap its text, a date or a select. With the text enlarged, it is this that scrolls and
+ * not the page, and nothing is cut. The padding is for the ring of the focus.
+ */
+export function Unwrapped({ children }: { children: ReactNode }) {
+  return (
+    <div className="-m-1 overflow-x-auto p-1">
+      <div className="relative min-w-max">{children}</div>
     </div>
   );
 }
@@ -59,12 +72,13 @@ export function TextField({
 }) {
   const id = useId();
   const shared = { id, 'aria-describedby': hint && `${id}-hint`, ...control };
+  const input = <input {...shared} type={type} inputMode={inputMode} autoComplete="off" className={cn(controlClass, className)} />;
   return (
     <Field id={id} label={label} hint={hint}>
       {rows > 1 ? (
         <textarea {...shared} rows={rows} className={cn(controlClass, 'block resize-y')} />
       ) : (
-        <input {...shared} type={type} inputMode={inputMode} autoComplete="off" className={cn(controlClass, className)} />
+        type.startsWith('date') ? <Unwrapped>{input}</Unwrapped> : input
       )}
     </Field>
   );
@@ -89,7 +103,7 @@ export function MoneyField({ label, hint, ...control }: ControlProps) {
           inputMode="decimal"
           autoComplete="off"
           aria-describedby={hint && `${id}-hint`}
-          className={cn(controlClass, 'pl-10 tabular-nums')}
+          className={cn(controlClass, 'pl-[calc(--spacing(4)+1.5rem)] tabular-nums')}
         />
       </div>
     </Field>

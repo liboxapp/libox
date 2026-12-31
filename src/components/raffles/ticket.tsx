@@ -101,11 +101,12 @@ export function RaffleAccounts({ raffle }: { raffle: Raffle }) {
   );
 }
 
+/** The amount goes below when both do not fit on a line: the room of the label grows with the text, for no word to break. */
 function Amount({ label, strong = false, children }: { label: string; strong?: boolean; children: ReactNode }) {
   return (
-    <div className={cn('flex items-baseline justify-between gap-4', strong && 'border-t border-border pt-3 font-bold')}>
-      <dt className={cn(!strong && 'text-secondary-foreground')}>{label}</dt>
-      <dd className="text-right whitespace-nowrap tabular-nums">{children}</dd>
+    <div className={cn('flex flex-wrap items-baseline gap-x-4', strong && 'border-t border-border pt-3 font-bold')}>
+      <dt className={cn('grow basis-[6.5rem]', !strong && 'text-secondary-foreground')}>{label}</dt>
+      <dd className="ml-auto text-right tabular-nums">{children}</dd>
     </div>
   );
 }

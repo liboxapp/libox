@@ -14,7 +14,7 @@ const LOOK: Record<Tone, { icon: typeof Clock; className: string }> = {
 export function StatusBadge({ status, testId }: { status: StatusCopy; testId?: string }) {
   const { icon: Icon, className } = LOOK[status.tone];
   return (
-    <Badge data-testid={testId} className={cn('transition-none [&>svg]:size-3.5!', className)}>
+    <Badge data-testid={testId} className={cn('max-w-full whitespace-normal transition-none [&>svg]:size-3.5! [&>svg]:shrink-0', className)}>
       <Icon aria-hidden="true" />
       {status.text}
     </Badge>

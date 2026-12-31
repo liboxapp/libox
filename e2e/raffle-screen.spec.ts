@@ -757,3 +757,76 @@ test('the raffles of an organizer come by pages, the last ones first', async ({ 
   await page.goto(`/organizadores/${organizer}?sorteos=`);
   await expect(raffles).toHaveCount(20);
 });
+
+test('with the text at double size, these pages fit a narrow phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  const expectToFit = async (heading: string) => {
+    await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible();
+    const over = await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%';
+      return document.documentElement.scrollWidth - document.documentElement.clientWidth;
+    });
+    expect(over, page.url()).toBe(0);
+    // A field that fits is of no use without room for an amount.
+    const cramped = await page.locator('main input[type=text]').evaluateAll((fields: HTMLInputElement[]) =>
+      fields.filter((field) => {
+        const { paddingLeft, paddingRight, fontSize } = getComputedStyle(field);
+        return field.offsetWidth && field.offsetWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) < 3 * parseFloat(fontSize);
+      }).map(({ name }) => name));
+    expect(cramped, page.url()).toEqual([]);
+  };
+
+  await page.goto('/');
+  await expectToFit('Tu próxima oportunidad.');
+  // The header stays on top: taller than this room, it would cover what the page goes to.
+  const header = await page.locator('[data-sticky-header]').evaluate((bar) => ({
+    height: bar.getBoundingClientRect().height, room: parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop),
+  }));
+  expect(header.height).toBeLessThanOrEqual(header.room);
+  await page.goto('/sorteos/sorteo-de-punta-a-punta');
+  await expectToFit('Sorteo de punta a punta');
+
+  await page.goto('/ingresar');
+  await expectToFit('Ingresa a Libox');
+
+  await openAs(page, TOMAS);
+  await expectToFit(ORGANIZER);
+  await page.goto(`/organizadores/${organizer}/sorteos/nuevo`);
+  await expectToFit('Crear sorteo');
+  for (const label of ['Fin de la venta', '¿Ya tienes el premio?']) {
+    const cut = await page.getByLabel(label).evaluate((control: HTMLElement) => {
+      const width = control.offsetWidth;
+      control.style.width = 'max-content';
+      return control.offsetWidth - width;
+    });
+    expect(cut, `${label} is narrower than what it says`).toBeLessThanOrEqual(0);
+  }
+
+  await actAs(page, PATRICIA);
+  await page.goto('/organizadores');
+  await expectToFit('Organizadores');
+  await page.goto('/organizadores/revision');
+  await expectToFit('Sorteos por revisar');
+  await page.getByRole('main').getByRole('listitem').getByRole('link').first().click();
+  await expect(status(page)).toHaveText('En valoración');
+  await expectToFit(await page.getByRole('heading', { level: 1 }).innerText());
+  // A word breaks only when it is longer than a line. Between both sizes, the amount leaves the label less room.
+  for (const size of ['150%', '175%']) {
+    const broken = await page.getByTestId('raffle-accounts').locator('dt').evaluateAll((labels, fontSize) => {
+      document.documentElement.style.fontSize = fontSize;
+      const range = document.createRange();
+      return labels.flatMap(({ firstChild: text }) => [...text!.textContent!.matchAll(/\S+/g)].filter(({ 0: word, index }) => {
+        range.setStart(text!, index);
+        range.setEnd(text!, index + word.length);
+        return range.getClientRects().length > 1;
+      }).map(([word]) => word));
+    }, size);
+    expect(broken, size).toEqual([]);
+  }
+
+  await actAs(page, JULIA);
+  await page.goto('/sorteos/sorteo-de-punta-a-punta');
+  await page.getByRole('link', { name: 'Comprar boletos' }).click();
+  await expect(page).toHaveURL(/comprar$/);
+  await expectToFit(await page.getByRole('heading', { level: 1 }).innerText());
+});

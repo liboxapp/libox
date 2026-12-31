@@ -35,7 +35,7 @@ export default async function OrganizerPage({ params, searchParams }: PageProps<
           <BackToList />
           <h1 className="text-h1 wrap-anywhere">{organizer.display_name}</h1>
         </div>
-        <dl className="grid grid-cols-2 gap-4 lg:grid-cols-1">
+        <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] gap-4 lg:grid-cols-1">
           <div className="grid justify-items-start gap-1">
             <dt className="text-caption text-muted-foreground">Organizador</dt>
             <dd>

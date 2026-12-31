@@ -95,7 +95,8 @@ export function LiboxLogo({
    * own table, and the art is what we reproduce. Flagged for the brand owner.
    * `gap-1` reads tight in the markup because the isotype's 100x100 box already
    * carries its safe area, so the rendered gap lands on the art. Re-measure if
-   * that padding ever changes.
+   * that padding ever changes. The cap height stops growing on a narrow screen where the
+   * isotype does, because of `--spacing`: the proportion stays.
    */
   return (
     // The color goes here and not on the drawing: in high contrast an <svg> keeps a color of its own.
@@ -105,7 +106,7 @@ export function LiboxLogo({
         viewBox="0 0 410.3 100"
         role="img"
         aria-label="Libox"
-        className="h-[0.9rem] w-auto shrink-0 overflow-visible"
+        className="h-[min(0.9rem,4.5vw)] w-auto shrink-0 overflow-visible"
       >
         <path d={WORDMARK_PATH} fill="currentColor" fillRule="evenodd" />
       </svg>
