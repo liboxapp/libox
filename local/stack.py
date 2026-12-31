@@ -82,10 +82,10 @@ class Stack:
         deadline = time.time() + SWEEP_SECONDS
         waiting = False
         while True:
-            owner = self.living_owner()
-            if owner:
-                raise StackError("ya hay una ejecución abierta de «%s» (proceso %d): ciérrala y repite la orden." % (self.profile, owner))
-            if self.container_pid() is None or time.time() >= deadline:
+            leftover = self.container_pid()  # asked once: a second answer may be of another run
+            if is_running(leftover):
+                raise StackError("ya hay una ejecución abierta de «%s» (proceso %d): ciérrala y repite la orden." % (self.profile, leftover))
+            if leftover is None or time.time() >= deadline:
                 break
             if not waiting:
                 say("esperando a que se cierre la ejecución anterior")
@@ -93,7 +93,8 @@ class Stack:
             time.sleep(0.5)
         for port in (self.auth_port, self.api_port, self.web_port):
             self.require_free(port)
-        self.remove_container()
+        if self.remove_container(leftover) is False:
+            raise self.name_taken()
         self.require_free(self.db_port)
 
     @staticmethod
@@ -106,26 +107,30 @@ class Stack:
         found = docker("inspect", "-f", '{{ index .Config.Labels "libox.pid" }}', self.container)
         return int(found.stdout) if found.returncode == 0 and found.stdout.strip().isdigit() else None
 
-    def living_owner(self):
-        """The same process, if it is still running."""
-        pid = self.container_pid()
-        if pid is None:
-            return None
-        command = subprocess.run(["ps", "-p", str(pid), "-o", "command="], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout
-        return pid if "stack.py" in command else None
-
     # --- database -----------------------------------------------------------------------
 
-    def remove_container(self):
-        """Removes the container and its volume, and only if this script created it."""
-        found = docker("inspect", "-f", '{{ index .Config.Labels "libox.modulo" }}', self.container)
+    def name_taken(self):
+        return StackError("otra ejecución de «%s» acaba de empezar: espera a que termine y repite la orden." % self.profile)
+
+    def remove_container(self, owner):
+        """Removes the container of that process and its volume. None if there is none, and False if
+        the name is now of another run.
+
+        One question gives the id and the owner, and the id is what it removes: the name may change
+        hands between two orders."""
+        found = docker("inspect", "-f", '{{ .Id }}|{{ index .Config.Labels "libox.modulo" }}|{{ index .Config.Labels "libox.pid" }}',
+                       self.container)
         if found.returncode != 0:
             if "no such" in found.stderr.lower():
-                return
+                return None
             raise StackError("Docker no responde: " + found.stderr.strip()[:200])
-        if found.stdout.strip() != LABEL.split("=")[1]:
+        container, module, pid = found.stdout.strip().split("|")
+        if module != LABEL.split("=")[1]:
             raise StackError("existe un contenedor %s que no es de este guion: no lo toco." % self.container)
-        self.must(docker("rm", "-f", "-v", self.container), "borrar el contenedor " + self.container)
+        if pid != str(owner or ""):
+            return False
+        self.must(docker("rm", "-f", "-v", container), "borrar el contenedor " + self.container)
+        return True
 
     def start_database(self):
         say("base: PostgreSQL 17 en 127.0.0.1:%d" % self.db_port)
@@ -136,6 +141,8 @@ class Stack:
                      "--shm-size", "512m", "-v", "%s:/met:ro" % MET, "-v", "%s:/v20:ro" % REV12,
                      "-v", "%s:/local:ro" % (ROOT / "local"), "postgres:17")
         if run.returncode != 0:
+            if "already in use by container" in run.stderr:
+                raise self.name_taken()
             raise StackError("no arrancó postgres:17: " + run.stderr.strip()[:300])
         for _ in range(120):
             logs = docker("logs", self.container)
@@ -233,11 +240,10 @@ class Stack:
             for process in reversed(self.processes):
                 stop_group(process)
         finally:
-            # Not if the name went to another run between the checks and the start.
-            if self.container_started and self.container_pid() in (None, os.getpid()):
+            if self.container_started:
                 try:
-                    self.remove_container()
-                    say("contenedor y volumen borrados")
+                    if self.remove_container(os.getpid()):
+                        say("contenedor y volumen borrados")
                 except StackError as error:
                     print("AVISO: puede quedar el contenedor %s: %s" % (self.container, error), file=sys.stderr)
             self.tell_sweeper("done")
@@ -257,9 +263,18 @@ def sweep(profile, owner, lines):
             except (ProcessLookupError, PermissionError):
                 pass
         time.sleep(1)
-    stack = Stack(profile)
-    if stack.container_pid() == owner:
-        stack.remove_container()
+    try:
+        Stack(profile).remove_container(owner)
+    except StackError:
+        pass  # the terminal may be gone; the next run removes it
+
+
+def is_running(pid):
+    """If that process is still a run of this script."""
+    if pid is None:
+        return False
+    command = subprocess.run(["ps", "-p", str(pid), "-o", "command="], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout
+    return "stack.py" in command
 
 
 def stop_group(process):
