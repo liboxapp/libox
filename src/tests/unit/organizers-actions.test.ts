@@ -48,6 +48,8 @@ const form = (fields: Record<string, string>) => {
 
 beforeEach(() => {
   vi.stubEnv('LIBOX_ENV', 'local');
+  vi.stubEnv('RENDER', '');
+  vi.stubEnv('VERCEL', '');
   vi.stubEnv('LIBOX_API_URL', 'http://127.0.0.1:9999');
   vi.stubGlobal('fetch', fetchMock);
   jar.get.mockReturnValue({ value: 'token' });
@@ -77,10 +79,12 @@ describe('outside the local environment', () => {
     await refuses();
 
     vi.stubEnv('LIBOX_ENV', 'local');
-    vi.stubEnv('VERCEL', '1');
-    await refuses();
+    for (const [platform, value] of Object.entries({ RENDER: 'true', VERCEL: '1' })) {
+      vi.stubEnv(platform, value);
+      await refuses();
+      vi.stubEnv(platform, '');
+    }
 
-    vi.stubEnv('VERCEL', '');
     for (const host of ['evil.example:3000', 'localhost.evil.example', '']) {
       request.host = host;
       await refuses();

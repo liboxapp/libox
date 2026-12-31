@@ -59,6 +59,7 @@ const form = (fields: Record<string, string>) => {
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
   vi.stubEnv('LIBOX_ENV', 'local');
+  vi.stubEnv('RENDER', '');
   vi.stubEnv('VERCEL', '');
   vi.stubEnv('LIBOX_API_URL', 'http://127.0.0.1:9999');
   vi.stubGlobal('fetch', fetchMock);
@@ -141,8 +142,12 @@ describe('the proxy', () => {
     expect(passedOn(response, 'cookie')).toBe('libox_refresh=new-refresh; libox_access=new-access');
   });
 
-  it('marks the cookies as secure outside the local environment', async () => {
-    vi.stubEnv('LIBOX_ENV', 'staging');
+  it.each([
+    ['LIBOX_ENV', 'staging'],
+    ['LIBOX_ENV', undefined],
+    ['RENDER', 'true'],
+  ])('marks the cookies as secure outside the local environment: %s=%s', async (name, value) => {
+    vi.stubEnv(name, value);
     answer(200, GRANT);
 
     const response = await visit({ libox_refresh: 'refresh' });

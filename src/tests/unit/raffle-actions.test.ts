@@ -64,6 +64,7 @@ const sent = () => fetchMock.mock.calls.slice(1).map(([url, init]) => {
 
 beforeEach(() => {
   vi.stubEnv('LIBOX_ENV', 'local');
+  vi.stubEnv('RENDER', '');
   vi.stubEnv('VERCEL', '');
   vi.stubEnv('LIBOX_API_URL', 'http://127.0.0.1:9999');
   vi.stubGlobal('fetch', fetchMock);
