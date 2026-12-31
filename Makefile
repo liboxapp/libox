@@ -1,5 +1,5 @@
 # MVP1. The database schema is not in this repository: see local/stack.py.
-.PHONY: local e2e check check-local check-go check-web
+.PHONY: local e2e sandbox-db check check-local check-go check-web
 
 # Database, seed, API and web in the foreground, at http://localhost:3000/organizadores
 local:
@@ -9,10 +9,14 @@ local:
 e2e:
 	@python3 local/stack.py e2e $(ARGS)
 
+# Copies the seeded database to the Supabase project of the test environment: see local/sandbox_db.py.
+sandbox-db:
+	@exec python3 local/sandbox_db.py
+
 check: check-local check-go check-web
 
 check-local:
-	cd local && python3 -m unittest test_stack
+	cd local && python3 -m unittest test_stack test_sandbox_db
 
 check-go:
 	cd backend && go build ./... && go vet ./...
