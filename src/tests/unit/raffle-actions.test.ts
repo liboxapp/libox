@@ -26,7 +26,7 @@ const RAFFLE: Raffle = {
   raffle_id: 'r1', raffle_code: 'LBX-202612-AB12C', raffle_trace_id: 'trace-of-the-raffle', client_id: 'c1', title: 'Sorteo de una bicicleta',
   gross_required: pen('100000'), libox_fee: pen('20000'), client_net: pen('80000'), total_tickets: 100, ticket_price: pen('1000'),
   ends_at: '2027-01-05T23:00:00Z', published_at: null, status: 'DRAFT', affidavit_accepted: false, terms: null, minimum: null,
-  prize: { prize_id: 'p1', title: 'Bicicleta', declared_value: pen('50000') }, valuation_id: null, valuation: null,
+  prize: { prize_id: 'p1', title: 'Bicicleta', description: '', declared_value: pen('50000') }, valuation_id: null, valuation: null,
 };
 const VALUATION: Valuation = { valuation_id: 'v1', band: 'V1', outcome: 'PENDING', deviation_bp: null, approved_value: null, references: [] };
 

@@ -45,7 +45,7 @@ export type Management = {
   client_net: Money;
   ends_at: string;
   published_at: string | null;
-  prize: { prize_id: string; title: string; declared_value: Money };
+  prize: { prize_id: string; title: string; description: string; declared_value: Money };
   valuation_id: string | null;
   affidavit_accepted: boolean;
   /** Byte for byte as they were sent: publishing compares them. */
