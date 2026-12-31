@@ -230,6 +230,7 @@ func TestOnlyWhatEndsASessionSaysThatItIsOver(t *testing.T) {
 		{409, "conflict", CodeUnavailable}, // two renewals at once
 		{401, "", CodeUnavailable},         // what stands before the provider, and not the provider
 		{422, "something_new", CodeUnavailable},
+		{503, "session_not_found", CodeUnavailable}, // in trouble, whatever it says
 	} {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(test.status)
