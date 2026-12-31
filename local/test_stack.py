@@ -20,17 +20,26 @@ def result(code=0, out="", err=""):
 class FakeDocker:
     """Answers like docker for one container and remembers what it was asked."""
 
-    def __init__(self, module="mvp1", pid=None):
-        self.labels = {"libox.modulo": module, "libox.pid": str(pid or "")}
+    def __init__(self, module="mvp1", pid=None, unseen=0, taken=False):
+        self.id, self.labels = "4d60bf3e9882", {"libox.modulo": module, "libox.pid": str(pid or "")}
+        self.unseen = unseen  # times that nobody finds it yet: docker gives the name before the container
+        self.taken = taken  # the name, when the run asks for it
         self.removed = False
 
     def __call__(self, *args):
         if args[0] == "inspect":
-            if self.removed:
+            if self.removed or self.unseen > 0:
+                self.unseen -= 1
                 return result(1, err="Error: No such object")
-            return result(out=next(value for name, value in self.labels.items() if name in args[2]) + "\n")
+            answer = args[2].replace("{{ .Id }}", self.id)
+            for name, value in self.labels.items():
+                answer = answer.replace('{{ index .Config.Labels "%s" }}' % name, value)
+            return result(out=answer + "\n")
+        if args[0] == "run" and self.taken:
+            return result(125, err='Conflict. The container name "/x" is already in use by container "4d60".')
         if args[0] == "rm":
             self.removed = "-v" in args
+            self.removed_by = args[-1]
         return result()
 
 
@@ -56,6 +65,16 @@ class Stop(unittest.TestCase):
             late.stop()
         self.assertFalse(docker.removed)
 
+    def test_leaves_a_container_that_appears_while_it_cleans_up(self):
+        docker = FakeDocker(pid=1, unseen=1)
+        with mock.patch.object(stack, "docker", docker):
+            late = stack.Stack("e2e")
+            late.container_started = True
+            with mock.patch.object(stack, "say") as say:
+                late.stop()
+        self.assertFalse(docker.removed)
+        say.assert_not_called()  # it would seem that the other run lost its database
+
     def test_removes_the_container_when_a_child_already_died(self):
         docker = FakeDocker(pid=os.getpid())
         with mock.patch.object(stack, "docker", docker):
@@ -66,6 +85,7 @@ class Stop(unittest.TestCase):
             running.processes.append(child)
             running.stop()
         self.assertTrue(docker.removed)
+        self.assertEqual(docker.removed_by, docker.id)  # its name may be of another run by then
 
     def test_stops_the_children_of_a_child(self):
         script = "import subprocess, sys; print(subprocess.Popen(['sleep', '60']).pid, flush=True); sys.stdin.read()"
@@ -98,6 +118,11 @@ class Sweep(unittest.TestCase):
         self.sweep(docker)
         self.assertFalse(docker.removed)
 
+    def test_leaves_a_container_of_somebody_else_without_a_trace(self):
+        docker = FakeDocker(module="orga", pid=4242)
+        self.sweep(docker)
+        self.assertFalse(docker.removed)
+
     def test_does_nothing_after_a_run_that_cleaned_up_itself(self):
         docker = FakeDocker(pid=4242)
         self.assertIsNone(self.sweep(docker, "done\n"))
@@ -107,9 +132,8 @@ class Sweep(unittest.TestCase):
 class Preflight(unittest.TestCase):
     def test_leaves_the_container_of_a_run_that_started_while_it_waited(self):
         docker = FakeDocker(pid=4242)
-        owners = iter([None, 77])
         with mock.patch.object(stack, "docker", docker), mock.patch.object(stack, "port_in_use", lambda _: False), \
-                mock.patch.object(stack.Stack, "living_owner", lambda _: next(owners)):
+                mock.patch.object(stack, "is_running", mock.Mock(side_effect=[False, True])):
             with self.assertRaisesRegex(stack.StackError, "ya hay una ejecución abierta"):
                 stack.Stack("up").preflight()
         self.assertFalse(docker.removed)
@@ -134,10 +158,29 @@ class Preflight(unittest.TestCase):
             other.wait()
             other.stdout.close()
 
+    def test_leaves_a_container_that_appears_after_the_check(self):
+        docker = FakeDocker(pid=4242, unseen=1)
+        with self.assertRaisesRegex(stack.StackError, "acaba de empezar"):
+            self.preflight(docker)
+        self.assertFalse(docker.removed)
+
+    def test_says_that_another_run_took_the_name(self):
+        docker = FakeDocker(taken=True)
+        with mock.patch.object(stack, "docker", docker), mock.patch.object(stack.Stack, "start_sweeper"):
+            with self.assertRaisesRegex(stack.StackError, "acaba de empezar"):
+                stack.Stack("e2e").start_database()
+
     def test_removes_a_leftover(self):
-        docker = FakeDocker(pid=999999)
+        # 1: another program has the number now. None: from before the containers said whose they are.
+        for pid in (999999, 1, None):
+            docker = FakeDocker(pid=pid)
+            self.preflight(docker)
+            self.assertTrue(docker.removed)
+
+    def test_starts_when_there_is_nothing_to_remove(self):
+        docker = FakeDocker(unseen=9)
         self.preflight(docker)
-        self.assertTrue(docker.removed)
+        self.assertFalse(docker.removed)
 
     def test_busy_port_removes_nothing(self):
         docker = FakeDocker()
