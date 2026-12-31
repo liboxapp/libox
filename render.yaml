@@ -1,0 +1,22 @@
+# El entorno de pruebas en Render, en el plan gratuito. No es producción: allí la web y la API van en
+# dos servicios. Los pasos para montarlo están en docs/equipo/entorno-de-pruebas.md.
+services:
+  - type: web
+    name: libox-pruebas
+    runtime: docker
+    plan: free
+    region: virginia # junto a la base, que está en Supabase
+    dockerfilePath: ./deploy/sandbox/Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    # Se despliega a mano: cada compilación gasta minutos del plan.
+    autoDeployTrigger: 'off'
+    envVars:
+      - key: LIBOX_ENV
+        value: sandbox
+      # La da `make sandbox-db`. Render la pide al crear el servicio; aquí no se escribe nunca.
+      - key: LIBOX_DATABASE_URL
+        sync: false
+      # La de la puerta. La inventa Render, y se lee en su panel.
+      - key: LIBOX_SANDBOX_PASSWORD
+        generateValue: true
