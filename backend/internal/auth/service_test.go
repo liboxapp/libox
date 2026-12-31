@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/liboxapp/libox/backend/internal/localauth"
@@ -34,6 +35,8 @@ type memory struct {
 	during func() // what else happens while the database works
 	// refuseToClose is the reason to close that the database cannot take.
 	refuseToClose string
+	hangs         string // the reason to close that never gets an answer
+	hiccups       int    // closes that fail before the database is well again
 }
 
 func (m *memory) Open(_ context.Context, trace string, token Token) error {
@@ -65,8 +68,15 @@ func (m *memory) Close(ctx context.Context, trace string, token Token, reason st
 	if m.during != nil {
 		m.during()
 	}
+	if m.hangs == reason {
+		<-ctx.Done()
+	}
 	if ctx.Err() != nil {
 		return ctx.Err()
+	}
+	if m.hiccups > 0 {
+		m.hiccups--
+		return errors.New("connection reset by peer")
 	}
 	if m.refuseToClose == reason {
 		return errors.New("no partition of relation risk_events")
@@ -242,6 +252,20 @@ func TestOnlyWhatEndsASessionSaysThatItIsOver(t *testing.T) {
 	}
 }
 
+func TestASessionThatIsOverNeedsNoSignOut(t *testing.T) {
+	for code, isOver := range map[string]bool{"session_not_found": true, "session_expired": true, "bad_jwt": false, "": false} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusForbidden)
+			fmt.Fprintf(w, `{"error_code": %q}`, code)
+		}))
+		err := (&provider{url: server.URL, client: server.Client()}).signOut(context.Background(), "token")
+		if (err == nil) != isOver {
+			t.Errorf("%q: %v", code, err)
+		}
+		server.Close()
+	}
+}
+
 func TestAuthenticate(t *testing.T) {
 	w := newWorld(t)
 	grant := w.signIn("rosa@libox.test")
@@ -386,7 +410,7 @@ func TestAReuseThatCannotBeRecordedClosesTheSessionAnyway(t *testing.T) {
 	grant := w.used()
 	_, err := w.service.Refresh(context.Background(), testTrace, grant.RefreshToken, grant.AccessToken)
 	wantCode(t, "reuse", err, CodeReuse)
-	w.wantCalls("reuse", "close TOKEN_REUSE", "close LOGOUT")
+	w.wantCalls("reuse", "close TOKEN_REUSE", "close TOKEN_REUSE", "close LOGOUT")
 	if w.sessions.closed[grant.Token.SessionID] != reasonLogout {
 		t.Errorf("closed: %v", w.sessions.closed)
 	}
@@ -394,6 +418,27 @@ func TestAReuseThatCannotBeRecordedClosesTheSessionAnyway(t *testing.T) {
 	if log := w.log.String(); !strings.Contains(log, `"level":"ERROR"`) || !strings.Contains(log, grant.Token.SessionID) || !strings.Contains(log, "risk_events") {
 		t.Errorf("the log does not tell it: %s", log)
 	}
+}
+
+func TestAFailureThatPassesDoesNotLoseTheRecordOfAReuse(t *testing.T) {
+	w := newWorld(t)
+	w.sessions.hiccups = 1
+	grant := w.used()
+	w.service.Refresh(context.Background(), testTrace, grant.RefreshToken, grant.AccessToken)
+	if got := w.sessions.closed[grant.Token.SessionID]; got != reasonReuse {
+		t.Errorf("closed for %q, want %s", got, reasonReuse)
+	}
+}
+
+func TestASlowDatabaseClosesAReusedSessionAnyway(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		slow := &memory{closed: map[string]string{}, hangs: reasonReuse}
+		s := &Service{sessions: slow, logger: slog.New(slog.DiscardHandler)}
+		s.closeReused(t.Context(), testTrace, Token{Subject: testSubject, SessionID: testTrace})
+		if got := slow.closed[testTrace]; got != reasonLogout {
+			t.Errorf("closed for %q, want %s", got, reasonLogout)
+		}
+	})
 }
 
 func TestAReuseClosesTheSessionThoughTheVisitorLeft(t *testing.T) {
@@ -444,6 +489,10 @@ func TestSignOutWithAnOldToken(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.wantCalls("sign out", "close LOGOUT")
+	// The provider takes no old token, so its own session goes on.
+	if !strings.Contains(w.log.String(), "WARN") {
+		t.Errorf("nothing tells that the provider keeps the session: %s", w.log)
+	}
 	wantCode(t, "without a token", w.service.SignOut(context.Background(), testTrace, ""), CodeExpired)
 }
 

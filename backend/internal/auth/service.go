@@ -166,20 +166,25 @@ func (s *Service) check(ctx context.Context, trace, access string, token Token, 
 	return session, err
 }
 
-// closeReused closes a session whose tokens somebody else may have, though the request is gone. Without
-// its risk event if there is no other way: what matters most is that nobody goes on using it.
+// closeReused closes a session whose tokens somebody else may have, though the request is gone. The
+// second try is for a failure that passes. The last one leaves no risk event: what matters most is that
+// nobody goes on using the session.
 func (s *Service) closeReused(ctx context.Context, trace string, token Token) {
+	for _, reason := range []string{reasonReuse, reasonReuse, reasonLogout} {
+		err := s.closeAnyway(ctx, trace, token, reason)
+		if err == nil {
+			return
+		}
+		s.logger.Error("a token was reused and its session was not closed", "trace_id", trace, "reason", reason,
+			"auth_subject", token.Subject, "session_id", token.SessionID, "cause", err.Error())
+	}
+}
+
+// closeAnyway has its own time, which neither the request nor an earlier try can use up.
+func (s *Service) closeAnyway(ctx context.Context, trace string, token Token, reason string) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanupTimeout)
 	defer cancel()
-	err := s.sessions.Close(ctx, trace, token, reasonReuse)
-	if err == nil {
-		return
-	}
-	s.logger.Error("a token was reused and the database did not record it", "trace_id", trace,
-		"auth_subject", token.Subject, "session_id", token.SessionID, "cause", err.Error())
-	if err := s.sessions.Close(ctx, trace, token, reasonLogout); err != nil {
-		s.logger.Error("reused session not closed", "trace_id", trace, "session_id", token.SessionID, "cause", err.Error())
-	}
+	return s.sessions.Close(ctx, trace, token, reason)
 }
 
 // granted reads the token that the provider just signed.
@@ -200,7 +205,7 @@ func (s *Service) granted(ctx context.Context) func(pair, error) (Grant, error) 
 func (s *Service) endAtProvider(ctx context.Context, trace, access string) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanupTimeout)
 	defer cancel()
-	if err := s.provider.signOut(ctx, access); err != nil && !store.HasCode(err, CodeExpired) {
+	if err := s.provider.signOut(ctx, access); err != nil {
 		s.logger.Warn("the provider did not end the session", "trace_id", trace, "cause", err.Error())
 	}
 }

@@ -3,6 +3,7 @@ package auth
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"log/slog"
 	"slices"
 	"strings"
@@ -94,7 +95,11 @@ func TestASessionLastsUntilItIsClosed(t *testing.T) {
 	if err := s.Close(t.Context(), testTrace, token, reasonLogout); err != nil {
 		t.Fatal(err)
 	}
+	s.log.Reset() // of what closing it said
 	s.wantNoSession("closed", token)
+	if !strings.Contains(s.log.String(), `"reason":"LOGOUT"`) {
+		t.Errorf("the log does not say why the session was over: %s", s.log)
+	}
 	wantCode(t, "open again", s.Open(t.Context(), testTrace, token), CodeExpired)
 	if err := s.Close(t.Context(), testTrace, token, reasonLogout); err != nil {
 		t.Errorf("close again: %v", err)
@@ -102,9 +107,6 @@ func TestASessionLastsUntilItIsClosed(t *testing.T) {
 	if got := dbtest.Count(t, `SELECT count(*) FROM app_sessions
 	    WHERE provider_session_id = $1 AND user_id = $2 AND status = 'REVOKED' AND revoked_reason = 'LOGOUT'`, token.SessionID, id); got != 1 {
 		t.Errorf("%d sessions closed on request, want 1", got)
-	}
-	if !strings.Contains(s.log.String(), `"reason":"LOGOUT"`) {
-		t.Errorf("the log does not say why the session was over: %s", s.log)
 	}
 }
 
@@ -159,6 +161,30 @@ func TestAReuseLeavesARiskEvent(t *testing.T) {
 	if got := dbtest.Count(t, `SELECT count(*) FROM risk_events
 	    WHERE event_kind = 'SESSION_TOKEN_REUSE' AND subject_id = $1 AND trace_id = $2`, id, trace); got != 1 {
 		t.Errorf("%d risk events, want 1", got)
+	}
+
+	// Closing it again leaves no other event, and only the log can tell which of the two did.
+	if err := s.Close(t.Context(), trace, token, reasonReuse); err != nil {
+		t.Fatal(err)
+	}
+	var closes []map[string]any
+	for line := range strings.Lines(s.log.String()) {
+		var said map[string]any
+		if err := json.Unmarshal([]byte(line), &said); err != nil {
+			t.Fatal(err)
+		}
+		if said["msg"] == "asked to close a session" {
+			closes = append(closes, said)
+		}
+	}
+	if len(closes) != 2 {
+		t.Fatalf("the log tells of %d closes, want 2: %s", len(closes), s.log)
+	}
+	if first := closes[0]; first["applied"] != true || first["risk_event_id"] == nil || first["level"] != "WARN" {
+		t.Errorf("the reuse: %v", first)
+	}
+	if second := closes[1]; second["applied"] != false || second["state"] != "REVOKED" || second["risk_event_id"] != nil {
+		t.Errorf("the second time: %v", second)
 	}
 }
 
