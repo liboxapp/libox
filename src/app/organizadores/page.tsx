@@ -62,7 +62,7 @@ function OrganizerRow({ organizer }: { organizer: Organizer }) {
       >
         {organizer.display_name}
       </Link>
-      <dl className="grid grid-cols-2 gap-4 sm:grid-cols-[8.5rem_8.5rem]">
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] gap-4 sm:grid-cols-[8.5rem_8.5rem]">
         <div className="grid justify-items-start gap-1">
           <dt className="text-caption text-muted-foreground">Organizador</dt>
           <dd>

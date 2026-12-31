@@ -25,7 +25,7 @@ export function StepList<Id extends string>({
         <li
           key={step.id}
           aria-current={step.state === 'current' ? 'step' : undefined}
-          className="group grid grid-cols-[2rem_minmax(0,1fr)] gap-x-4"
+          className="group grid grid-cols-[--spacing(8)_minmax(0,1fr)] gap-x-4"
         >
           <div className="flex flex-col items-center">
             <span

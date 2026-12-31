@@ -45,6 +45,7 @@ Si una norma de aquí choca con L4, gana L4. Los choques conocidos están resuel
   | Dato | Función | Ejemplo |
   |---|---|---|
   | Importe | `formatPEN`, `solesOf` | S/ 1,000.00 |
+  | Cantidad | `formatCount` | 1,200 |
   | Día y hora | `limaDateTime` | 27 de diciembre a las 18:30 |
   | Hora | `limaTime` | 18:30 |
 

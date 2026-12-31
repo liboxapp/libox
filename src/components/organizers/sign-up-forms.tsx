@@ -4,7 +4,7 @@ import { useActionState, useId } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { registerIdentityResult, signUp, type IdentityState } from '@/app/organizadores/actions';
 import { cn } from '@/lib/utils';
-import { controlClass, Field, Notice, SubmitButton } from './form-parts';
+import { controlClass, Field, Notice, SubmitButton, Unwrapped } from './form-parts';
 import { ShownActorField } from './shown-actor';
 
 const formClass = 'grid gap-5 rounded-lg bg-card p-5 shadow-decision sm:p-6';
@@ -29,7 +29,7 @@ export function IdentityForm({ state, action }: { state: IdentityState; action: 
         label="Resultado de la verificación"
         hint="Aquí no hay un proveedor de identidad: tú eliges el resultado."
       >
-        <div className="relative">
+        <Unwrapped>
           <select
             id={id}
             name="result"
@@ -45,7 +45,7 @@ export function IdentityForm({ state, action }: { state: IdentityState; action: 
             aria-hidden="true"
             className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground"
           />
-        </div>
+        </Unwrapped>
       </Field>
       {state && !state.ok && <Notice>{state.message}</Notice>}
       <SubmitButton>Registrar verificación</SubmitButton>

@@ -328,7 +328,7 @@ function PriceForm({ typed, children, ...form }: FormProps & { typed: (field: st
       <TextField name="source_name" label="Comercio" defaultValue={typed('source_name')} />
       <TextField name="source_url" type="url" label="Página del producto" hint="Completa, con https://." defaultValue={typed('source_url')} />
       <MoneyField name="price" label="Precio" defaultValue={typed('price')} />
-      <TextField name="captured_on" type="date" label="Visto el" defaultValue={typed('captured_on') ?? today} max={today} className="h-11 sm:w-52" />
+      <TextField name="captured_on" type="date" label="Visto el" defaultValue={typed('captured_on') ?? today} max={today} className="h-[2.75rem] sm:w-52" />
       {children}
     </StepForm>
   );
@@ -356,15 +356,15 @@ function Prices({ references }: { references: Reference[] }) {
   return (
     <ul aria-label="Precios encontrados" className="divide-y divide-border rounded-lg bg-card px-5 shadow-decision sm:px-6">
       {references.map(({ reference_id, source_name, price, captured_on, author_party }) => (
-        <li key={reference_id} className="flex items-baseline justify-between gap-4 py-3">
-          <span className="wrap-anywhere">
+        <li key={reference_id} className="flex flex-wrap items-baseline gap-x-4 py-3">
+          <span className="grow basis-[6.5rem]">
             {source_name}
             <span className="block text-caption text-muted-foreground">
               Visto el {dateLabel(captured_on)}
               {author_party !== 'LIBOX' && '. Lo aportó el organizador y no cuenta para aprobar'}
             </span>
           </span>
-          <span className="font-medium whitespace-nowrap tabular-nums">{solesOf(price)}</span>
+          <span className="ml-auto text-right font-medium tabular-nums">{solesOf(price)}</span>
         </li>
       ))}
     </ul>
@@ -378,7 +378,7 @@ function MinimumLine({ raffle: { minimum } }: { raffle: Raffle }) {
     <p className="text-secondary-foreground">
       Mínimo para que se sortee:{' '}
       <span className="font-medium text-foreground tabular-nums">
-        {tickets} {tickets === 1 ? 'boleto' : 'boletos'}, <span className="whitespace-nowrap">{solesOf(amount)}</span>
+        {tickets} {tickets === 1 ? 'boleto' : 'boletos'}, <span className="inline-block">{solesOf(amount)}</span>
       </span>
       . Con menos, se cancela.
     </p>

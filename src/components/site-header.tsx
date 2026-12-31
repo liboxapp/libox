@@ -17,7 +17,7 @@ export function SiteHeader() {
 function HeaderBar() {
   return (
     <header data-sticky-header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur">
-      <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4">
+      <div className="mx-auto flex min-h-16 w-full max-w-6xl items-center justify-between px-4">
         <Link
           href="/"
           aria-label="Libox — inicio"

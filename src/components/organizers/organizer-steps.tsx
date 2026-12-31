@@ -5,7 +5,7 @@ import { takeStep } from '@/app/organizadores/actions';
 import type { Organizer } from '@/lib/organizers/api';
 import { dateLabel, organizerPath, type StepId } from '@/lib/organizers/copy';
 import { cn } from '@/lib/utils';
-import { controlClass, Field, Notice, ReasonField, SubmitButton } from './form-parts';
+import { controlClass, Field, Notice, ReasonField, SubmitButton, Unwrapped } from './form-parts';
 import { ShownActorField } from './shown-actor';
 import { StepList } from './step-list';
 
@@ -116,15 +116,17 @@ function ExpiryField({ defaultValue, earliest }: { defaultValue: string; earlies
   const id = useId();
   return (
     <Field id={id} label="Vence el" hint={`A partir del ${dateLabel(earliest)}.`}>
-      <input
-        id={id}
-        name="expires_on"
-        type="date"
-        min={earliest}
-        defaultValue={defaultValue}
-        aria-describedby={`${id}-hint`}
-        className={cn(controlClass, 'h-11 sm:w-52')}
-      />
+      <Unwrapped>
+        <input
+          id={id}
+          name="expires_on"
+          type="date"
+          min={earliest}
+          defaultValue={defaultValue}
+          aria-describedby={`${id}-hint`}
+          className={cn(controlClass, 'h-[2.75rem] sm:w-52')}
+        />
+      </Unwrapped>
     </Field>
   );
 }
