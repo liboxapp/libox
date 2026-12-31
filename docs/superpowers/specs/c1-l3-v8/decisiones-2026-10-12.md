@@ -2,11 +2,17 @@
 title: C1 — decisiones de Diego del 12 de octubre
 status: aprobado
 tags: [r0, c1, decisiones, go, render, postgresql]
-updated: 2026-10-12
+updated: 2026-12-31
 description: Render sustituye a Vercel como alojamiento del backend Go y PostgreSQL 17 pasa de condicionado a elegido; qué se conserva, qué falta validar y evidencia PG17 con sus límites.
 ---
 
 # Decisiones del 12 de octubre de 2026
+
+> **Sustitución parcial (2026-12-31):** Vercel Pro ya no aloja el frontend. También va en
+> Render, según las [decisiones del 31/12](decisiones-2026-12-31.md). Lo que aquí se daba por
+> validar sobre región, conexiones, secretos y coste lo decidió Diego el 14/12 y consta en la
+> L3 V27 (DA-G90, DB-G153, DA-G26 y DA-G95); las mediciones siguen pendientes. El resto se
+> conserva sin cambios.
 
 Origen: respuesta de Diego del 2026-10-12 sobre el alojamiento del backend y la
 versión de PostgreSQL: «Render y postgre17». Este registro aprueba esas dos

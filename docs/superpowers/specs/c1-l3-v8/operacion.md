@@ -2,7 +2,7 @@
 title: C1 — borrador de operación y recuperación
 status: borrador
 tags: [r0, c1, l3-v8]
-updated: 2026-10-28
+updated: 2026-12-31
 description: Propuesta para L3 §12–14 con API y worker Go, calendario cuantificado y aceptación pendiente de ejecución.
 ---
 
@@ -18,7 +18,8 @@ con D-10 y las [decisiones del 12/10](decisiones-2026-10-12.md).
 
 API y worker Go son servicios separados de una misma imagen, alojados en Render,
 que comparten módulos de órdenes, pagos, boletos, sorteo y liquidaciones.
-Next.js/TypeScript contiene la interfaz, en Vercel Pro. Frontera fijada el 28/10
+Next.js/TypeScript contiene la interfaz, también en Render desde el 31/12
+([decisión](decisiones-2026-12-31.md)). Frontera fijada el 28/10
 ([decisión](decisiones-2026-10-28.md)): el worker Go ejecuta todo trabajo crítico
 y el sistema funciona completo sin Trigger.dev, que queda para trabajos no
 críticos, sin lógica de dominio propia y retirables sin tocar el núcleo.
@@ -67,7 +68,7 @@ durable de negocio. La cadencia no garantiza entrega durante una caída.
 [HTTP programado y Vault](https://supabase.com/docs/guides/functions/schedule-functions),
 [pg_net](https://github.com/supabase/pg_net).
 
-Vercel aloja solo el frontend; su cron no interviene en el calendario del backend.
+El alojamiento del frontend no interviene en el calendario del backend.
 
 Los reintentos llevan deadline de negocio, backoff acotado y alarma. El timeout de
 un intento no cancela efectos del PSP ni autoriza generar otra clave de cobro.

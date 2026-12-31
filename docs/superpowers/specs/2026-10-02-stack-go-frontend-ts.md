@@ -2,7 +2,7 @@
 title: Decisión de stack — Go y frontend TypeScript
 status: aprobado
 tags: [r0, c1, stack, decisiones]
-updated: 2026-10-12
+updated: 2026-12-31
 description: Decisión final de Diego sobre los lenguajes y alcance pendiente de adaptación de C1.
 ---
 
@@ -19,6 +19,8 @@ las ratificaciones del 04/10 se registran aquí y en su registro C1 enlazado aba
 
 - Backend en **Go**, conservando el monolito modular como arquitectura de partida.
 - Frontend en **TypeScript**, conservando Next.js como framework previamente elegido.
+  Se aloja en Render, como el backend, desde el 31/12
+  ([registro](c1-l3-v8/decisiones-2026-12-31.md)).
 - PostgreSQL y compatibilidad con Supabase se mantienen como requisitos.
 - API RESTful descrita con OpenAPI y documentación interactiva con Scalar,
   reafirmado por Diego. Los importes siguen
