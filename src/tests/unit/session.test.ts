@@ -143,6 +143,7 @@ describe('the proxy', () => {
   });
 
   it.each([
+    ['LIBOX_ENV', 'sandbox'],
     ['LIBOX_ENV', 'staging'],
     ['LIBOX_ENV', undefined],
     ['RENDER', 'true'],
@@ -451,6 +452,25 @@ describe('the pages to sign in', () => {
     // Unless nobody can tell.
     headersSent['x-libox-renewal'] = 'failed';
     expect((await CodePage(asked('/organizadores/c1'))).props).toMatchObject({ back: '/organizadores/c1' });
+  });
+});
+
+describe('in the sandbox', () => {
+  beforeEach(() => {
+    vi.stubEnv('LIBOX_ENV', 'sandbox');
+    vi.stubEnv('RENDER', 'true');
+  });
+
+  it('knows whoever comes through the front door, which asks from the same machine', async () => {
+    headersSent.host = '127.0.0.1:3000';
+    answer(200, ROSA);
+    expect(await currentPerson()).toMatchObject({ ok: true, data: { person: { id: 'rosa', name: 'Rosa Quispe' } } });
+  });
+
+  it('has nothing for whoever goes around it', async () => {
+    headersSent.host = 'libox-pruebas.onrender.com';
+    await expect(currentPerson()).rejects.toThrow('NOT_FOUND');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 

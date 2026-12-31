@@ -1,10 +1,20 @@
 import Link from 'next/link';
 import { LiboxLogo } from '@/components/libox-logo';
+import { LocalNotice } from '@/components/local-notice';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { isLocal } from '@/lib/env';
+import { hasTestPeople, isSandbox } from '@/lib/env';
 import { SIGN_IN_PATH } from '@/lib/sign-in';
 
 export function SiteHeader() {
+  return (
+    <>
+      {isSandbox() && <LocalNotice className="max-w-6xl" />}
+      <HeaderBar />
+    </>
+  );
+}
+
+function HeaderBar() {
   return (
     <header data-sticky-header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur">
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4">
@@ -15,7 +25,7 @@ export function SiteHeader() {
         >
           <LiboxLogo />
         </Link>
-        {isLocal() ? (
+        {hasTestPeople() ? (
           <Link href={SIGN_IN_PATH} className={buttonVariants({ variant: 'outline' })}>
             Ingresar
           </Link>
