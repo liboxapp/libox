@@ -8,8 +8,8 @@ description: Lo que MVP1 no hace todavía, qué le falta a cada cosa y de quién
 
 # MVP1: qué quedó fuera
 
-MVP1 funciona solo en tu máquina, con datos ficticios ([cómo probarlo](mvp1-local.md)). Esto falta
-para que lo use alguien de verdad.
+MVP1 funciona con datos ficticios, en tu máquina ([cómo probarlo](mvp1-local.md)) o en internet con una clave
+([entorno de pruebas](entorno-de-pruebas.md)). Esto falta para que lo use alguien de verdad.
 
 | Qué falta | Qué necesita | De quién depende |
 |---|---|---|
@@ -34,7 +34,8 @@ para que lo use alguien de verdad.
 | **Idempotencia.** Dos envíos del expediente a la vez pueden dejar dos expedientes | Código de una zona sin generación asistida | Diego, a mano |
 | **Contrato V22.** Seis huecos en el [organizador](../superpowers/specs/2026-12-26-mvp1-organizador-design.md#huecos-del-contrato-v22) y cuatro en el [sorteo](../superpowers/specs/2026-12-26-mvp1-sorteo-design.md#huecos-del-contrato-v22) | Una versión nueva del contrato | Diego y Adrián |
 | **Esquema.** La base se arma con carpetas que no están en el repositorio, así que esto solo arranca donde estén | Integrar el esquema como migraciones | Diego: D1 |
-| **Despliegue** | Lo anterior, y subir Next.js (abajo) | Diego |
+| **Despliegue.** El [entorno de pruebas](entorno-de-pruebas.md) no cuenta: lleva acceso, cobro e identidad simulados | Lo anterior, y subir Next.js (abajo) | Diego |
+| **Tablas que se parten por fechas.** Doce guardan lo de cada mes en su parte, y ningún programa crea las siguientes: a los tres meses de cargar la base, rechazan lo nuevo | Un trabajo que las cree | Diego |
 
 - **Hora de cierre.** Lo público y «Mis boletos» la enseñan con las pausas del sorteo sumadas, y durante una pausa la
   callan. No se ha visto con una pausa de verdad: ninguna operación de MVP1 pausa un sorteo. El tiempo con el mercado suspendido no se suma.
@@ -94,7 +95,7 @@ La 16.3.0, que ya estaba en `main`, tiene avisos críticos y altos en `npm audit
 críticos afectan a funciones que `src/` no usa, como `next/og` y `use cache`, o al optimizador de
 imágenes, que no se ha comprobado. Uno alto sí toca a MVP1: con GHSA-p3m5-59mp-jv5r, una petición
 preparada puede bloquear el servidor si la aplicación tiene Server Actions, y MVP1 añade las
-primeras. En local solo escucha en tu máquina. Los avisos llegan hasta la 16.4.4; la última
+primeras. En local solo escucha en tu máquina, y en el entorno de pruebas nada llega a Next.js sin la clave. Los avisos llegan hasta la 16.4.4; la última
 publicada es la 16.5.3.
 
 ## Lo que las pruebas no cubren
