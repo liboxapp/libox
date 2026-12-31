@@ -1,0 +1,15 @@
+# En la imagen solo entra lo que se nombra aquí: así no llega un .env ni nada que se añada después.
+*
+!backend
+!src
+!local/fixtures.json
+!next.config.ts
+!package.json
+!package-lock.json
+!postcss.config.mjs
+!tsconfig.json
+backend/bin
+**/*_test.go
+src/tests
+**/.env*
+**/.DS_Store
