@@ -14,7 +14,7 @@ import {
 import { actingPerson, SECTION_PATH, text } from '@/lib/organizers/local';
 import { centsOf, DRAFT_FIELDS, limaInstant, slugFrom, type DraftFields } from '@/lib/organizers/raffle-draft';
 import { maybeDone } from '@/lib/raffles/api';
-import { MAYBE_CREATED } from '@/lib/raffles/raffle';
+import { isOverTheLimit, MAYBE_CREATED } from '@/lib/raffles/raffle';
 
 /* Every action starts by asking who acts, which refuses outside the local environment. */
 
@@ -88,6 +88,10 @@ export async function createRaffle(_previous: RaffleState, formData: FormData): 
   });
   const declaredValue = amount('prize_value');
   if (!declaredValue) return again('el valor del premio');
+  // The service takes it, and the raffle would be left in its valuation without a way out.
+  if (isOverTheLimit(declaredValue)) {
+    return { message: 'Hoy solo se aprueban premios de hasta S/ 1,000. Con uno de más valor, el sorteo no se podría publicar.', typed };
+  }
   const targetNet = amount('target_net');
   if (!targetNet) return again('lo que quieres recibir');
   const ticketPrice = amount('ticket_price');

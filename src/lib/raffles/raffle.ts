@@ -189,6 +189,10 @@ export const MAYBE_CREATED =
 export const BAND_APPROVABLE = 'V1';
 export const OVER_THE_LIMIT = 'Este premio vale más de S/ 1,000 y hoy no se puede aprobar. Hay que crear otro sorteo.';
 
+/** The most that the band takes, in cents. */
+const BAND_LIMIT = BigInt(100_000);
+export const isOverTheLimit = ({ amount }: Money): boolean => BigInt(amount) > BAND_LIMIT;
+
 /** Why a value that was measured is not approved, if it is not. */
 export function whyNotApproved(outcome: string): string | null {
   switch (outcome) {

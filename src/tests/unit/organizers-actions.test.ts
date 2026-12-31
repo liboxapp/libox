@@ -211,6 +211,23 @@ describe('createRaffle', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  // The service would take it, and then nobody could approve its value.
+  it.each(['1,000.01', '1500', '99999999999999999999'])('does not send a prize of %s, and says how much is approved today', async (prize) => {
+    fetchMock.mockResolvedValueOnce(Response.json(SESSION));
+
+    const state = await createRaffle(null, form({ ...RAFFLE, prize_value: prize }));
+
+    expect(state).toMatchObject({ message: expect.stringContaining('premios de hasta S/ 1,000'), typed: { prize_value: prize, title: RAFFLE.title } });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends a prize of the very limit', async () => {
+    answer(201, { raffle_id: 'r1' });
+
+    expect(await createRaffle(null, form({ ...RAFFLE, prize_value: '1,000.00' }))).toEqual({ created: 'r1' });
+    expect(sent().prize.declared_value).toEqual(pen('100000'));
+  });
+
   it('creates nothing from a tab that shows somebody else', async () => {
     fetchMock.mockResolvedValueOnce(Response.json(SESSION));
 

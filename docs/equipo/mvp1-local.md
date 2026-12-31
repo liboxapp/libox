@@ -60,7 +60,8 @@ sesión: si sales en una, o entras con otra cuenta, las demás no hacen nada, te
    Entra como Elena, registra la verificación, acepta el documento que falta, reserva y paga. El cobro es simulado. Al acabar ves tus números, y en «Mis
    boletos», los de todos tus sorteos.
 
-Para no quedarte a medias, usa un premio de hasta S/ 1,000 y precios parecidos al valor declarado.
+Para no quedarte a medias, busca precios parecidos al valor declarado. Con un premio de más de S/ 1,000, la
+web no deja crear el sorteo.
 El sorteo se retoma desde la ficha de su organizador, y la compra, desde su dirección, aunque cierres la
 pestaña. Una vez publicado, cualquiera lo encuentra en la portada, y de ahí llega a su página y a la compra.
 
