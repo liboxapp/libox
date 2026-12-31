@@ -43,12 +43,16 @@ para que lo use alguien de verdad.
   no ofrece un pago que no daría boletos.
 - **Cobros que entran sin boletos.** La base ensaya la compra antes de abrir el cobro: si no daría boletos, no lo
   abre. Un cobro que ya estaba abierto se comprueba otra vez antes de cobrarlo. La base lo dio por verificado el
-  31/12/2026, a falta de que Diego lo confirme. El dinero todavía puede entrar sin boletos en dos casos, y la página
-  lo dice y pide no pagar otra vez:
+  31/12/2026, a falta de que Diego lo confirme. No ensaya los asientos ni la emisión: si fallaran, la aprobación
+  falla entera y no anota el cobro. El dinero todavía puede entrar sin boletos en dos casos, y la página lo dice y
+  pide no pagar otra vez:
   - Algo cambia entre abrir el cobro y aprobarlo: el mercado, el sorteo, la persona, o la reserva, que vence con la
     venta ya cerrada. Con un proveedor real hará falta un margen antes de ese vencimiento.
   - La misma persona abre dos cobros a la vez, y los dos juntos pasan de un límite. Cada comprobación cuenta lo ya
     pagado, no lo que está por cobrarse. Lo decide Diego.
+- **Un cobro abierto cuya reserva venció.** Ya no se puede pagar, y ninguna operación de MVP1 lo cierra. La página lo
+  explica. Mientras siga abierto, esa persona no puede reservar otros boletos en el mismo sorteo: si el cobro viejo
+  entrara tarde, tendría las dos compras. Si puede reservar otra vez lo decide Diego.
 - **Los tres sellos de la portada** afirman cosas que hoy no se comprueban: la prueba criptográfica de cada
   sorteo, el RUC activo y las pasarelas reguladas. El texto es de Adrián `[LEGAL→ABOGADO]`.
 - **Un corte de conexión al verificar la identidad, en el alta, en cualquier paso de la ficha del organizador o al

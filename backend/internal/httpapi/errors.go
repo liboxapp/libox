@@ -79,7 +79,7 @@ var rules = map[string]rule{
 	"ERR_FSM_DATA_INVALID":       {http.StatusBadRequest, unreadableMessage},
 	codeArgument:                 {http.StatusBadRequest, unreadableMessage},
 
-	// Raffles. The status of each one is the one of L3 V27, §7, when it has one.
+	// Raffles. The status of each one is the one of L3 V27, §8.2, when it has one.
 	"ERR_MARKET_SUSPENDED": {http.StatusServiceUnavailable, "Esto no está disponible ahora mismo. Inténtalo más tarde."},
 
 	// An action without documents in the catalog. It lets nobody go on, and somebody at Libox has to fix it.
@@ -132,7 +132,7 @@ var rules = map[string]rule{
 	"ERR_ORDER_SELF_PURCHASE":            {http.StatusForbidden, "No puedes comprar boletos de tu propio sorteo."},
 	"ERR_ORDER_INTERNAL_ACCOUNT":         {http.StatusForbidden, "El personal de Libox no puede comprar boletos."},
 
-	// What the prevention rules ask for before this much is spent. The words are the ones of L3 V27, §7.3.
+	// What the prevention rules ask for before this much is spent. The words are the ones of L3 V27, §8.2.
 	"ERR_COMPLIANCE_SOURCE_DECLARATION_REQUIRED":   {http.StatusPreconditionRequired, "Para continuar, necesitamos que declares el origen de los fondos."},
 	"ERR_COMPLIANCE_SOURCE_DOCUMENTATION_REQUIRED": {http.StatusPreconditionRequired, "Para continuar, necesitamos documentación que respalde el origen de los fondos."},
 	"ERR_COMPLIANCE_PRIOR_APPROVAL_REQUIRED":       {http.StatusPreconditionRequired, "Esta operación requiere una revisión previa."},

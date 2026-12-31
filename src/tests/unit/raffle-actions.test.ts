@@ -556,8 +556,34 @@ describe('buying', () => {
     it('charges nothing for a payment that would give no tickets any more', async () => {
       answers(orders(opened), onSale, rejection(422, 'ERR_LIMIT_SELF_IMPOSED'), orders(opened));
 
-      expect(await pay()).toMatchObject({ ok: false, code: 'ERR_LIMIT_SELF_IMPOSED', message: 'No se puede. No se cobró nada.' });
+      // The notice of the payment that was open may still come: only what was done now can be told.
+      expect(await pay()).toMatchObject({ ok: false, code: 'ERR_LIMIT_SELF_IMPOSED', message: 'No se puede. Ahora no se envió ningún cobro.' });
       expect(written()).toMatchObject([{ path: '/local/orders/o1/payment-checks' }]);
+    });
+
+    it.each([opened, order])('charges nothing when nobody knows whether there would be tickets', async (pending) => {
+      answers(orders(pending), onSale);
+      noAnswer();
+      then(orders(opened));
+
+      expect(await pay()).toMatchObject({ ok: false, message: expect.stringContaining('todavía no consta') });
+      expect(written()).toHaveLength(1);
+    });
+
+    it('does not say that it may be paid when nothing was charged', async () => {
+      answers(orders(opened), onSale);
+      noAnswer();
+      noAnswer();
+
+      const { ok, message } = await pay();
+      expect(ok).toBe(false);
+      expect(message).toContain('no se envió ningún cobro');
+      expect(message).not.toContain('puede que ya esté hecho');
+    });
+
+    it('finds out from the check that another tab paid it', async () => {
+      answers(orders(opened), onSale, rejection(409, 'ERR_ORDER_RESERVATION_EXPIRED'), orders({ ...opened, purchase_state: 'PAID' }));
+      expect(await pay()).toMatchObject({ ok: true, message: expect.stringContaining('Pago recibido') });
     });
 
     it('finds out from the check that the money was in already', async () => {
@@ -585,6 +611,12 @@ describe('buying', () => {
 
     it('charges nothing while the market is suspended', async () => {
       answers(orders(opened), [200, { status: 'ACTIVE', payment_open: false, ends_at: '2099-12-27T20:00:00Z', tickets_available: 90 }]);
+      expect(await pay()).toMatchObject({ ok: false, message: expect.stringContaining('no daría los boletos') });
+      expect(written()).toEqual([]);
+    });
+
+    it.each([order, opened])('charges nothing once the reservation ran out, though the raffle sells', async (pending) => {
+      answers(orders({ ...pending, reserved_until: '2026-01-01T00:00:00Z' }), onSale);
       expect(await pay()).toMatchObject({ ok: false, message: expect.stringContaining('no daría los boletos') });
       expect(written()).toEqual([]);
     });
