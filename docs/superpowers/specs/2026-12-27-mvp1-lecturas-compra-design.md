@@ -33,14 +33,14 @@ ese contrato. **Falta la confirmación de Diego.**
 
 - **Página de compra.** Lee el sorteo por el detalle público y la compra por la suya. Ya no hace falta haber
   abierto el sorteo antes en esa pestaña.
-- **La compra que se retoma es la última que se puede pagar:** la reserva en vigor o el cobro abierto. Si no hay
+- **La compra que se retoma es la última que se puede pagar:** la reserva en vigor, con cobro abierto o sin él. Si no hay
   ninguna, se enseña la última pagada o se empieza otra. De la que venció o se cerró se dice qué pasó.
 - **Una compra a la vez.** La base admite dos reservas de la misma persona. La página no hace la segunda si ya
   hay una viva; si aun así hay dos, dice que son compras distintas. Cada respuesta se enseña con su compra.
 - **Pagar vuelve a leer la compra.** El importe es el de la base, y un cobro abierto se sigue en vez de abrir
   otro. Si la respuesta se pierde, la página lee qué pasó y lo dice.
-- **No se ofrece un pago que no daría boletos:** con el sorteo cancelado o suspendido, con la venta terminada y
-  la reserva vencida, o si se liberó y ya no caben. La página lo mira antes; quien decide es la base.
+- **No se ofrece un pago que no daría boletos:** con el sorteo cancelado o suspendido, o con la reserva vencida.
+  Desde el 31/12/2026, vencida tampoco se sigue un cobro ya abierto. Decide la base; la página lo mira antes.
 - **Antes de reservar se dice** cuántos boletos hay y cuántos se vendieron, los plazos para reclamar y entregar,
   qué pasa si nadie reclama y quién paga el envío. Su coste no se informa, y así se dice (PRD, RN-18).
 - **Dinero sin boletos.** Se dice siempre, también al volver otro día: «no pagues otra vez». No se ofrece otra

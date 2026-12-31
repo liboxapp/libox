@@ -72,7 +72,7 @@ El paso 1 es el primer hito. El comprador se verifica con `/local/identity-verif
 - **Traza.** Quien llama usa la misma `X-Trace-Id` en todo un sorteo, y otra en toda una compra.
 - **Reintento.** A `40P01` se suman `55P03` y `40001`, la clase R del contrato.
 
-| Rechazo de la base | HTTP (L3 V27, §7) |
+| Rechazo de la base | HTTP (L3 V27, §8.2) |
 |---|---|
 | Mercado suspendido | 503 |
 | Estado que ya cambió, clave repetida con otros datos, sin inventario, slug usado | 409 |
