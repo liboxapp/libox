@@ -94,7 +94,7 @@ comisión del nivel de entrada y tarjeta de crédito como único medio de pago.
 
 - **El proveedor de acceso:** un programa del repositorio (`backend/cmd/localauth`) responde como Supabase Auth,
   con las cuentas de `local/fixtures.json` y una contraseña que está a la vista. No envía correos ni guarda nada. Igual
-  que el servicio, solo arranca con `LIBOX_ENV=local` y solo escucha en tu máquina.
+  que el servicio, solo arranca en local o en el [entorno de pruebas](entorno-de-pruebas.md), y solo escucha en su máquina.
 - **La verificación de identidad:** el resultado se elige en la pantalla.
 - **El cobro:** no hay proveedor. Una ruta local lo abre, otra lo comprueba si ya estaba abierto y otra hace de
   aviso de que se cobró.
