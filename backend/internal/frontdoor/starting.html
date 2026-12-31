@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es-PE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="5">
+<title>Libox está arrancando</title>
+<style>
+  body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    padding: 1.5rem 1rem;
+    box-sizing: border-box;
+    background: #f7f8fa;
+    color: #3e4661;
+    font: 400 1rem/1.5 system-ui, sans-serif;
+    text-align: center;
+  }
+  svg { width: 3.5rem; height: 3.5rem; }
+  h1 { margin: 1rem 0 0; color: #0b1020; font-size: 1.5rem; line-height: 1.875rem; font-weight: 700; }
+  p { margin: 0.75rem 0 0; max-width: 28rem; text-wrap: pretty; }
+  .slow { margin-top: 1.5rem; font-size: 0.875rem; }
+</style>
+</head>
+<body>
+<!-- The same drawing as src/app/icon.svg: the web that serves it is not up yet. -->
+<svg viewBox="0 0 100 100" fill="none" aria-hidden="true">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="100" y2="100" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8B5CF6"/>
+      <stop offset="1" stop-color="#6D28D9"/>
+    </linearGradient>
+  </defs>
+  <path d="M16.23 19.14 V71.43 A9.43 9.43 0 0 0 25.66 80.86 H67.49 A16.29 16.29 0 0 0 67.49 48.28 H48.97 M43.49 20.52 H62.69 A12.17 12.17 0 0 1 74.86 32.69 V36.11 A12.17 12.17 0 0 1 62.69 48.28"
+        stroke="url(#g)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+<h1>Libox está arrancando</h1>
+<p>Este entorno de pruebas se duerme cuando nadie lo usa y tarda un poco en despertar. La página se recarga sola.</p>
+<p class="slow">Si pasan cinco minutos y sigue igual, abre el proyecto en Supabase. Tras una semana sin uso se pone en pausa y hay que reactivarlo.</p>
+</body>
+</html>

@@ -1,8 +1,10 @@
 package localenv
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -48,6 +50,16 @@ func load(t *testing.T, overrides map[string]string) (Config, error) {
 	return Load(environment(t, overrides))
 }
 
+const pooler = "postgresql://libox_api.abcdefghijklmnopqrst:a-secret@aws-1-us-east-1.pooler.supabase.com:5432/postgres"
+
+// sandbox is the environment of the tests on Render, where the database is on another machine.
+func sandbox(t *testing.T, overrides map[string]string) func(string) string {
+	t.Helper()
+	all := map[string]string{"LIBOX_ENV": "sandbox", "LIBOX_DATABASE_URL": pooler + "?sslmode=require"}
+	maps.Copy(all, overrides)
+	return environment(t, all)
+}
+
 func TestLoadReadsTheLocalEnvironment(t *testing.T) {
 	config, err := load(t, nil)
 	if err != nil {
@@ -89,7 +101,7 @@ func TestLoadAcceptsOnlyLoopbackAddresses(t *testing.T) {
 }
 
 func TestLoadRejectsAnEnvironmentThatIsNotLocal(t *testing.T) {
-	for _, value := range []string{"", "production", "LOCAL"} {
+	for _, value := range []string{"", "production", "staging", "LOCAL", "Sandbox"} {
 		if _, err := load(t, map[string]string{"LIBOX_ENV": value}); err == nil {
 			t.Errorf("LIBOX_ENV=%q accepted", value)
 		}
@@ -113,6 +125,55 @@ func TestLoadRejectsADatabaseOnAnotherMachine(t *testing.T) {
 		if _, err := load(t, map[string]string{"LIBOX_DATABASE_URL": address}); err == nil {
 			t.Errorf("%s was accepted", address)
 		}
+	}
+}
+
+func TestTheSandboxEntersAnotherMachineEncryptedAndAsTheApplication(t *testing.T) {
+	for _, address := range []string{
+		pooler + "?sslmode=require",
+		pooler + "?sslmode=verify-full",
+		"postgres://libox_api:a-secret@db.example.com/postgres?sslmode=verify-ca",
+	} {
+		config, err := Load(sandbox(t, map[string]string{"LIBOX_DATABASE_URL": address}))
+		if err != nil || config.DatabaseURL != address {
+			t.Errorf("%s: %q, %v", address, config.DatabaseURL, err)
+		}
+	}
+	for name, address := range map[string]string{
+		"missing":                      "",
+		"not a connection string":      "postgresql://libox_api:a-secret@db.example.com:port/postgres?sslmode=require",
+		"nothing said of encryption":   pooler,
+		"encrypted only if it can":     pooler + "?sslmode=prefer",
+		"not encrypted":                pooler + "?sslmode=disable",
+		"a socket":                     "postgresql://libox_api:a-secret@/postgres?host=/tmp&sslmode=require",
+		"the owner":                    strings.Replace(pooler, "libox_api", "postgres", 1) + "?sslmode=require",
+		"the owner, said at the end":   pooler + "?sslmode=require&user=postgres",
+		"nobody":                       "postgresql://db.example.com/postgres?sslmode=require",
+		"somebody with a similar name": strings.Replace(pooler, "libox_api.", "libox_api_owner.", 1) + "?sslmode=require",
+	} {
+		_, err := Load(sandbox(t, map[string]string{"LIBOX_DATABASE_URL": address}))
+		if err == nil {
+			t.Errorf("%s: accepted", name)
+		} else if strings.Contains(err.Error(), "a-secret") {
+			t.Errorf("%s: the error tells the password: %v", name, err)
+		}
+	}
+}
+
+func TestTheSandboxIsReachedOnlyFromItsOwnMachine(t *testing.T) {
+	for name, value := range map[string]string{
+		"LIBOX_API_ADDR": "0.0.0.0:8080",
+		"LIBOX_AUTH_URL": "https://project.supabase.co/auth/v1",
+	} {
+		if _, err := Load(sandbox(t, map[string]string{name: value})); err == nil {
+			t.Errorf("%s=%s accepted", name, value)
+		}
+	}
+	if _, err := LoadProvider(sandbox(t, nil)); err != nil {
+		t.Errorf("LoadProvider: %v", err)
+	}
+	if _, err := LoadProvider(sandbox(t, map[string]string{"LIBOX_AUTH_ADDR": "0.0.0.0:8090"})); err == nil {
+		t.Error("the provider listens to everybody")
 	}
 }
 
