@@ -27,7 +27,7 @@ STATION = pathlib.Path("/Users/diegocotrina/Claude/Cowork/Liboxapp/Cowork statio
 MET = pathlib.Path(os.environ.get("LIBOX_MET", STATION / "modulo-en-turno"))
 REV12 = pathlib.Path(os.environ.get(
     "LIBOX_REV12", STATION / "LIBOX_LINEA_BASE_INTEGRADA_rev12" / "L3_Artefactos_ejecutables"))
-SCHEMA = os.environ.get("LIBOX_ESQUEMA", "esquema_mvp1_l5.sql")
+SCHEMA = os.environ.get("LIBOX_ESQUEMA", "esquema_mvp1_o1.sql")
 LABEL = "libox.modulo=mvp1"
 DATABASE = "mod_esquema"
 SWEEP_SECONDS = 10
