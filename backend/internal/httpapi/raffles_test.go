@@ -158,7 +158,7 @@ func draftArgument() raffles.Draft {
 func TestRaffleEndpoints(t *testing.T) {
 	total := raffles.Money(50000)
 	approved := raffles.Decision{Outcome: "APPROVED", RaffleID: raffleID, ApprovedTotal: &total, Minimum: &raffles.Minimum{Tickets: 63, Amount: 62500}}
-	suspended := "ERR_MARKET_SUSPENDED"
+	suspended, selfExcluded := "ERR_MARKET_SUSPENDED", "ERR_ORDER_SELF_EXCLUDED"
 	trace := `"trace_id": "` + traceID + `"`
 	moved := `{"raffle_id": "` + raffleID + `", "transition_id": "` + newID + `", "status": "NEXT", ` + trace + `}`
 	published := strings.Replace(moved, "NEXT", "ACTIVE", 1)
@@ -216,6 +216,10 @@ func TestRaffleEndpoints(t *testing.T) {
 		"settled": {"/local/payment-approvals", `{"provider_reference": "LOCAL-1", "amount": {"amount": "1000", "currency": "PEN"}}`,
 			fakeRaffles{settlement: raffles.Settlement{PaymentID: newID, OrderID: orderID, ApprovedAt: &instant, TicketIDs: []string{prizeID}, Created: true, Applied: true}}, 200,
 			`{"payment_id": "` + newID + `", "order_id": "` + orderID + `", "approved_at": "2099-01-05T12:00:00Z", "ticket_ids": ["` + prizeID + `"], "created": true, "applied": true, "rejection_code": null, ` + trace + `}`,
+			raffleCall{"ApprovePayment", []any{traceID, raffles.Notice{Reference: "LOCAL-1", Amount: 1000, Currency: "PEN"}}}},
+		"money of somebody self-excluded": {"/local/payment-approvals", `{"provider_reference": "LOCAL-1", "amount": {"amount": "1000", "currency": "PEN"}}`,
+			fakeRaffles{settlement: raffles.Settlement{PaymentID: newID, OrderID: orderID, Created: true, RejectionCode: &selfExcluded}}, 200,
+			`{"payment_id": "` + newID + `", "order_id": "` + orderID + `", "approved_at": null, "ticket_ids": [], "created": true, "applied": false, "rejection_code": "ERR_LIMIT_SELF_EXCLUDED", ` + trace + `}`,
 			raffleCall{"ApprovePayment", []any{traceID, raffles.Notice{Reference: "LOCAL-1", Amount: 1000, Currency: "PEN"}}}},
 		"money without a ticket": {"/local/payment-approvals", `{"provider_reference": "LOCAL-1", "amount": {"amount": "1000", "currency": "PEN"}}`,
 			fakeRaffles{settlement: raffles.Settlement{PaymentID: newID, OrderID: orderID, Created: true, RejectionCode: &suspended}}, 200,

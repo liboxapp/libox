@@ -132,12 +132,13 @@ var rules = map[string]rule{
 	"ERR_ORDER_LEGAL_SNAPSHOT":              {http.StatusUnprocessableEntity, "Antes de comprar hay que aceptar los términos y el reglamento."},
 	"ERR_LIMIT_CONCENTRATION":               {http.StatusUnprocessableEntity, "Esa cantidad pasa del máximo por persona en este sorteo."},
 	"ERR_LIMIT_SELF_IMPOSED":                {http.StatusUnprocessableEntity, "Esa compra pasa del límite que te pusiste."},
-	"ERR_ORDER_SELF_EXCLUDED":               {http.StatusUnprocessableEntity, "Pediste no poder comprar, y sigue en vigor."},
 	"ERR_PAYMENT_AMOUNT_MISMATCH":           {http.StatusUnprocessableEntity, "El importe cobrado no es el de la compra."},
 
 	"ERR_IDENTITY_VERIFICATION_REQUIRED": {http.StatusForbidden, "Antes hay que verificar la identidad."},
 	"ERR_ORDER_SELF_PURCHASE":            {http.StatusForbidden, "No puedes comprar boletos de tu propio sorteo."},
-	"ERR_ORDER_INTERNAL_ACCOUNT":         {http.StatusForbidden, "El personal de Libox no puede comprar boletos."},
+	"ERR_LIMIT_SELF_EXCLUDED": {http.StatusForbidden, "Tu cuenta tiene una autoexclusión activa. No puedes comprar boletos, " +
+		"pero sí ver tu historial, reclamar tus premios y disponer de tu saldo."},
+	"ERR_ORDER_INTERNAL_ACCOUNT": {http.StatusForbidden, "El personal de Libox no puede comprar boletos."},
 
 	// What the prevention rules ask for before this much is spent. The words are the ones of L3 V27, §8.2.
 	"ERR_COMPLIANCE_SOURCE_DECLARATION_REQUIRED":   {http.StatusPreconditionRequired, "Para continuar, necesitamos que declares el origen de los fondos."},
@@ -151,6 +152,14 @@ var rules = map[string]rule{
 	"ERR_GUARD_EVALUATION_FAILED": {http.StatusInternalServerError, internalMessage},
 }
 
+// public is the code of the contract for one that the database keeps for this service (L3 V27 §8.2).
+func public(code string) string {
+	if code == "ERR_ORDER_SELF_EXCLUDED" {
+		return "ERR_LIMIT_SELF_EXCLUDED"
+	}
+	return code
+}
+
 // failureOf translates an error. Whatever it does not know is an internal error.
 func failureOf(err error) failure {
 	var invalid *invalidRequest
@@ -162,8 +171,9 @@ func failureOf(err error) failure {
 		if better, ok := explanationOf(err); ok {
 			return failure{http.StatusBadRequest, coded.Code, better}
 		}
-		if found, ok := rules[coded.Code]; ok {
-			return failure{found.status, coded.Code, found.message}
+		code := public(coded.Code)
+		if found, ok := rules[code]; ok {
+			return failure{found.status, code, found.message}
 		}
 		if strings.HasPrefix(coded.Code, "ERR_RBAC_") {
 			return failure{http.StatusForbidden, coded.Code, forbiddenMessage}

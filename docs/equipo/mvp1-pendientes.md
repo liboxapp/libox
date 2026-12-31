@@ -59,6 +59,10 @@ para que lo use alguien de verdad.
 - **Renovar la sesión.** Dos cosas se apoyan en cómo se comporta Supabase, y en local solo las hace el simulado: que
   acepte el testigo anterior al vigente, y que con dos renovaciones a la vez responda un conflicto, que no cierra la
   sesión. Se comprueban con el proyecto de verdad.
+- **Autoexclusión sin fecha de fin.** A quien se autoexcluyó se le dice qué puede hacer todavía, pero no hasta
+  cuándo dura, como pide L3 V27 §8.2: la aplicación no puede leer esa tabla y falta una consulta de la base (Diego).
+  Si su cobro ya había entrado, la pantalla solo dice que no hubo boletos. Reclamar premios y disponer del saldo no
+  tienen pantalla todavía. Ninguna operación de MVP1 deja hoy a nadie autoexcluido.
 - **La base de las sesiones.** Sus tres operaciones, abrir, comprobar y cerrar, constan verificadas el 31/12/2026, a
   falta de que Diego las confirme.
 - **Sesiones por inactividad.** La base cierra la del personal a los 15 minutos y las demás a los 30. Lo prueba la
