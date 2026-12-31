@@ -2,7 +2,7 @@
 title: MVP1 — qué quedó fuera
 status: borrador
 tags: [mvp1, pendientes]
-updated: 2026-12-30
+updated: 2026-12-31
 description: Lo que MVP1 no hace todavía, qué le falta a cada cosa y de quién depende.
 ---
 
@@ -21,7 +21,7 @@ para que lo use alguien de verdad.
 | **Nombres comerciales repetidos.** Dos organizadores pueden llamarse igual, o uno llamarse «Libox», y ese nombre es público | Qué nombres no se admiten y quién lo mira | Diego y Adrián |
 | **Organizador suspendido.** No puede publicar, pero lo que ya publicó se sigue vendiendo: la base no mira al organizador al reservar ni al cobrar. Hoy solo lo suspende el sistema, si vence su expediente | Qué pasa con sus sorteos publicados | Adrián |
 | **Textos legales.** El reglamento, la declaración jurada y la plantilla de las bases son de ensayo: se aceptan sin leer un texto `[LEGAL→ABOGADO]` | El texto de cada uno y dónde guardarlo | El abogado y Diego |
-| **Cobro.** El aviso del proveedor lo hace una ruta local | Contrato con el proveedor y su webhook autenticado | Diego |
+| **Cobro.** El aviso del proveedor lo hace una ruta local | Contrato con el proveedor, su webhook autenticado y dos operaciones que la base no tiene: anotar el cobro que el proveedor rechaza y anotar una devolución | Diego |
 | **Dinero sin boleto.** Si entra un cobro con el mercado suspendido, consta el dinero y no se emite boleto. Queda como error en el registro del servicio, y quien compró lo ve en la página de su compra, sin el motivo | Quién lo mira y cómo se devuelve | Diego y Adrián |
 | **Coste del envío.** Lo paga quien gana, y la página dice que no se informa cuánto cuesta. El PRD (RN-18) pide enseñar el rango por zona antes de comprar | Que crear o publicar el sorteo guarde los rangos | Diego: base |
 | **Probabilidad.** El PRD (PU-03) la pide junto al precio y los boletos. La página da los vendidos y el total, sin calcularla | Cómo se expresa mientras se siguen vendiendo | Adrián |
@@ -41,9 +41,10 @@ para que lo use alguien de verdad.
   trae esos dos datos.
 - **Mercado suspendido.** La portada sale vacía y no dice por qué; la página de cada sorteo sí. La página de compra
   no ofrece un pago que no daría boletos.
-- **Cobros que entran sin boletos.** Desde el 30/12/2026 la base ensaya la compra antes de abrir el cobro: si no
-  daría boletos, no lo abre. Un cobro que ya estaba abierto se comprueba otra vez antes de cobrarlo. El dinero
-  todavía puede entrar sin boletos en dos casos, y la página lo dice y pide no pagar otra vez:
+- **Cobros que entran sin boletos.** La base ensaya la compra antes de abrir el cobro: si no daría boletos, no lo
+  abre. Un cobro que ya estaba abierto se comprueba otra vez antes de cobrarlo. La base lo dio por verificado el
+  31/12/2026, a falta de que Diego lo confirme. El dinero todavía puede entrar sin boletos en dos casos, y la página
+  lo dice y pide no pagar otra vez:
   - Algo cambia entre abrir el cobro y aprobarlo: el mercado, el sorteo, la persona, o la reserva, que vence con la
     venta ya cerrada. Con un proveedor real hará falta un margen antes de ese vencimiento.
   - La misma persona abre dos cobros a la vez, y los dos juntos pasan de un límite. Cada comprobación cuenta lo ya
