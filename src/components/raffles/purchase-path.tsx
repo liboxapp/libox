@@ -3,10 +3,9 @@
 import { startTransition, useActionState, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { registerIdentityResult } from '@/app/organizadores/actions';
 import { takePurchaseStep } from '@/app/organizadores/sorteos/actions';
 import { Notice, TextField } from '@/components/organizers/form-parts';
-import { IdentityForm } from '@/components/organizers/sign-up-forms';
+import { IdentityForm, useIdentity } from '@/components/organizers/sign-up-forms';
 import { StepList } from '@/components/organizers/step-list';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { formatCount } from '@/lib/format';
@@ -81,7 +80,7 @@ export function PurchasePath({ raffle, person, orders, documents, now }: Props) 
   const isFound = orders.some(({ order_trace_id }) => order_trace_id === kept?.trace);
   const attempt = isFound ? null : kept;
 
-  const [identity, registerIdentity] = useActionState(registerIdentityResult, null);
+  const [identity, registerIdentity, identityTurn] = useIdentity(person.verified);
   const [answered, dispatch, pending] = useActionState(
     async (previous: Answer | null, { step, formData, order }: { step: PurchaseStep; formData: FormData; order?: string }): Promise<Answer> => {
       const take = (sent: Partial<Parameters<typeof takePurchaseStep>[1]>) =>
@@ -288,7 +287,7 @@ export function PurchasePath({ raffle, person, orders, documents, now }: Props) 
           identity:
             step === 'identity' ? (
               <div ref={takeDueFocus} tabIndex={-1} role="group" aria-label="Identidad" className="rounded-lg">
-                <IdentityForm state={identity} action={registerIdentity} />
+                <IdentityForm state={identity} action={registerIdentity} turn={identityTurn} />
               </div>
             ) : (
               identity?.ok && <Notice ok>{identity.message}</Notice>

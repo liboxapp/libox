@@ -121,26 +121,18 @@ test('a person whose identity check fails cannot sign up an organizer', async ({
   await expect(page.getByRole('button', { name: 'Dar de alta' })).toHaveCount(0);
 });
 
-test('a form that gets no answer does not leave the page in English, and it can be loaded again', async ({ page }) => {
-  await actAs(page, LUIS);
-  await page.getByRole('link', { name: 'Dar de alta un organizador' }).click();
-  await page.getByLabel('Resultado de la verificación').selectOption({ label: 'No pasa' });
-  await page.route('**/organizadores/**', (route) => (route.request().method() === 'POST' ? route.abort() : route.fallback()));
-  await page.getByRole('button', { name: 'Registrar verificación' }).click();
-
-  await expect(page.getByRole('heading', { name: 'Algo falló en esta página', level: 1 })).toBeVisible();
-  await expect(currentActor(page)).toHaveText(LUIS.label);
-  await page.getByRole('button', { name: 'Volver a cargar' }).click();
-  await expect(page.getByLabel('Resultado de la verificación')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Algo falló en esta página' })).toHaveCount(0);
-});
-
-test('leaving without an answer shows a page in Spanish, with a way out', async ({ page }) => {
+test('leaving without an answer shows a page in Spanish, that can be loaded again or left', async ({ page }) => {
   await actAs(page, LUIS);
   await page.route(/\/organizadores/, (route) => (route.request().method() === 'POST' ? route.abort() : route.fallback()));
+  const failed = page.getByRole('heading', { name: 'Algo falló en esta página', level: 1 });
   await page.getByRole('button', { name: 'Salir' }).click();
+  await expect(failed).toBeVisible();
+  await page.getByRole('button', { name: 'Volver a cargar' }).click();
+  await expect(currentActor(page)).toHaveText(LUIS.label);
+  await expect(failed).toHaveCount(0);
 
-  await expect(page.getByRole('heading', { name: 'Algo falló en esta página', level: 1 })).toBeVisible();
+  await page.getByRole('button', { name: 'Salir' }).click();
+  await expect(failed).toBeVisible();
   await page.getByRole('link', { name: 'Ver los sorteos' }).click();
   await expect(page.getByRole('heading', { name: 'Sorteos a la venta' })).toBeVisible();
 });

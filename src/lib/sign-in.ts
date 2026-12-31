@@ -10,7 +10,7 @@ const HOME = '/organizadores';
 
 /** Written in a form of a page that is still open, where what was typed is kept. */
 export const SESSION_OVER =
-  'Tu sesión venció y no se hizo nada. Lo que escribiste sigue aquí: ingresa en otra pestaña y vuelve a enviarlo.';
+  'Tu sesión venció y este envío no se hizo. Lo que escribiste sigue aquí: ingresa en otra pestaña y vuelve a enviarlo.';
 
 /** The provider does not answer, or the service does not: whether the session is over cannot be told. */
 export const ACCESS_UNKNOWN = 'No podemos comprobar tu acceso ahora mismo. Vuelve a intentarlo en un momento.';

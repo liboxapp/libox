@@ -133,10 +133,10 @@ describe('a form of a tab that shows somebody else', () => {
     nothingWasDone();
   });
 
-  it('registers no identity check', async () => {
+  it('registers no identity check, and keeps the result', async () => {
     const state = await registerIdentityResult(null, form({ result: 'PASS', actor: ROSA }));
 
-    expect(state).toEqual({ ok: false, message: expect.stringContaining('ya no está al día') });
+    expect(state).toEqual({ ok: false, message: expect.stringContaining('ya no está al día'), result: 'PASS' });
     nothingWasDone();
   });
 
@@ -267,6 +267,19 @@ describe('takeStep', () => {
     );
 
     expect(state?.typed).toEqual({ approve, activate: { reason: 'Revisado', expiresOn: '' } });
+  });
+
+  // The page, which is read again, says then whether it is done.
+  it('still does not know whether a step was done when it is sent again and refused', async () => {
+    const lost = { step: 'submit', ok: false, lost: true, message: 'Algo falló', typed: {} };
+    const refused = { error: { code: 'ERR_KYB_ALREADY_SUBMITTED', message: 'Ya presentaste el expediente.', trace_id: 't' } };
+
+    answer(409, refused);
+    expect(await takeStep(lost, form({ step: 'submit', organizer: CLIENT }))).toMatchObject({ ok: false, lost: true });
+    answer(409, refused);
+    expect((await takeStep(lost, form({ step: 'activate', organizer: CLIENT })))?.lost).toBeUndefined();
+    answer(200, {});
+    expect((await takeStep(lost, form({ step: 'submit', organizer: CLIENT })))?.lost).toBeUndefined();
   });
 
   it('refuses a step it does not know', async () => {

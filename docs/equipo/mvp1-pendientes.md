@@ -84,10 +84,11 @@ MVP1 funciona con datos ficticios, en tu máquina ([cómo probarlo](mvp1-local.m
   abierta hasta que venza.
 - **Los tres sellos de la portada** afirman cosas que hoy no se comprueban: la prueba criptográfica de cada
   sorteo, el RUC activo y las pasarelas reguladas. El texto es de Adrián `[LEGAL→ABOGADO]`.
-- **Un corte de conexión al verificar la identidad, en el alta, en cualquier paso de la ficha del organizador, al
-  ingresar o al salir** cambia la página por la de error y se pierde lo escrito. Los demás pasos del sorteo y de la
-  compra lo aguantan sin salir de la página. Si la conexión no ha vuelto, sus botones acaban en la página de error
-  del navegador.
+- **Un corte de conexión al salir o al cambiar de cuenta** cambia la página por la de error. Si la conexión no ha
+  vuelto, sus botones acaban en la de error del navegador. Los formularios del ingreso, el alta, la ficha, el sorteo y la
+  compra aguantan el corte sin salir de la página y conservan lo escrito, menos la contraseña y el código.
+  Si en otra pestaña entró otra persona, la página pasa a ser la suya y el formulario empieza vacío.
+  Si la conexión vuelve y se corta otra vez mientras la página se vuelve a leer, sale la de error del navegador.
 
 ## Antes de desplegar: subir Next.js
 

@@ -102,6 +102,31 @@ test('the staff gets nowhere with the password alone', async ({ page }) => {
   await expect(currentActor(page)).toHaveText(CARMEN.label);
 });
 
+test('signing in goes on when an answer gets lost, with the password and with the code', async ({ page }) => {
+  const cut = () => page.route('**/ingresar**', (route) => (route.request().method() === 'POST' ? route.abort() : route.fallback()));
+  await page.goto('/ingresar');
+  await page.getByLabel('Correo').fill(CARMEN.email);
+  await page.getByLabel('Contraseña').fill(PASSWORD);
+  await cut();
+  await page.getByRole('button', { name: 'Ingresar', exact: true }).click();
+  await expect(alert(page)).toContainText('no pudimos confirmar tu ingreso');
+  await expect(page.getByLabel('Correo')).toHaveValue(CARMEN.email);
+
+  await page.unrouteAll();
+  await page.getByLabel('Contraseña').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Ingresar', exact: true }).click();
+  const code = page.getByLabel('Código', { exact: true });
+  await code.fill(CODE);
+  await cut();
+  await page.getByRole('button', { name: 'Confirmar' }).click();
+  await expect(alert(page)).toContainText('no pudimos confirmar el código');
+
+  await page.unrouteAll();
+  await code.fill(CODE);
+  await page.getByRole('button', { name: 'Confirmar' }).click();
+  await expect(currentActor(page)).toHaveText(CARMEN.label);
+});
+
 test('no script of the page can read the session', async ({ page }) => {
   await actAs(page, ELENA);
   await page.getByRole('button', { name: 'Salir' }).click();

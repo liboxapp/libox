@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useId, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronDown } from 'lucide-react';
 import { createRaffle, type RaffleState } from '@/app/organizadores/actions';
@@ -9,23 +9,25 @@ import { DRAFT_FIELDS, type DraftFields } from '@/lib/organizers/raffle-draft';
 import { MAYBE_CREATED } from '@/lib/raffles/raffle';
 import { cn } from '@/lib/utils';
 import { controlClass, Field, MoneyField, Notice, SubmitButton, TextField, Unwrapped } from './form-parts';
+import { typedIn, useSentAction } from './sent-action';
 import { ShownActorField } from './shown-actor';
+
+const lostRaffle = (_previous: RaffleState, formData: FormData) => ({
+  message: MAYBE_CREATED,
+  typed: Object.fromEntries(DRAFT_FIELDS.map((name) => [name, typedIn(formData, name)])) as DraftFields,
+});
 
 /** Once the raffle exists, its own page takes over. */
 export function RaffleForm({ organizer, saleEnd }: { organizer: string; saleEnd: string }) {
   const router = useRouter();
-  const [state, action] = useActionState(async (previous: RaffleState, formData: FormData) => {
-    // The answer can also be lost between the browser and the web.
-    const next = await createRaffle(previous, formData).catch(() => ({
-      message: MAYBE_CREATED,
-      typed: Object.fromEntries(DRAFT_FIELDS.map((name) => [name, String(formData.get(name) ?? '')])) as DraftFields,
-    }));
+  const [state, action, , turn] = useSentAction(async (previous: RaffleState, formData: FormData) => {
+    const next = await createRaffle(previous, formData);
     if (next && 'created' in next) {
       // Going back leads to the organizer, and not to a form that was already sent.
       router.replace(rafflePage(next.created));
     }
     return next;
-  }, null);
+  }, lostRaffle);
   if (state && 'created' in state) return <Notice ok>Creaste el sorteo. Abriendo su página…</Notice>;
   const typed: Partial<DraftFields> = state?.typed ?? {};
 
@@ -102,7 +104,7 @@ export function RaffleForm({ organizer, saleEnd }: { organizer: string; saleEnd:
       </Group>
 
       <div className="grid gap-5">
-        {state && <Notice>{state.message}</Notice>}
+        {state && <Notice key={turn}>{state.message}</Notice>}
         <SubmitButton>Crear sorteo</SubmitButton>
       </div>
     </form>

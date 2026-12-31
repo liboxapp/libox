@@ -67,6 +67,6 @@ export async function actingPerson(
   if (text(formData, 'actor') === person.id) return { ok: true, person };
   return {
     ok: false,
-    message: `Esta página ya no está al día: ahora actúa ${personLabel(person)}. No se hizo nada. Recárgala para seguir.`,
+    message: `Esta página ya no está al día: ahora actúa ${personLabel(person)}. Este envío no se hizo. Recárgala para seguir.`,
   };
 }

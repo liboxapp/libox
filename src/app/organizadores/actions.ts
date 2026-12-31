@@ -18,13 +18,16 @@ import { isOverTheLimit, MAYBE_CREATED } from '@/lib/raffles/raffle';
 
 /* Every action starts by asking who acts, which refuses outside the local environment. */
 
-export type IdentityState = { ok: boolean; message: string } | null;
+/** `result`: what was chosen, when it was not registered or nobody knows. */
+export type IdentityState = { ok: boolean; message: string; result?: string } | null;
 export type SignUpState = { message: string; displayName: string } | null;
 export type RaffleState = { message: string; typed: DraftFields } | { created: string } | null;
 export type StepState = {
   step: string;
   ok: boolean;
   message: string;
+  /** Nobody knows whether it was done. */
+  lost?: boolean;
   /** What was last sent in the form of each step, so that a rejection does not erase it. */
   typed: Partial<Record<string, { reason: string; expiresOn: string }>>;
 } | null;
@@ -54,10 +57,11 @@ export async function registerIdentityResult(
   formData: FormData,
 ): Promise<IdentityState> {
   const acting = await actingPerson(formData);
-  if (!acting.ok) return acting;
+  const chosen = text(formData, 'result');
+  if (!acting.ok) return { ...acting, result: chosen };
 
-  const result = await registerIdentity(text(formData, 'result'));
-  if (!result.ok) return { ok: false, message: result.message };
+  const result = await registerIdentity(chosen);
+  if (!result.ok) return { ok: false, message: result.message, result: chosen };
   if (!result.data.verified) return { ok: false, message: IDENTITY_FAILED };
   refresh();
   return { ok: true, message: 'Tu identidad quedó verificada.' };
@@ -131,13 +135,17 @@ export async function takeStep(previous: StepState, formData: FormData): Promise
   const reason = text(formData, 'reason');
   const expiresOn = text(formData, 'expires_on');
   const typed = { ...previous?.typed, [step]: { reason, expiresOn } };
+  // A refusal does not say whether the time before did it.
+  const lost = previous?.step === step ? previous.lost : undefined;
   const acting = await actingPerson(formData);
   const taken = STEPS.get(step);
   if (!taken) notFound();
-  if (!acting.ok) return { step, ok: false, message: acting.message, typed };
+  if (!acting.ok) return { step, ok: false, lost, message: acting.message, typed };
 
   const result = await taken.call(text(formData, 'organizer'), reason, expiresOn);
   // Also after a rejection: the page shows what the database has.
   refresh();
-  return { step, ok: result.ok, message: result.ok ? taken.done : result.message, typed };
+  return result.ok
+    ? { step, ok: true, message: taken.done, typed }
+    : { step, ok: false, lost, message: result.message, typed };
 }
