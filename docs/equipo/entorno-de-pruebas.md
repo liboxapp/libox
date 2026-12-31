@@ -18,9 +18,12 @@ Hacen falta una cuenta gratuita en [Supabase](https://supabase.com/dashboard), o
 [Render](https://dashboard.render.com), y un Mac donde ya funcione [`make local`](mvp1-local.md), con Docker en marcha.
 En Render, no añadas una tarjeta: sin ella, al agotar lo gratuito el servicio se para en lugar de cobrar.
 
-1. **En Supabase, crea el proyecto.** Región *East US (North Virginia)*, junto a Render. Guarda la contraseña de la
-   base. Entre las opciones de seguridad, desmarca *Enable Data API* y deja sin marcar *Enable automatic RLS*: con
-   ella, la aplicación no vería ninguna fila.
+1. **En Supabase, crea el proyecto,** en una organización con plan *Free*. Guarda la contraseña de la base.
+   - En *Region*, pulsa *Need a specific region?* y elige *East US (North Virginia)*, junto a Render. Después no se puede
+     cambiar. Si solo ofrece *Americas*, elígela: la dirección del paso 2 dice cuál te tocó. Si no es `us-east-1`, pon
+     la más cercana en `region`, en `render.yaml`, antes del paso 3.
+   - En *Data access*, desmarca *Enable Data API* y deja sin marcar *Enable RLS on new tables automatically*: con ella,
+     la aplicación no vería ninguna fila.
 2. **En el Mac, copia la base.** Desde la carpeta del repositorio:
 
    ```bash
@@ -73,7 +76,7 @@ El registro del servicio está en Render, en *Logs*.
 | El servicio no arranca y dice qué variable falta o no sirve | Corrígela en *Environment* |
 | `make sandbox-db` dice que la copia se quedó a medias | Repítela: empieza de nuevo sin preguntar, y la conexión que da es otra. Pégala en Render |
 | `make sandbox-db` dice que la base se copió, pero la aplicación no entra | La conexión nueva ya está en el portapapeles. Pégala en Render y mira el registro a los cinco minutos: Supabase tarda en aprender una contraseña. Si sigue sin entrar, es que no admite el usuario propio de la aplicación, y eso pide cambiar el código |
-| `make sandbox-db` se niega porque el proyecto tiene cosas que no puso, o por *Enable automatic RLS* | Usa un proyecto vacío, creado como en el paso 1 |
+| `make sandbox-db` se niega porque el proyecto tiene cosas que no puso, o por *Enable RLS on new tables automatically* | Usa un proyecto vacío, creado como en el paso 1 |
 
 ## Quitarlo
 
