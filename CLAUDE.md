@@ -33,7 +33,8 @@ mismo día decidió los 211 de la segunda lectura
 ([registro](docs/superpowers/specs/c1-l3-v8/decisiones-2026-12-14-b.md)); rev12 los recoge. La garantía
 del sorteo quedó sustituida el 27/10: bajo el mínimo se cancela
 ([registro](docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-27.md)). El 12/10 eligió Render para alojar el backend Go,
-en lugar de Vercel, y PostgreSQL 17. Aplicar los registros
+en lugar de Vercel, y PostgreSQL 17. El 31/12 llevó también el frontend a Render, en lugar de
+Vercel Pro ([registro](docs/superpowers/specs/c1-l3-v8/decisiones-2026-12-31.md)). Aplicar los registros
 [del 04/10](docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-04.md) y
 [del 12/10](docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-12.md), con sus pendientes,
 y la [decisión de stack](docs/superpowers/specs/2026-10-02-stack-go-frontend-ts.md).
@@ -91,9 +92,10 @@ criterios de aceptación (leer el diff, correr los checks), sin repetir el traba
 **ASS-001** (custodia del dinero) sigue abierta. **ASS-002** se ratificó
 a TypeScript (doc 20 de Outline, revisión 23); **D-10 la sustituye para el backend
 por Go** (2026-10-02), registrada en el doc 20 como CHANGE-006. Consta en la base de trabajo
-(L3 V27, rev12); en el canon del repositorio (L3 V7) no, y falta completar D1. Supabase Pro y Vercel Pro (frontend) fueron confirmados el 2026-09-30;
-conservar Trigger.dev quedó ratificado el 2026-10-04, y Render para el backend Go y
-PostgreSQL 17, el 2026-10-12 ([registro](docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-12.md)).
+(L3 V27, rev12); en el canon del repositorio (L3 V7) no, y falta completar D1. Supabase Pro fue confirmado el 2026-09-30;
+conservar Trigger.dev quedó ratificado el 2026-10-04; Render para el backend Go y
+PostgreSQL 17, el 2026-10-12 ([registro](docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-12.md)), y
+Render para el frontend, el 2026-12-31 ([registro](docs/superpowers/specs/c1-l3-v8/decisiones-2026-12-31.md)).
 ACT-R6-07, aprobado el 2026-10-18: frontend Next.js 16/TypeScript con Turbopack en
 desarrollo y producción; validaciones pendientes en el
 [OS AI](docs/equipo/sistema-operativo-ia.md#act-r6-07-nextjs-16-y-turbopack).
