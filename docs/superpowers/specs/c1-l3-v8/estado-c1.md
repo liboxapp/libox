@@ -2,7 +2,7 @@
 title: C1 — estado de entrega y dependencias
 status: borrador
 tags: [r0, c1, seguimiento]
-updated: 2026-10-28
+updated: 2026-12-31
 description: Entregas C1, reconciliación Cowork y aportes pendientes, distinguiendo integración documental, emisión y operación real.
 ---
 
@@ -40,7 +40,7 @@ continúa suspendida; las pruebas y la revisión automatizada siguen activas.
 
 | Frente | Entrega y evidencia |
 |---|---|
-| Proveedores | Supabase Pro + Trigger.dev + Vercel Pro (frontend); Render para el backend Go y PostgreSQL 17 (12/10); techo de infraestructura US$250, por recalcular. Mercado Pago elegido. Truora priorizado para evaluar KYC/KYB, sin contratación |
+| Proveedores | Supabase Pro + Trigger.dev; Render para el backend Go y PostgreSQL 17 (12/10), y para el frontend en lugar de Vercel Pro ([31/12](decisiones-2026-12-31.md)); techo de infraestructura US$250, por recalcular. Mercado Pago elegido. Truora priorizado para evaluar KYC/KYB, sin contratación |
 | L3 | [Candidato completo](LIBOX_ESPECIFICACION_TECNICA_L3_V8_DRAFT.md), con TypeScript, sesiones, HMAC, recuperación, F1–F7 y registros de pendientes |
 | Preservación | 32 bloques de código protegido de V7 conservados, salvo líneas vacías/espacios finales; prueba automática. No demuestra corrección del código heredado |
 | API | OpenAPI 3.1 `2.0.0-draft.3`: 61 operaciones inventariadas +32 auxiliares; 50 pruebas, 93 intercambios HTTP de fixtures y 13 del cliente TypeScript |

@@ -2,7 +2,7 @@
 title: Sistema operativo de IA — cómo trabaja Claude Code en Libox
 status: vigente
 tags: [equipo, claude-code, hooks, skills, agentes, memoria]
-updated: 2026-12-13
+updated: 2026-12-31
 description: Manual humano de la capa operativa de IA del repo — qué carga Claude, qué hace cumplir el harness, qué skills y agentes existen, cómo se orquesta y cómo se extiende.
 ---
 
@@ -165,9 +165,10 @@ y en [pendientes y decisiones técnicas Rev6](https://liboxapp.getoutline.com/do
   actualizar y verificar el lockfile, ejecutar lint, build y tests, validar el
   despliegue e incorporar la decisión en L3 mediante su proceso de emisión.
 - **Licencia y hosting:** Turbopack usa licencia MIT, sin coste de licencia ni
-  obligación de alojarse en Vercel. Vercel Pro conserva la elección para frontend;
-  Render aloja API y worker Go según las
-  [decisiones del 12/10](../superpowers/specs/c1-l3-v8/decisiones-2026-10-12.md).
+  obligación de alojarse en Vercel. Render aloja la API y el worker Go según las
+  [decisiones del 12/10](../superpowers/specs/c1-l3-v8/decisiones-2026-10-12.md), y
+  también el frontend desde las
+  [del 31/12](../superpowers/specs/c1-l3-v8/decisiones-2026-12-31.md).
 
 Es una decisión aprobada documentada en el OS AI; no emite el canon, completa D1
 ni abre el [código reservado a Diego](../../.claude/rules/src-congelado.md).

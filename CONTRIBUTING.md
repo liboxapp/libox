@@ -135,12 +135,14 @@ certifican el ledger ni añaden un umbral de latencia distinto al de L3 §13.2.
 
 ### Proveedores pendientes y preparación
 
-**Confirmados:** Supabase Pro y Vercel Pro para el frontend
+**Confirmados:** Supabase Pro
 ([2026-09-30](docs/superpowers/specs/2026-09-30-r0-c1-design.md)), Trigger.dev y
 autenticación administrada
-([2026-10-04](docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-04.md)), y Render con
+([2026-10-04](docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-04.md)), Render con
 PostgreSQL 17 para el backend Go
-([2026-10-12](docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-12.md)). Ninguna
+([2026-10-12](docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-12.md)), y Render también
+para el frontend, en lugar de Vercel Pro
+([2026-12-31](docs/superpowers/specs/c1-l3-v8/decisiones-2026-12-31.md)). Ninguna
 herramienta de código queda ratificada por estas elecciones. Los candidatos de ORM y de
 ejecución de trabajos que esta sección nombraba antes no figuran en esas decisiones.
 Siguen abiertos el inventario y la excepción de Auth/KMS, MFA por rol, almacenamiento

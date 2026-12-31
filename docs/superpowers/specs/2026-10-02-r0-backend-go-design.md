@@ -2,7 +2,7 @@
 title: R0 — adaptación del backend a Go
 status: aprobado
 tags: [libox, r0, backend, go, decision]
-updated: 2026-10-12
+updated: 2026-12-31
 description: Decisión de Diego de implementar el backend en Go (D-10), qué cambia frente a D-01, herramientas propuestas, presupuesto e impacto en L3, planes y harness.
 ---
 
@@ -21,6 +21,10 @@ worker) y PostgreSQL 17. Sustituye la elección de Vercel del 04/10 y coincide
 con la alternativa Render de la tabla de herramientas. Región, conexiones,
 worker separado, despliegue, credencial AWS para KMS y coste siguen por validar;
 ver el [registro del 12/10](c1-l3-v8/decisiones-2026-10-12.md).
+
+**Cambio del 31/12:** el frontend también va en Render, en lugar de Vercel Pro. La tabla
+y el diagrama de abajo son los del 02/10; ver el
+[registro del 31/12](c1-l3-v8/decisiones-2026-12-31.md).
 
 ## Decisión
 
