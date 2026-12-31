@@ -2,7 +2,7 @@ import { cache } from 'react';
 import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { CODE_NEEDED, fetchSession } from '@/lib/auth';
-import { isLocal } from '@/lib/env';
+import { hasTestPeople } from '@/lib/env';
 import { ACCESS_UNKNOWN, CODE_PATH, SESSION_OVER, signInPage } from '@/lib/sign-in';
 import { CODE_EXPIRED, type Failure, type Person, type Result } from './api';
 import { personLabel } from './copy';
@@ -20,9 +20,9 @@ async function askedAsLocalhost(): Promise<boolean> {
   return /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host);
 }
 
-/** All of this is for the local environment only, for now. */
+/** All of this is for the local environment only, and the sandbox, which is one behind a door. */
 export async function refuseOutsideLocal(): Promise<void> {
-  if (!isLocal() || !(await askedAsLocalhost())) notFound();
+  if (!hasTestPeople() || !(await askedAsLocalhost())) notFound();
 }
 
 /** A token that nobody could renew ends, and the session may go on. */

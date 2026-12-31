@@ -70,6 +70,29 @@ describe('the home page', () => {
   });
 });
 
+describe('the header of the public pages', () => {
+  const htmlIn = async (environment: string) => {
+    vi.stubEnv('LIBOX_ENV', environment);
+    answers(200, { items: [], next_cursor: null });
+    return renderToStaticMarkup(await home());
+  };
+
+  it.each([
+    ['local', true],
+    ['sandbox', true],
+    ['production', false],
+  ])('leads to sign in only where there are people of test: %s', async (environment, leads) => {
+    expect((await htmlIn(environment)).includes('href="/ingresar"')).toBe(leads);
+  });
+
+  it('says in the sandbox that nothing is real', async () => {
+    const warning = 'Entorno de pruebas: nada es real. No escribas datos de personas reales.';
+    expect(await htmlIn('sandbox')).toContain(warning);
+    expect(await htmlIn('local')).not.toContain('Entorno');
+    expect(await htmlIn('production')).not.toContain('Entorno');
+  });
+});
+
 describe('the address of a raffle', () => {
   it('leads to it, with its name as the title', async () => {
     answers(200, RAFFLE);
