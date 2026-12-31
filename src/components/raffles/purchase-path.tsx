@@ -136,14 +136,15 @@ export function PurchasePath({ raffle, person, orders, documents, now }: Props) 
   /** One that would not give its tickets any more. While its payment is open, the raffle takes no other purchase. */
   const unpayable = (order: Order) => {
     const { quantity, cash_amount, purchase_state } = order;
-    const why = !isLate(order, new Date(now))
+    const late = isLate(order, new Date(now));
+    const why = !late
       ? 'Pagarlo ahora no daría los boletos.'
       : `Se acabó el tiempo de la reserva, y ya no se puede pagar.${raffle.sale_open ? ' Hasta que se resuelva, no puedes reservar otros boletos en este sorteo.' : ''}`;
     return (
       <Notice key={order.order_id} focus={isAnswered(order)}>
         {purchase_state === 'PAYMENT_OPEN'
           ? `Abriste un cobro de ${solesOf(cash_amount)} por ${ticketsText(quantity)} y sigue sin resolver. ${why}`
-          : `Tienes ${ticketsText(quantity)} sin pagar, y este sorteo no admite pagos ahora.`}
+          : `Tienes ${ticketsText(quantity)} sin pagar, y ${late ? 'se acabó el tiempo de la reserva' : 'este sorteo no admite pagos ahora'}.`}
       </Notice>
     );
   };

@@ -50,9 +50,10 @@ para que lo use alguien de verdad.
     venta ya cerrada. Con un proveedor real hará falta un margen antes de ese vencimiento.
   - La misma persona abre dos cobros a la vez, y los dos juntos pasan de un límite. Cada comprobación cuenta lo ya
     pagado, no lo que está por cobrarse. Lo decide Diego.
-- **Un cobro abierto cuya reserva venció.** Ya no se puede pagar, y ninguna operación de MVP1 lo cierra. La página lo
-  explica. Mientras siga abierto, esa persona no puede reservar otros boletos en el mismo sorteo: si el cobro viejo
-  entrara tarde, tendría las dos compras. Si puede reservar otra vez lo decide Diego.
+- **Un cobro abierto cuya reserva venció.** Antes se podía pagar, con la venta abierta, y daba boletos si cabían.
+  Ahora la base lo rechaza y ninguna operación de MVP1 lo cierra. La página lo explica. Mientras siga abierto, esa
+  persona no puede reservar otros boletos en el mismo sorteo: si el cobro viejo entrara tarde, tendría las dos
+  compras. Si puede reservar otra vez lo decide Diego.
 - **Los tres sellos de la portada** afirman cosas que hoy no se comprueban: la prueba criptográfica de cada
   sorteo, el RUC activo y las pasarelas reguladas. El texto es de Adrián `[LEGAL→ABOGADO]`.
 - **Un corte de conexión al verificar la identidad, en el alta, en cualquier paso de la ficha del organizador o al

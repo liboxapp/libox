@@ -577,8 +577,15 @@ describe('buying', () => {
 
       const { ok, message } = await pay();
       expect(ok).toBe(false);
-      expect(message).toContain('no se envió ningún cobro');
+      // An earlier try may have been charged: only this one is told.
+      expect(message).toContain('ahora no se envió ningún cobro');
       expect(message).not.toContain('puede que ya esté hecho');
+    });
+
+    it('says why it was refused though the purchases cannot be read', async () => {
+      answers(orders(opened), onSale, rejection(503, 'ERR_MARKET_SUSPENDED'));
+      noAnswer();
+      expect(await pay()).toEqual({ ok: false, code: 'ERR_MARKET_SUSPENDED', message: 'No se puede.' });
     });
 
     it('finds out from the check that another tab paid it', async () => {
@@ -619,6 +626,7 @@ describe('buying', () => {
       answers(orders({ ...pending, reserved_until: '2026-01-01T00:00:00Z' }), onSale);
       expect(await pay()).toMatchObject({ ok: false, message: expect.stringContaining('no daría los boletos') });
       expect(written()).toEqual([]);
+      expect(page()).toHaveLength(1);
     });
 
     it('charges nothing that would come too late for its tickets', async () => {

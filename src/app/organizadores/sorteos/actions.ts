@@ -208,7 +208,7 @@ export async function takeRaffleStep(step: RaffleStep, raffle: Raffle, formData:
   return taken;
 }
 
-const NOT_CHARGED = 'Algo falló antes de pagar, y no se envió ningún cobro. Vuelve a intentarlo.';
+const NOT_CHARGED = 'Algo falló antes de pagar, y ahora no se envió ningún cobro. Vuelve a intentarlo.';
 
 /** What the page showed when a step of the purchase was sent. */
 type Shown = { raffle_id: string; documents?: PendingDocument[]; attempt?: Attempt; order_id?: string };
