@@ -170,22 +170,26 @@ const RULES: PendingDocument = { document_code: 'RAFFLE_RULES', title: 'Reglamen
 
 describe('takesPayment', () => {
   const now = new Date('2026-12-27T19:00:00Z');
-  const raffle = { status: 'ACTIVE', payment_open: true, ends_at: '2027-01-05T23:00:00Z', tickets_available: 2 as number | null };
+  const raffle = { status: 'ACTIVE', payment_open: true, ends_at: '2027-01-05T23:00:00Z' };
   const late = { reserved_until: '2026-12-27T18:00:00Z' };
   const over = { ends_at: '2026-12-27T19:00:00Z' };
   it.each<[string, Partial<typeof raffle>, Partial<Order>, boolean]>([
     ['a raffle that sells', {}, {}, true],
     ['its minimum reached', { status: 'THRESHOLD_REACHED' }, {}, true],
-    ['a pause', { status: 'PAUSED' }, late, true],
+    ['a pause', { status: 'PAUSED' }, {}, true],
+    ['a pause and the reservation late', { status: 'PAUSED' }, late, false],
     ['the sale over and the reservation in time', { status: 'ENDED_TIME' }, {}, true],
     ['the hour gone and the reservation in time', over, {}, true],
     ['the sale over and the reservation late', { status: 'SOLD_OUT' }, late, false],
     ['the hour gone and the reservation late', over, late, false],
     ['the hour gone in a pause', { status: 'PAUSED', ...over }, late, false],
     ['the sale over and a reservation without an end', { status: 'ENDED_TIME' }, { reserved_until: null }, false],
-    ['a reservation that is late but was not let go', { tickets_available: 0 }, late, true],
-    ['a reservation let go, and room for it', {}, { status: 'EXPIRED', ...late }, true],
-    ['a reservation let go, and no room for it', { tickets_available: 1 }, { status: 'EXPIRED', ...late }, false],
+    ['the hour gone and a reservation without an end', over, { reserved_until: null }, false],
+    ['a reservation without an end while it sells', {}, { reserved_until: null }, true],
+    ['a reservation that is late but was not let go', {}, late, false],
+    ['a reservation that ends right now', {}, { reserved_until: '2026-12-27T19:00:00Z' }, false],
+    ['a payment that is open and the reservation late', {}, { purchase_state: 'PAYMENT_OPEN', ...late }, false],
+    ['a reservation let go', {}, { status: 'EXPIRED' }, false],
     ['an order that was cancelled', {}, { status: 'CANCELLED' }, false],
     ['what the database says that takes no payment', { payment_open: false }, {}, false],
     ['a pause that takes no payment', { payment_open: false, status: 'PAUSED' }, {}, false],

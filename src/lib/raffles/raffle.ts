@@ -117,7 +117,7 @@ export type Order = {
   order_id: string;
   quantity: number;
   status: string;
-  /** Where the purchase is. `RESERVED` and `PAYMENT_OPEN` can still be paid. */
+  /** Where the purchase is. `RESERVED` and `PAYMENT_OPEN` are not over: see `takesPayment`. */
   purchase_state: string;
   cash_amount: Money;
   reserved_until: string | null;
@@ -354,20 +354,18 @@ export function saleHour(raffle: PublishedRaffle, now: Date): string | null {
   return raffle.sale_open && status !== 'SOLD_OUT' ? 'La venta cierra' : null;
 }
 
-type Sale = Pick<PublishedRaffle, 'status' | 'ends_at' | 'payment_open' | 'tickets_available'>;
+type Sale = Pick<PublishedRaffle, 'status' | 'ends_at' | 'payment_open'>;
+
+export const isLate = ({ reserved_until }: Order, now: Date) => reserved_until !== null && new Date(reserved_until) <= now;
 
 /**
  * Whether a payment would give its tickets, as far as can be known before trying: the database decides.
- * One that comes too late is charged all the same, so it is not offered.
+ * It takes no payment once the reservation ran out, not even to go on with the one that is open.
  */
-export function takesPayment({ status, ends_at, payment_open, tickets_available }: Sale, order: Order, now: Date): boolean {
-  const isLetGo = order.status === 'EXPIRED';
-  if (order.status !== 'PENDING_PAYMENT' && !isLetGo) return false;
-  if (!payment_open) return false;
-  if (OVER.includes(status) || new Date(ends_at) <= now) {
-    return !isLetGo && order.reserved_until !== null && new Date(order.reserved_until) > now;
-  }
-  return !isLetGo || tickets_available === null || order.quantity <= tickets_available;
+export function takesPayment({ status, ends_at, payment_open }: Sale, order: Order, now: Date): boolean {
+  if (order.status !== 'PENDING_PAYMENT' || !payment_open || isLate(order, now)) return false;
+  const isOver = OVER.includes(status) || new Date(ends_at) <= now;
+  return !isOver || order.reserved_until !== null;
 }
 
 export const NO_PAYMENTS = 'Pagar ahora no daría los boletos. No se envió nada.';

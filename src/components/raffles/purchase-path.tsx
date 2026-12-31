@@ -17,6 +17,7 @@ import {
   attemptAfter,
   canAccept,
   howItEnded,
+  isLate,
   isLive,
   isQuantity,
   isStuck,
@@ -132,13 +133,16 @@ export function PurchasePath({ raffle, person, orders, documents, now }: Props) 
   });
   const said = (step: PurchaseStep) => <AnswerTo answer={answer} steps={[step]} />;
 
-  /** One that would not give its tickets any more. */
+  /** One that would not give its tickets any more. While its payment is open, the raffle takes no other purchase. */
   const unpayable = (order: Order) => {
     const { quantity, cash_amount, purchase_state } = order;
+    const why = !isLate(order, new Date(now))
+      ? 'Pagarlo ahora no daría los boletos.'
+      : `Se acabó el tiempo de la reserva, y ya no se puede pagar.${raffle.sale_open ? ' Hasta que se resuelva, no puedes reservar otros boletos en este sorteo.' : ''}`;
     return (
       <Notice key={order.order_id} focus={isAnswered(order)}>
         {purchase_state === 'PAYMENT_OPEN'
-          ? `Abriste un cobro de ${solesOf(cash_amount)} por ${ticketsText(quantity)} y sigue sin resolver. Pagarlo ahora no daría los boletos.`
+          ? `Abriste un cobro de ${solesOf(cash_amount)} por ${ticketsText(quantity)} y sigue sin resolver. ${why}`
           : `Tienes ${ticketsText(quantity)} sin pagar, y este sorteo no admite pagos ahora.`}
       </Notice>
     );
@@ -260,9 +264,8 @@ export function PurchasePath({ raffle, person, orders, documents, now }: Props) 
         <p className="font-medium">
           {ticketsText(quantity)}, {solesOf(cash_amount)}
           <span className="block text-caption text-secondary-foreground">
-            {isOpen
-              ? 'El cobro ya se abrió y no consta que entrara. Al pagar se sigue con ese mismo.'
-              : reserved_until && `Reservados hasta las ${limaTime(reserved_until)}.`}
+            {isOpen && 'El cobro ya se abrió y no consta que entrara. Al pagar se sigue con ese mismo. '}
+            {reserved_until && `Reservados hasta las ${limaTime(reserved_until)}.`}
             {bought && ' Es otra compra, aparte de la que ya pagaste.'}
             {!bought && stuck.length > 0 && ' Es otra compra, aparte de la que se cobró sin boletos.'}
             {others.some(isPayable) && ' Tienes además otra reserva sin pagar en este sorteo.'}

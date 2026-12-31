@@ -208,6 +208,8 @@ export async function takeRaffleStep(step: RaffleStep, raffle: Raffle, formData:
   return taken;
 }
 
+const NOT_CHARGED = 'Algo falló antes de pagar, y no se envió ningún cobro. Vuelve a intentarlo.';
+
 /** What the page showed when a step of the purchase was sent. */
 type Shown = { raffle_id: string; documents?: PendingDocument[]; attempt?: Attempt; order_id?: string };
 type Buy = (actor: string, shown: Shown, formData: FormData) => Promise<StepResult>;
@@ -300,11 +302,14 @@ const PURCHASE_STEPS: Record<PurchaseStep, Buy> = {
     const { code, message } = charged;
     const isLost = maybeDone(charged);
     const now = (await ordersAfter(actor, raffle_id))?.find((one) => one.order_id === order_id);
-    if (!now) return isLost ? { ok: false, code, message: MAYBE_DONE, fate: 'lost' } : { ok: false, code, message };
+    if (!now && !isLost) return { ok: false, code, message };
+    if (!now) return ready.ok ? { ok: false, code, message: MAYBE_DONE, fate: 'lost' } : { ok: false, code, message: NOT_CHARGED };
     // Somebody else opening the payment is not a reason not to charge it.
     const isRefused = isLive(now) && !isLost && code !== 'ERR_ORDER_PAYMENT_PENDING';
     if (!isRefused) return { code, ...outcomeOf(now) };
-    return { ok: false, code, message: ready.ok ? message : `${message} No se cobró nada.` };
+    if (ready.ok) return { ok: false, code, message };
+    // The notice of a payment that was open already may still come: only what was done now can be told.
+    return { ok: false, code, message: `${message} ${now.purchase_state === 'RESERVED' ? 'No se cobró nada.' : 'Ahora no se envió ningún cobro.'}` };
   },
 };
 

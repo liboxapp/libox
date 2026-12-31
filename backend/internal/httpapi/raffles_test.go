@@ -228,6 +228,10 @@ func TestRaffleEndpoints(t *testing.T) {
 			if want := []raffleCall{test.call}; !reflect.DeepEqual(api.raffles.calls, want) {
 				t.Errorf("calls %+v\nwant  %+v", api.raffles.calls, want)
 			}
+
+			// What the database refuses is never told as done.
+			api.raffles.err = &raffles.Error{Code: "ERR_MARKET_SUSPENDED"}
+			assertError(t, api.do("POST", "/api/v2"+test.path, ownerID, test.body), http.StatusServiceUnavailable, "ERR_MARKET_SUSPENDED")
 		})
 	}
 }
