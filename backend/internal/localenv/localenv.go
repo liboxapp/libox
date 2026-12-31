@@ -1,5 +1,6 @@
 // Package localenv reads the environment of the local stack: where to listen, which database
-// to use and the fictitious people who can act. It has no meaning outside a developer's machine.
+// to use and the fictitious people who can act. Besides a developer's machine it only means
+// something in the sandbox, the test environment on Render, behind the password of frontdoor.
 package localenv
 
 import (
@@ -9,6 +10,10 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"slices"
+	"strings"
+
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // Person is one of the fictitious people of the seed. Subrole is nil for an owner.
@@ -29,7 +34,13 @@ type Fixtures struct {
 	LegalDocuments   []string `json:"legal_documents"`
 }
 
-var errNotLocal = errors.New("LIBOX_ENV must be local: this is only for a developer's machine")
+// Sandbox is the LIBOX_ENV of the test environment on Render. The other one is local.
+const Sandbox = "sandbox"
+
+// applicationRole is who the service is in the database, there and here.
+const applicationRole = "libox_api"
+
+var errNotLocal = errors.New("LIBOX_ENV must be local or sandbox: this is for tests, with people who do not exist")
 
 // Config is everything the service needs to start.
 type Config struct {
@@ -48,22 +59,23 @@ type ProviderConfig struct {
 // AuthIssuer is who signs the tokens of the seed's accounts.
 const AuthIssuer = "https://auth.libox.test"
 
-// Load refuses to configure the service unless LIBOX_ENV is local and it listens on loopback:
-// the password of the fixtures' people is public, so anyone who reaches it can sign in as them.
+// Load refuses to configure the service unless LIBOX_ENV is one of the two for tests and it
+// listens on loopback: the password of the fixtures' people is public, so anyone who reaches it
+// can sign in as them.
 func Load(getenv func(string) string) (Config, error) {
-	if getenv("LIBOX_ENV") != "local" {
+	if !isForTests(getenv) {
 		return Config{}, errNotLocal
 	}
 	config := Config{DatabaseURL: getenv("LIBOX_DATABASE_URL"), Addr: getenv("LIBOX_API_ADDR"), AuthURL: getenv("LIBOX_AUTH_URL")}
 	if config.DatabaseURL == "" {
 		return Config{}, errors.New("LIBOX_DATABASE_URL is missing")
 	}
-	database, err := url.Parse(config.DatabaseURL)
-	if err != nil {
-		return Config{}, errors.New("LIBOX_DATABASE_URL is not a URL") // the cause would quote it
+	checkDatabase := checkLocalDatabase
+	if getenv("LIBOX_ENV") == Sandbox {
+		checkDatabase = checkSandboxDatabase
 	}
-	if !IsLoopbackHost(database.Hostname()) || database.Query().Has("host") {
-		return Config{}, errors.New("LIBOX_DATABASE_URL must point to this machine")
+	if err := checkDatabase(config.DatabaseURL); err != nil {
+		return Config{}, fmt.Errorf("LIBOX_DATABASE_URL %w", err)
 	}
 	if err := checkLoopback(config.Addr); err != nil {
 		return Config{}, fmt.Errorf("LIBOX_API_ADDR: %w", err)
@@ -82,7 +94,7 @@ func Load(getenv func(string) string) (Config, error) {
 
 // LoadProvider reads the environment of the stand-in for Supabase Auth.
 func LoadProvider(getenv func(string) string) (ProviderConfig, error) {
-	if getenv("LIBOX_ENV") != "local" {
+	if !isForTests(getenv) {
 		return ProviderConfig{}, errNotLocal
 	}
 	config := ProviderConfig{Addr: getenv("LIBOX_AUTH_ADDR")}
@@ -98,6 +110,39 @@ func LoadProvider(getenv func(string) string) (ProviderConfig, error) {
 	}
 	config.Fixtures = fixtures
 	return config, nil
+}
+
+func isForTests(getenv func(string) string) bool {
+	return slices.Contains([]string{"local", Sandbox}, getenv("LIBOX_ENV"))
+}
+
+func checkLocalDatabase(address string) error {
+	database, err := url.Parse(address)
+	if err != nil {
+		return errors.New("is not a URL") // the cause would quote it
+	}
+	if !IsLoopbackHost(database.Hostname()) || database.Query().Has("host") {
+		return errors.New("must point to this machine")
+	}
+	return nil
+}
+
+// checkSandboxDatabase looks at what the driver understands, which reads more than the URL shows.
+// The owner of the database can do what the application must not, and its data crosses the
+// internet. A login through the connection pooler of Supabase carries its project: role.project.
+func checkSandboxDatabase(address string) error {
+	config, err := pgconn.ParseConfig(address)
+	if err != nil {
+		return errors.New("is not a connection string") // the cause could quote it
+	}
+	if role, _, _ := strings.Cut(config.User, "."); role != applicationRole {
+		return fmt.Errorf("must enter as %s, and it enters as %q", applicationRole, config.User)
+	}
+	isPlain := func(attempt *pgconn.FallbackConfig) bool { return attempt.TLSConfig == nil }
+	if config.TLSConfig == nil || slices.ContainsFunc(config.Fallbacks, isPlain) {
+		return errors.New("must ask for encryption: add sslmode=require")
+	}
+	return nil
 }
 
 func checkLoopback(addr string) error {
