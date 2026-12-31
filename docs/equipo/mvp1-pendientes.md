@@ -15,7 +15,7 @@ MVP1 funciona con datos ficticios, en tu máquina ([cómo probarlo](mvp1-local.m
 |---|---|---|
 | **Titular por el servicio.** La cuenta viene de la semilla; el servicio solo la hace titular al dar de alta | Una operación de alta de cuenta y su ruta | Diego: módulo de identidad |
 | **Compras a medias.** El personal no tiene una lista de las de todos los sorteos | Quién la mira y una consulta nueva | Diego |
-| **Sorteos que no salen de la cola.** Los de más de S/ 1.000, y los que valen algo muy distinto de los precios encontrados, se quedan en valoración, entre los primeros | Una operación que los saque de ahí | Diego: base |
+| **Sorteos que no salen de la cola.** Los que valen algo muy distinto de los precios encontrados se quedan en valoración, entre los primeros. También los de más de S/ 1.000, que la web ya no deja crear y el servicio sí | Una operación que los saque de ahí | Diego: base |
 | **Nombre legal del organizador.** El alta solo pide el comercial, que es el público. Como el legal no puede quedar vacío, recibe el mismo texto, y la base lo fija al presentar el expediente | Pedirlo en el alta, o antes de presentar el expediente | Diego |
 | **Cambiar el nombre comercial.** Se escribe en el alta y ninguna ruta lo cambia. Con el organizador activo, la base tampoco deja a la aplicación, por dos permisos de lectura que faltan y no por una regla; suspendido, sí, y sin dejar rastro del cambio | Si queda fijo al activar o hace falta una operación | Diego |
 | **Nombres comerciales repetidos.** Dos organizadores pueden llamarse igual, o uno llamarse «Libox», y ese nombre es público | Qué nombres no se admiten y quién lo mira | Diego y Adrián |
@@ -25,7 +25,7 @@ MVP1 funciona con datos ficticios, en tu máquina ([cómo probarlo](mvp1-local.m
 | **Dinero sin boleto.** Si entra un cobro con el mercado suspendido, consta el dinero y no se emite boleto. Queda como error en el registro del servicio, y quien compró lo ve en la página de su compra, sin el motivo | Quién lo mira y cómo se devuelve | Diego y Adrián |
 | **Coste del envío.** Lo paga quien gana, y la página dice que no se informa cuánto cuesta. El PRD (RN-18) pide enseñar el rango por zona antes de comprar | Que crear o publicar el sorteo guarde los rangos | Diego: base |
 | **Probabilidad.** El PRD (PU-03) la pide junto al precio y los boletos. La página da los vendidos y el total, sin calcularla | Cómo se expresa mientras se siguen vendiendo | Adrián |
-| **Premios de más de S/ 1.000.** La base los rechaza al aprobarlos | Las bandas siguientes de valoración | Diego: módulo de valoración |
+| **Premios de más de S/ 1.000.** La base los rechaza al aprobarlos, y la web, al crear el sorteo | Las bandas siguientes de valoración | Diego: módulo de valoración |
 | **Verificación de identidad.** El resultado se elige en la pantalla | Proveedor contratado y su integración | Diego y el proveedor |
 | **Inicio de sesión de verdad.** Ya se entra con correo, contraseña y, el personal, un código, pero contra un proveedor simulado | Un proyecto de Supabase con sus claves, y repetir las pruebas contra él | Diego |
 | **Cuentas congeladas, restringidas o bloqueadas por minoría de edad.** Pueden entrar, aunque el diseño aprobado decía que no: el PRD (RN-151) dice que congelar no impide reclamar premios, recibir reembolsos ni disponer del saldo. Lo prohibido lo rechaza cada operación | Dejarlo así o cerrarles el paso | Diego; la minoría de edad, además, `[LEGAL→ABOGADO]` |

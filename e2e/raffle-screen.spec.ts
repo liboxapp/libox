@@ -70,6 +70,11 @@ test('an active organizer creates a raffle and sees its accounts', async ({ page
   await expect(page.getByLabel('Título del sorteo')).toHaveValue('Sorteo de la bici de Tomás');
   await expect(page.getByLabel('¿Ya tienes el premio?')).toHaveValue('PRODUCIBLE');
   await expect(page.getByLabel('Si nadie reclama el premio')).toHaveValue('REDRAW');
+  // Nobody could approve this one, and it would be left in its valuation.
+  await page.getByLabel('Valor del premio').fill('1,000.01');
+  await page.getByRole('button', { name: 'Crear sorteo' }).click();
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('premios de hasta S/ 1,000');
+  await expect(page.getByLabel('Valor del premio')).toHaveValue('1,000.01');
   await page.getByLabel('Valor del premio').fill('500');
   await page.getByRole('button', { name: 'Crear sorteo' }).click();
 
@@ -112,13 +117,13 @@ const TERMS = 'Bases del sorteo.\nEl premio se entrega en Lima.  \n';
 const form = (page: Page, name: string) => page.getByRole('form', { name });
 const status = (page: Page) => page.getByTestId('raffle-status');
 
-async function createRaffle(page: Page, title: string, prize = '500', net = '800') {
+async function createRaffle(page: Page, title: string) {
   await openAs(page, TOMAS);
   await page.getByRole('link', { name: 'Crear sorteo' }).click();
   await page.getByLabel('Nombre del premio').fill('Bicicleta urbana');
-  await page.getByLabel('Valor del premio').fill(prize);
+  await page.getByLabel('Valor del premio').fill('500');
   await page.getByLabel('Título del sorteo').fill(title);
-  await page.getByLabel('Lo que quieres recibir').fill(net);
+  await page.getByLabel('Lo que quieres recibir').fill('800');
   await page.getByLabel('Precio del boleto').fill('10');
   await page.getByLabel('Descripción del premio').fill('Nueva, en su caja');
   await page.getByRole('button', { name: 'Crear sorteo' }).click();
@@ -478,8 +483,16 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
   });
 });
 
-test('a raffle whose sending got no answer goes on, and a prize over the limit stops it', async ({ page }) => {
-  const raffle = await createRaffle(page, 'Sorteo de una laptop', '1500', '2000');
+test('a raffle whose sending got no answer goes on, and a prize over the limit stops it', async ({ page, request }) => {
+  // The form does not take such a prize, and the service does.
+  const { raffle_id: raffle } = await poster(request)(TOMAS.id, '/raffles', {
+    client_id: organizer, title: 'Sorteo de una laptop', slug: 'sorteo-de-una-laptop', unclaimed_route: 'CANCEL',
+    target_net: { amount: '200000', currency: 'PEN' }, ticket_price: { amount: '1000', currency: 'PEN' },
+    ends_at: new Date(Date.now() + 10 * 86_400_000).toISOString(),
+    prize: { category: 'P_A', regime: 'EXISTENTE', title: 'Laptop', description: '', declared_value: { amount: '150000', currency: 'PEN' } },
+  });
+  await openAs(page, TOMAS);
+  await page.getByRole('link', { name: 'Sorteo de una laptop' }).click();
   await prepare(page);
   await loseNextAnswer(page);
   await page.getByRole('button', { name: 'Enviar a revisión' }).click();
