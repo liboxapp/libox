@@ -28,6 +28,7 @@ para que lo use alguien de verdad.
 | **Premios de más de S/ 1.000.** La base los rechaza al aprobarlos | Las bandas siguientes de valoración | Diego: módulo de valoración |
 | **Verificación de identidad.** El resultado se elige en la pantalla | Proveedor contratado y su integración | Diego y el proveedor |
 | **Inicio de sesión de verdad.** Ya se entra con correo, contraseña y, el personal, un código, pero contra un proveedor simulado | Un proyecto de Supabase con sus claves, y repetir las pruebas contra él | Diego |
+| **Cuentas congeladas, restringidas o bloqueadas por minoría de edad.** Pueden entrar, aunque el diseño aprobado decía que no: el PRD (RN-151) dice que congelar no impide reclamar premios, recibir reembolsos ni disponer del saldo. Lo prohibido lo rechaza cada operación | Dejarlo así o cerrarles el paso | Diego; la minoría de edad, además, `[LEGAL→ABOGADO]` |
 | **Cuentas.** Nadie puede crear la suya, recuperar la contraseña, dar de alta el segundo paso ni cerrar sus otras sesiones | Las pantallas y rutas de cada cosa, y quien envíe los correos | Diego |
 | **Cifrado.** Los campos cifrados llevan un byte de prueba | Un KMS y quién guarda las claves | Diego |
 | **Idempotencia.** Dos envíos del expediente a la vez pueden dejar dos expedientes | Código de una zona sin generación asistida | Diego, a mano |
@@ -58,6 +59,8 @@ para que lo use alguien de verdad.
 - **Renovar la sesión.** Dos cosas se apoyan en cómo se comporta Supabase, y en local solo las hace el simulado: que
   acepte el testigo anterior al vigente, y que con dos renovaciones a la vez responda un conflicto, que no cierra la
   sesión. Se comprueban con el proyecto de verdad.
+- **La base de las sesiones.** Sus tres operaciones, abrir, comprobar y cerrar, constan verificadas el 31/12/2026, a
+  falta de que Diego las confirme.
 - **Sesiones por inactividad.** La base cierra la del personal a los 15 minutos y las demás a los 30. Lo prueba la
   batería de la base, que mueve el reloj; aquí se prueba que el cierre queda guardado aunque se responda que no.
 - **Cerrar la sesión en el proveedor.** Cuando la base da una por cerrada, el servicio se lo pide una vez. L3 §7.3
