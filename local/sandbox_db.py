@@ -165,9 +165,9 @@ SELECT string_agg(rolname, ', ') FROM pg_roles
           AND has_table_privilege(rolname, oid, 'SELECT, INSERT, UPDATE, DELETE')))
 """ % API_ROLES
 
-# «Enable automatic RLS», an option of the new projects, hides every row from the application, and
-# without an error: its roles do not own the tables. And the roles belong to the whole project: where
-# ours are already, without our mark, there is another database of Libox that uses them.
+# «Enable RLS on new tables automatically», an option of the new projects, hides every row from the
+# application, and without an error: its roles do not own the tables. And the roles belong to the whole
+# project: where ours are already, without our mark, there is another database of Libox that uses them.
 STATE = """
 SELECT CASE WHEN EXISTS (SELECT FROM pg_event_trigger JOIN pg_proc p ON p.oid = evtfoid
                           WHERE pronamespace = 'public'::regnamespace AND evtenabled <> 'D') THEN 'rls'
@@ -251,7 +251,7 @@ def destination(local, target):
     if found in ("empty", "half"):
         return found
     if found == "rls":
-        raise StackError("ese proyecto se creó con «Enable automatic RLS», y así la aplicación no vería ninguna fila. Crea otro sin esa opción.")
+        raise StackError("ese proyecto se creó con «Enable RLS on new tables automatically», y así la aplicación no vería ninguna fila. Crea otro sin esa opción.")
     if found != "ours":
         raise StackError("ese proyecto ya tiene cosas que no puso este guion (%s): no lo toco. Usa uno vacío." % found.partition(": ")[2])
     print("\n  Ese proyecto ya tiene la base de pruebas. Se borra entera, con lo que se haya hecho en ella, y se pone la nueva.")

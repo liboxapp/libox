@@ -240,7 +240,7 @@ class Destination(unittest.TestCase):
         asked.assert_not_called()
 
     def test_one_that_would_hide_every_row(self):
-        with self.assertRaisesRegex(stack.StackError, "Enable automatic RLS"):
+        with self.assertRaisesRegex(stack.StackError, "Enable RLS on new tables automatically"):
             self.prepare("rls\n")
 
     def test_somebody_elses_is_never_touched(self):
