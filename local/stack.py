@@ -37,6 +37,7 @@ PROFILES = {
     "up": ("libox-mvp1-pg17", 55417, 8090, 8080, 3000),
     "e2e": ("libox-mvp1-e2e-pg17", 55418, 8091, 8081, 3100),
     "db": ("libox-mvp1-test-pg17", 55419, None, None, None),
+    "sandbox": ("libox-mvp1-sandbox-pg17", 55420, None, None, None),  # of sandbox_db.py
 }
 
 
@@ -270,11 +271,11 @@ def sweep(profile, owner, lines):
 
 
 def is_running(pid):
-    """If that process is still a run of this script."""
+    """If that process is still a run of this script, or of sandbox_db.py."""
     if pid is None:
         return False
     command = subprocess.run(["ps", "-p", str(pid), "-o", "command="], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout
-    return "stack.py" in command
+    return "stack.py" in command or "sandbox_db.py" in command
 
 
 def stop_group(process):
@@ -344,7 +345,7 @@ def main(argv):
     if argv[:1] == ["_sweep"]:
         sweep(argv[1], int(argv[2]), sys.stdin)
         return 0
-    if not argv or argv[0] not in PROFILES:
+    if not argv or argv[0] not in PROFILES or argv[0] == "sandbox":
         sys.exit(__doc__)
     profile, rest = argv[0], argv[2:] if argv[1:2] == ["--"] else argv[1:]
     signal.signal(signal.SIGTERM, interrupted)

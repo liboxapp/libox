@@ -144,19 +144,20 @@ class Preflight(unittest.TestCase):
             stack.Stack(patches.get("profile", "up")).preflight()
 
     def test_leaves_the_container_of_an_open_run(self):
-        script = "import time; print(flush=True); time.sleep(60)  # stack.py"
-        other = subprocess.Popen([sys.executable, "-c", script], stdout=subprocess.PIPE)
-        try:
-            # Until it runs, `ps` may give a cut command: on macOS, Python starts itself twice.
-            other.stdout.readline()
-            docker = FakeDocker(pid=other.pid)
-            with self.assertRaisesRegex(stack.StackError, "ejecución abierta"):
-                self.preflight(docker, profile="db")
-            self.assertFalse(docker.removed)
-        finally:
-            other.kill()
-            other.wait()
-            other.stdout.close()
+        for name, profile in (("stack.py", "db"), ("sandbox_db.py", "sandbox")):
+            script = "import time; print(flush=True); time.sleep(60)  # " + name
+            other = subprocess.Popen([sys.executable, "-c", script], stdout=subprocess.PIPE)
+            try:
+                # Until it runs, `ps` may give a cut command: on macOS, Python starts itself twice.
+                other.stdout.readline()
+                docker = FakeDocker(pid=other.pid)
+                with self.assertRaisesRegex(stack.StackError, "ejecución abierta"):
+                    self.preflight(docker, profile=profile)
+                self.assertFalse(docker.removed)
+            finally:
+                other.kill()
+                other.wait()
+                other.stdout.close()
 
     def test_leaves_a_container_that_appears_after_the_check(self):
         docker = FakeDocker(pid=4242, unseen=1)
@@ -246,6 +247,13 @@ class OnlyThisMachine(unittest.TestCase):
     def test_the_web(self):
         command, _ = self.spawned(stack.Stack.start_web)
         self.assertEqual(command[command.index("--hostname") + 1], "localhost")
+
+
+class Usage(unittest.TestCase):
+    def test_the_profile_of_the_other_script_is_not_one_of_this(self):
+        for argv in ([], ["nothing"], ["sandbox"]):
+            with self.subTest(argv), self.assertRaisesRegex(SystemExit, "stack.py up"):
+                stack.main(argv)
 
 
 class Signals(unittest.TestCase):
