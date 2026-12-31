@@ -1,14 +1,21 @@
 'use client';
 
-import { useActionState, useId, useRef } from 'react';
-import { signIn } from '@/app/ingresar/actions';
+import { useId, useRef } from 'react';
+import { signIn, type SignInState } from '@/app/ingresar/actions';
 import { controlClass, Field, Notice, SubmitButton } from '@/components/organizers/form-parts';
+import { typedIn, useSentAction } from '@/components/organizers/sent-action';
 import type { TestAccounts } from '@/lib/auth';
 import { RETURN_FIELD } from '@/lib/sign-in';
 
+const lostSignIn = (previous: SignInState, formData: FormData): NonNullable<SignInState> => ({
+  message: 'Algo falló, y no pudimos confirmar tu ingreso. Escribe tu contraseña otra vez.',
+  email: typedIn(formData, 'email'),
+  turn: (previous?.turn ?? 0) + 1,
+});
+
 export function SignInForm({ back, accounts }: { back: string; accounts: TestAccounts | null }) {
   const id = useId();
-  const [state, action] = useActionState(signIn, null);
+  const [state, action] = useSentAction(signIn, lostSignIn);
   const email = useRef<HTMLInputElement>(null);
   const password = useRef<HTMLInputElement>(null);
 

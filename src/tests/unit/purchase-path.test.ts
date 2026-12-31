@@ -14,7 +14,6 @@ vi.mock('react', async (original) => {
   return {
     ...react,
     useActionState: (action: unknown) => {
-      if (vi.isMockFunction(action)) return [null, vi.fn(), false];
       state.send = action;
       return [state.answer, vi.fn(), false];
     },
@@ -22,7 +21,9 @@ vi.mock('react', async (original) => {
 });
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
-vi.mock('@/app/organizadores/actions', () => ({ chooseActor: vi.fn(), registerIdentityResult: vi.fn() }));
+vi.mock('@/app/organizadores/actions', () => ({ chooseActor: vi.fn() }));
+/* The identity has its own tests. */
+vi.mock('@/components/organizers/sign-up-forms', () => ({ IdentityForm: () => null, useIdentity: () => [null, vi.fn()] }));
 vi.mock('@/app/organizadores/sorteos/actions', () => ({ takePurchaseStep: vi.fn() }));
 vi.mock('@/lib/raffles/tab', () => ({ keepAttempt: vi.fn(), useAttempt: () => state.attempt }));
 

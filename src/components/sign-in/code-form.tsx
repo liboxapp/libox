@@ -1,15 +1,21 @@
 'use client';
 
-import { useActionState, useId, useRef } from 'react';
-import { endSession, submitCode } from '@/app/ingresar/actions';
+import { useId, useRef } from 'react';
+import { endSession, submitCode, type CodeState } from '@/app/ingresar/actions';
 import { controlClass, Field, Notice, SubmitButton } from '@/components/organizers/form-parts';
+import { useSentAction } from '@/components/organizers/sent-action';
 import { Button } from '@/components/ui/button';
 import { RETURN_FIELD } from '@/lib/sign-in';
 import { cn } from '@/lib/utils';
 
+const lostCode = (previous: CodeState): NonNullable<CodeState> => ({
+  message: 'Algo falló, y no pudimos confirmar el código. Escríbelo otra vez.',
+  turn: (previous?.turn ?? 0) + 1,
+});
+
 export function CodeForm({ back, testCode }: { back: string; testCode: string | null }) {
   const id = useId();
-  const [state, action] = useActionState(submitCode, null);
+  const [state, action] = useSentAction(submitCode, lostCode);
   const code = useRef<HTMLInputElement>(null);
 
   function fill() {

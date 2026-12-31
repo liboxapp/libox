@@ -1,13 +1,21 @@
 'use client';
 
-import { useActionState, useId, type ReactNode } from 'react';
-import { takeStep } from '@/app/organizadores/actions';
+import { useId, type ReactNode } from 'react';
+import { takeStep, type StepState } from '@/app/organizadores/actions';
 import type { Organizer } from '@/lib/organizers/api';
 import { dateLabel, organizerPath, type StepId } from '@/lib/organizers/copy';
+import { ALREADY_DONE, MAYBE_DONE } from '@/lib/raffles/raffle';
 import { cn } from '@/lib/utils';
 import { controlClass, Field, Notice, ReasonField, SubmitButton, Unwrapped } from './form-parts';
+import { typedIn, useSentAction } from './sent-action';
 import { ShownActorField } from './shown-actor';
 import { StepList } from './step-list';
+
+function lostStep(previous: StepState, formData: FormData): NonNullable<StepState> {
+  const step = typedIn(formData, 'step');
+  const typed = { reason: typedIn(formData, 'reason'), expiresOn: typedIn(formData, 'expires_on') };
+  return { step, ok: false, lost: true, message: MAYBE_DONE, typed: { ...previous?.typed, [step]: typed } };
+}
 
 /**
  * The path to «Activo», with each action inside the step it completes. It stays mounted whatever
@@ -22,13 +30,21 @@ export function OrganizerSteps({
   defaultExpiry: string;
   earliestExpiry: string;
 }) {
-  const [answer, action, pending] = useActionState(takeStep, null);
+  const [answered, action, pending, turn] = useSentAction(takeStep, lostStep);
   const { status, kyb_status: kybStatus } = organizer;
   const isPending = status === 'PENDING_KYB';
+  const done: Partial<Record<string, boolean>> = {
+    submit: kybStatus !== null,
+    approve: kybStatus === 'APPROVED',
+    activate: status === 'ACTIVE',
+  };
+  /** What nobody knew then, the page may know now. */
+  const isKnown = answered?.lost && done[answered.step];
+  const answer = isKnown ? { ...answered, ok: true, message: ALREADY_DONE } : answered;
   const path = organizerPath(status, kybStatus);
 
   const notice = (step: StepId) =>
-    answer?.step === step ? <Notice ok={answer.ok}>{answer.message}</Notice> : null;
+    answer?.step === step ? <Notice key={turn} ok={answer.ok}>{answer.message}</Notice> : null;
 
   const hidden = (step: StepId) => (
     <>

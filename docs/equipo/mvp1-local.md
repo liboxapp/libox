@@ -76,6 +76,7 @@ todo y **borra la base**: cada arranque empieza de cero.
 | `make e2e ARGS=raffle-screen.spec.ts` | Las pantallas del sorteo, también con respuestas perdidas y con el mercado suspendido |
 | `make e2e ARGS=raffle.spec.ts` | El sorteo por el servicio, del borrador al boleto pagado, y sus tres rechazos |
 | `make e2e ARGS=session.spec.ts` | Ingresar, el código del personal, salir, y lo que pasa cuando la sesión vence |
+| `make e2e ARGS=sign-up.spec.ts` | El alta y la aprobación del expediente cuando se corta la red |
 | `make e2e ARGS="-g Risk"` | Solo las pruebas cuyo título contiene «Risk» |
 | `make check` | El arranque local, el servicio Go con la base, y la web: build, tipos, lint y pruebas |
 

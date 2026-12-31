@@ -31,10 +31,13 @@ export function AnswerTo({ answer, steps, focus }: { answer: Answer | null; step
   );
 }
 
-/** Next leaves the page when it cannot read it again, and what was typed would go with it. */
+/**
+ * Next leaves the page when it cannot read it again, or when it leads to the sign-in, and what was typed
+ * would go with it. On a network that says nothing, whoever sent the form waits no longer than this.
+ */
 export const isWebThere = () =>
-  fetch(window.location.href, { method: 'HEAD' }).then(
-    ({ ok }) => ok,
+  fetch(window.location.href, { method: 'HEAD', signal: AbortSignal.timeout(5000) }).then(
+    ({ ok, redirected }) => ok && !redirected,
     () => false,
   );
 

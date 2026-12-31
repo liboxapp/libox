@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { queryAsOwner, setMarket } from './database';
+import { expectToBeToldAgain } from './notices';
 import { actAs, bearerOf, CARMEN, ELENA, HUGO, JORGE, JULIA, NADIA, PATRICIA, switchTo, TOMAS, type Person } from './people';
 
 // Tomás signs up here, so that no other scenario depends on this one. See local/fixtures.json.
@@ -323,7 +324,11 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
 
   await test.step('the buyer proves who she is, accepts the documents and reserves', async () => {
     await page.getByLabel('Resultado de la verificación').selectOption({ label: 'Pasa' });
+    await loseNextAnswer(page);
     await page.getByRole('button', { name: 'Registrar verificación' }).click();
+    // The page finds out by itself that it was done.
+    await expect(page.getByText('Tu identidad quedó verificada.')).toBeVisible();
+    await page.unrouteAll();
     await page.getByRole('button', { name: 'Aceptar documento' }).click();
     await expect(form(page, 'Documentos').getByRole('alert')).toContainText('Marca la casilla');
     await page.getByLabel(/^Acepto «Reglamento/).check();
@@ -723,6 +728,21 @@ test('a step that never got there says so, and keeps what was typed', async ({ p
   await page.getByRole('button', { name: 'Guardar bases' }).click();
   await expect(form(page, 'Bases').getByRole('alert')).toContainText('puede que ya esté hecho');
   await expect(form(page, 'Bases').getByLabel('Bases del sorteo')).toHaveValue(TERMS);
+});
+
+test('a raffle whose creation never got there keeps what was typed, and says so every time', async ({ page }) => {
+  const alert = page.getByRole('main').getByRole('alert');
+  await openAs(page, TOMAS);
+  await page.getByRole('link', { name: 'Crear sorteo' }).click();
+  await page.getByLabel('Nombre del premio').fill('Bicicleta urbana');
+  await page.route('**/organizadores/**', (route) => (route.request().method() === 'POST' ? route.abort() : route.fallback()));
+
+  const create = page.getByRole('button', { name: 'Crear sorteo' });
+  await create.click();
+  await expect(alert).toContainText('puede que el sorteo ya exista');
+  await expect(page.getByLabel('Nombre del premio')).toHaveValue('Bicicleta urbana');
+  await expectToBeToldAgain(alert, () => create.click());
+  await expect(page.getByLabel('Nombre del premio')).toHaveValue('Bicicleta urbana');
 });
 
 test('the raffles of an organizer come by pages, the last ones first', async ({ page, request }) => {
