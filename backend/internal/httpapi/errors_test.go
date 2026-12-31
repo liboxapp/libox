@@ -64,6 +64,23 @@ func TestServiceErrorsBecomeHTTP(t *testing.T) {
 	}
 }
 
+// The code of the database is for this service. A person gets the one of the contract, and what is still
+// open to them.
+func TestASelfExclusionTellsWhatIsStillPossible(t *testing.T) {
+	api, status, message, code := reject(t, &clients.Error{Code: "ERR_ORDER_SELF_EXCLUDED", Cause: errors.New(causeText)})
+	if status != http.StatusForbidden || code != "ERR_LIMIT_SELF_EXCLUDED" {
+		t.Errorf("got %d %s, want 403 ERR_LIMIT_SELF_EXCLUDED", status, code)
+	}
+	for _, open := range []string{"historial", "premios", "saldo"} {
+		if !strings.Contains(message, open) {
+			t.Errorf("the message does not speak of %q: %s", open, message)
+		}
+	}
+	if !strings.Contains(api.log.String(), "ERR_ORDER_SELF_EXCLUDED") {
+		t.Errorf("the log does not keep the code of the database: %s", api.log)
+	}
+}
+
 func TestUnforeseenErrorsAreInternal(t *testing.T) {
 	_, _, internal, _ := reject(t, errors.New(causeText))
 	for name, err := range map[string]error{

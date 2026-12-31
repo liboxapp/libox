@@ -577,6 +577,10 @@ func (s *server) approvePayment(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	if settled.RejectionCode != nil {
+		code := public(*settled.RejectionCode)
+		settled.RejectionCode = &code
+	}
 	return struct {
 		PaymentID     string     `json:"payment_id"`
 		OrderID       string     `json:"order_id"`
