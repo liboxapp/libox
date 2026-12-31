@@ -22,11 +22,14 @@ conservar Trigger.dev y Auth administrada el 2026-10-04. El 2026-10-12 eligió
 Render para el backend, en lugar de Vercel, y PostgreSQL 17; ver
 [decisiones del 04/10](docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-04.md) y
 [del 12/10](docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-12.md).
+El 2026-12-31 llevó también el frontend a Render, en lugar de Vercel Pro
+([registro](docs/superpowers/specs/c1-l3-v8/decisiones-2026-12-31.md)).
 ACT-R6-07, aprobado por Diego el 2026-10-18: frontend Next.js 16/TypeScript con
 Turbopack en desarrollo y producción. Versión instalada, política de parche y
 validaciones pendientes en el
 [OS AI](docs/equipo/sistema-operativo-ia.md#act-r6-07-nextjs-16-y-turbopack).
-Adaptación L3/Go, validación del despliegue y frontera de workflows pendientes.
+Adaptación L3/Go y validación del despliegue pendientes; la frontera de workflows se fijó
+[el 28/10](docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-28.md).
 El inventario/excepción Auth/KMS y la integración de identidad/autorización
 siguen en diseño. El mínimo económico de 1,45 no es cifra vigente: quedó como reserva C-1
 en la emisión conjunta, y el 2026-12-12 Adrián ratificó 1,25× como suelo general (doc 20 de
@@ -34,7 +37,7 @@ Outline); Diego lo aceptó el 2026-12-13
 ([registro](docs/superpowers/specs/c1-l3-v8/decisiones-2026-12-13.md)). Garantía del sorteo sustituida el 27/10
 (bajo el mínimo se cancela; [registro](docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-27.md)).
 Toda operación debe ser auditable, con mayor detalle en las sensibles.
-Supabase Pro + Trigger.dev + Vercel Pro (frontend) confirmados en C1; la
+Supabase Pro + Trigger.dev confirmados en C1; la
 migración completa en PostgreSQL 17 sigue por validar. Emisión conjunta
 (L3 V22, numeración rev6; [decisión del 28/10](docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-28.md))
 y D1 pendientes. El código de la aplicación está reservado a Diego y sus sesiones: no lo

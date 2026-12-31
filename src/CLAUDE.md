@@ -82,13 +82,17 @@ como migración, refactor o adaptación a Go u otro lenguaje.
 ## Stack y rate limiting
 
 **Ratificado:** Go para API y worker, alojados en Render; Next.js 16/TypeScript
-con Turbopack en el frontend, sobre Vercel Pro; Supabase Pro con PostgreSQL 17 y
+con Turbopack en el frontend, también en Render; Supabase Pro con PostgreSQL 17 y
 Supabase Auth; Trigger.dev conservado en evaluación; Scalar para documentación de
-API. Ver las [decisiones del 04/10](../docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-04.md)
-y [del 12/10](../docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-12.md).
+API. Ver las decisiones [del 04/10](../docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-04.md),
+[del 12/10](../docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-12.md) y
+[del 31/12](../docs/superpowers/specs/c1-l3-v8/decisiones-2026-12-31.md).
 
-**Pendiente:** herramientas y CI Go en D1; región, conexiones, despliegue y
-secretos en Render; frontera entre Trigger.dev y el worker Go; migración completa
+**Decidido en la L3 V27 (rev12), sin probar:** región y entornos (DA-G90), conexiones
+(DB-G153), secretos (DA-G26) y presupuesto (DA-G95). La frontera entre Trigger.dev y el
+worker Go se fijó [el 28/10](../docs/superpowers/specs/c1-l3-v8/decisiones-2026-10-28.md).
+
+**Pendiente:** herramientas y CI Go en D1, y la migración completa
 en PostgreSQL 17. Los límites por operación, excepciones y modo de fallo del rate
 limiting requieren validación. Drizzle no queda elegido por figurar en un
 antecedente. No introducir dependencias antes del cierre documental y D1.
