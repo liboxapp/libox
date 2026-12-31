@@ -30,6 +30,7 @@ import {
   type StepResult,
 } from '@/lib/raffles/raffle';
 import { AnswerTo, ChangedSince, Checkbox, Details, isWebThere, OwnersTurn, StepForm, TermsText, TurnOf, type Answer } from './step-parts';
+import { StubLine } from './ticket';
 
 /** The names of what is sent within each step of the path. */
 const ANSWERS: Record<RafflePathId, string[]> = {
@@ -171,7 +172,7 @@ export function RafflePath({ raffle, person, affidavit }: Props) {
               <StepForm
                 {...form('decision')}
                 name="Aprobar el valor"
-                hint={`El organizador declaró ${solesOf(raffle.prize.declared_value)}. Si los precios salen más bajos, aprueba por el de los precios.`}
+                hint="Si los precios salen más bajos que el valor declarado, aprueba por el de los precios."
                 submit="Aprobar el valor"
               >
                 <MoneyField name="approved_value" label="Valor aprobado" defaultValue={typedIn('decision', 'approved_value') ?? typedSoles(raffle.prize.declared_value)} />
@@ -273,7 +274,14 @@ export function RafflePath({ raffle, person, affidavit }: Props) {
     if (!isCurrent) return <>{said(...ANSWERS[step])}{done[step]}</>;
     if (stop) return <Notice>{stop}</Notice>;
     if (step === 'affidavit') return isOwner ? forms.affidavit() : <OwnersTurn />;
-    if (isMine && stage) return forms[stage]();
+    if (isMine && stage) {
+      return (
+        <>
+          {!isOwner && <Prize raffle={raffle} />}
+          {forms[stage]()}
+        </>
+      );
+    }
     return turn ? <TurnOf role={turn} isValuing={isValuing} /> : <OwnersTurn />;
   };
   const content = Object.fromEntries(
@@ -323,6 +331,24 @@ function PriceForm({ typed, children, ...form }: FormProps & { typed: (field: st
       <TextField name="captured_on" type="date" label="Visto el" defaultValue={typed('captured_on') ?? today} max={today} className="h-11 sm:w-52" />
       {children}
     </StepForm>
+  );
+}
+
+/** What is being reviewed: the title of the raffle does not have to say it. */
+function Prize({ raffle: { prize } }: { raffle: Raffle }) {
+  return (
+    <dl className="flex flex-wrap gap-x-10 gap-y-3 pb-2">
+      <StubLine label="Premio">
+        <span className="wrap-anywhere">{prize.title}</span>
+      </StubLine>
+      <StubLine label="Valor declarado">{solesOf(prize.declared_value)}</StubLine>
+      {prize.description && (
+        <div className="grid basis-full gap-1">
+          <dt className="text-caption text-muted-foreground">Descripción</dt>
+          <dd className="whitespace-pre-wrap wrap-anywhere">{prize.description}</dd>
+        </div>
+      )}
+    </dl>
   );
 }
 

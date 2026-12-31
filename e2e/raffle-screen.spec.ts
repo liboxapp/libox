@@ -120,6 +120,7 @@ async function createRaffle(page: Page, title: string, prize = '500', net = '800
   await page.getByLabel('Título del sorteo').fill(title);
   await page.getByLabel('Lo que quieres recibir').fill(net);
   await page.getByLabel('Precio del boleto').fill('10');
+  await page.getByLabel('Descripción del premio').fill('Nueva, en su caja');
   await page.getByRole('button', { name: 'Crear sorteo' }).click();
   await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
   return page.url().split('/').at(-1) as string;
@@ -258,6 +259,8 @@ test('a raffle goes on screen from its draft to the first paid ticket', async ({
   await test.step('the valuator brings two prices and approves the value', async () => {
     await expect(page.getByText('Le toca a Valoración.')).toBeVisible();
     await switchTo(page, PATRICIA);
+    await expect(page.getByText('Bicicleta urbana')).toBeVisible();
+    await expect(page.getByText('Nueva, en su caja')).toBeVisible();
     await addPrice(page, 'Comercio Uno', '500');
     await expect(page.getByRole('list', { name: 'Precios encontrados' })).toContainText(/^Comercio UnoVisto el \d\d\/\d\d\/\d{4}S\/ 500\.00$/);
     await expect(form(page, 'Aprobar el valor')).toHaveCount(0);
