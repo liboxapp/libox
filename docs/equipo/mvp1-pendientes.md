@@ -62,10 +62,14 @@ para que lo use alguien de verdad.
   batería de la base, que mueve el reloj; aquí se prueba que el cierre queda guardado aunque se responda que no.
 - **Cerrar la sesión en el proveedor.** Cuando la base da una por cerrada, el servicio se lo pide una vez. L3 §7.3
   pide además reintentarlo con una tarea programada, y todavía no hay tareas programadas. Con la sesión cerrada en
-  la base no se entra, aunque la del proveedor siga abierta.
+  la base no se entra, aunque la del proveedor siga abierta. Al salir con el testigo de acceso ya vencido, el
+  proveedor no lo acepta y su sesión sigue: queda un aviso en el registro, y se cierra si alguien intenta renovarla.
 - **Reutilización sin testigo de acceso.** Si alguien presenta un testigo de renovación ya usado y no manda además el
   de acceso, nada dice de qué sesión es: el proveedor corta la suya, pero la de la base sigue abierta hasta que venza
   y no queda evento de riesgo, solo un aviso en el registro. La web manda siempre los dos.
+- **Reutilización con el testigo de acceso de otra persona.** El proveedor no dice de qué sesión era el testigo ya
+  usado, así que se cierra la del testigo de acceso que llega con él. Quien tenga uno firmado de otra persona puede
+  dejarle un evento de riesgo que no es suyo. Echarla ya podía: para salir basta ese testigo.
 - **Personal con varios subroles.** Actúa con el primero que da la base, por orden alfabético: si hacía falta otro,
   la base lo rechaza. En la semilla nadie tiene dos.
 - **Salir con el servicio caído** borra la sesión de este navegador, pero no avisa de que en el servicio sigue

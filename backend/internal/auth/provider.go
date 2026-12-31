@@ -106,9 +106,24 @@ func (p *provider) verifyCode(ctx context.Context, access, factorID, code string
 	return p.pair(ctx, path+"/verify", access, map[string]string{"challenge_id": challenge.ID, "code": code})
 }
 
+// signOut ends the session of the token. One that is over already is no trouble; a token that the
+// provider does not take is, because its session goes on.
 func (p *provider) signOut(ctx context.Context, access string) error {
-	return p.call(ctx, http.MethodPost, "/logout?scope=local", access, map[string]string{}, nil)
+	err := p.call(ctx, http.MethodPost, "/logout?scope=local", access, map[string]string{}, nil)
+	var said refusal
+	if errors.As(err, &said) && (said.code == "session_not_found" || said.code == "session_expired") {
+		return nil
+	}
+	return err
 }
+
+// refusal is a call that the provider did not accept, and its code if it gave one.
+type refusal struct {
+	status int
+	code   string
+}
+
+func (r refusal) Error() string { return fmt.Sprintf("the provider answered %d %q", r.status, r.code) }
 
 func (p *provider) pair(ctx context.Context, path, access string, body map[string]string) (pair, error) {
 	var got pair
@@ -150,12 +165,12 @@ func (p *provider) call(ctx context.Context, method, path, access string, body m
 	case response.StatusCode >= http.StatusInternalServerError:
 		return unavailable(fmt.Errorf("it answered %d", response.StatusCode))
 	case response.StatusCode >= http.StatusBadRequest:
-		var refusal struct {
+		var said struct {
 			Code string `json:"error_code"`
 		}
-		answer.Decode(&refusal) // it may have no code
-		cause := fmt.Errorf("the provider answered %d %q", response.StatusCode, refusal.Code)
-		if code := translations[refusal.Code]; code != "" {
+		answer.Decode(&said) // it may have no code
+		cause := refusal{response.StatusCode, said.Code}
+		if code := translations[said.Code]; code != "" {
 			return &store.Error{Code: code, Cause: cause}
 		}
 		return unavailable(cause)
