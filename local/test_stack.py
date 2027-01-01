@@ -1,6 +1,7 @@
 """The parts of stack.py that would leave a container behind, or remove somebody else's."""
 import os
 import pathlib
+import re
 import signal
 import socket
 import subprocess
@@ -247,6 +248,15 @@ class OnlyThisMachine(unittest.TestCase):
     def test_the_web(self):
         command, _ = self.spawned(stack.Stack.start_web)
         self.assertEqual(command[command.index("--hostname") + 1], "localhost")
+
+
+class Seeds(unittest.TestCase):
+    def test_the_accounting_month_is_the_one_of_the_market(self):
+        """On the last evening of a month it is already the next one in UTC, and the market would not open."""
+        seed = (stack.ROOT / "local" / "seed_market.sql").read_text()
+        periods = re.search(r"INSERT INTO accounting_periods.*?;", seed, re.S).group()
+        self.assertIn("market_calendar_day(", periods)
+        self.assertNotIn("CURRENT_DATE", periods)
 
 
 class Usage(unittest.TestCase):
