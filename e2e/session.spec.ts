@@ -47,9 +47,57 @@ test('every private page asks to sign in, and then goes back to it', async ({ pa
   await expect(page).toHaveURL(FORM);
   await expect(page.getByLabel('Resultado de la verificación')).toBeVisible();
   // Whoever is in already has nothing to do there.
-  await page.goto('/');
-  await page.getByRole('link', { name: 'Ingresar' }).click();
+  await page.goto('/ingresar');
   await expect(page.getByRole('heading', { name: 'Organizadores', level: 1 })).toBeVisible();
+});
+
+test('the public pages know who is signed in, lead to what is theirs, and let them out', async ({ page, context }) => {
+  const header = page.getByRole('banner');
+  await page.goto('/');
+  await expect(header.getByRole('link', { name: 'Ingresar' })).toBeVisible();
+  await expect(header.getByRole('button', { name: 'Salir' })).toHaveCount(0);
+
+  await signInElsewhere(page, LUIS);
+  await page.reload();
+  await expect(header.getByRole('link', { name: 'Ingresar' })).toHaveCount(0);
+  await header.getByRole('link', { name: `${LUIS.name} Mis boletos` }).click();
+  await expect(page).toHaveURL('/organizadores/boletos');
+
+  // The short token ends, and the page that is public renews it like the others.
+  await context.clearCookies({ name: 'libox_access' });
+  await page.goto('/sorteos/no-existe');
+  await page.goto('/');
+  await expect(header.getByRole('link', { name: LUIS.name })).toBeVisible();
+
+  await header.getByRole('button', { name: 'Salir' }).click();
+  await expect(page).toHaveURL('/ingresar');
+  await page.goto('/');
+  await expect(header.getByRole('link', { name: 'Ingresar' })).toBeVisible();
+});
+
+test('the header with a name fits in the room that the page leaves for it', async ({ page }) => {
+  for (const actor of [LUIS, CARMEN]) {
+    await signInElsewhere(page, actor);
+    await page.goto('/');
+    await expect(page.getByRole('banner').getByRole('link', { name: actor.name })).toBeVisible();
+    for (const size of ['100%', '200%']) {
+      for (let width = 320; width <= 1000; width += 20) {
+        await page.setViewportSize({ width, height: 700 });
+        const { over, height, room } = await page.evaluate((fontSize) => {
+          const root = document.documentElement;
+          root.style.fontSize = fontSize;
+          return {
+            over: root.scrollWidth - root.clientWidth,
+            height: document.querySelector('[data-sticky-header]')!.getBoundingClientRect().height,
+            room: parseFloat(getComputedStyle(root).scrollPaddingTop),
+          };
+        }, size);
+        const where = `${actor.name}, ${width} px, ${size}`;
+        expect(over, where).toBe(0);
+        expect(height, where).toBeLessThanOrEqual(room);
+      }
+    }
+  }
 });
 
 test('a link of somebody else does not take whoever signs in out of Libox', async ({ page }) => {

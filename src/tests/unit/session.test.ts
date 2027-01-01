@@ -1,3 +1,4 @@
+import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server';
 import { NextRequest } from 'next/server';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -185,11 +186,17 @@ describe('the proxy', () => {
     expect(passedOn(await visit({ libox_access: OLD, libox_refresh: 'refresh' }, undefined, sent), 'x-libox-renewal')).toBeNull();
   });
 
-  it('does not make anybody wait long for a renewal', async () => {
+  it.each([
+    ['/organizadores', 5000],
+    ['/organizadores/c1?sorteos=2', 5000],
+    ['/ingresar', 5000],
+    ['/', 2000],
+    ['/sorteos/una-bici', 2000],
+  ])('does not make anybody wait long for a renewal: %s', async (path, most) => {
     const timeout = vi.spyOn(AbortSignal, 'timeout');
     answer(200, GRANT);
-    await visit({ libox_refresh: 'refresh' });
-    expect(timeout).toHaveBeenCalledExactlyOnceWith(5000);
+    await visit({ libox_refresh: 'refresh' }, path);
+    expect(timeout).toHaveBeenCalledExactlyOnceWith(most);
   });
 
   // Next makes the page again when an action comes with cookies to write, and what was typed goes with it.
@@ -223,8 +230,17 @@ describe('the proxy', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('covers every private page and the ones to sign in', () => {
-    expect(config.matcher).toEqual(['/organizadores/:path*', '/ingresar/:path*']);
+  it.each([
+    '/organizadores', '/organizadores/c1/sorteos/nuevo', '/ingresar', '/ingresar/codigo', '/', '/?desde=abc', '/sorteos/una-bici',
+  ])('covers %s', (url) => {
+    expect(unstable_doesMiddlewareMatch({ config, url })).toBe(true);
+  });
+
+  it('covers nothing else, nor what is read ahead of a link of a public page', () => {
+    const headers = { 'next-router-prefetch': '1' };
+    for (const url of ['/_next/static/a.js', '/favicon.ico']) expect(unstable_doesMiddlewareMatch({ config, url }), url).toBe(false);
+    for (const url of ['/', '/sorteos/una-bici']) expect(unstable_doesMiddlewareMatch({ config, url, headers }), url).toBe(false);
+    expect(unstable_doesMiddlewareMatch({ config, url: '/organizadores', headers })).toBe(true);
   });
 });
 

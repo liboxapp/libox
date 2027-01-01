@@ -1,10 +1,21 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { renewSession } from './lib/auth';
-import { PATH_HEADER, RENEWAL_HEADER } from './lib/organizers/local';
+import { PUBLIC_TIMEOUT_MS, renewSession } from './lib/auth';
+import { PATH_HEADER, RENEWAL_HEADER, SECTION_PATH } from './lib/organizers/local';
 import { ACCESS_COOKIE, cookiesOf, expiresSoon, REFRESH_COOKIE, tokenIn } from './lib/session';
-import { CODE_PATH } from './lib/sign-in';
+import { CODE_PATH, SIGN_IN_PATH } from './lib/sign-in';
 
-export const config = { matcher: ['/organizadores/:path*', '/ingresar/:path*'] };
+/*
+ * The public pages say who is signed in. What the browser reads ahead of their links does not, and each
+ * one would renew the session. Next.js reads this without running it: it takes no variables.
+ */
+export const config = {
+  matcher: [
+    '/organizadores/:path*',
+    '/ingresar/:path*',
+    { source: '/', missing: [{ type: 'header', key: 'next-router-prefetch' }] },
+    { source: '/sorteos/:path*', missing: [{ type: 'header', key: 'next-router-prefetch' }] },
+  ],
+};
 
 /**
  * Renews the session before the page is made, and tells the page which one it is. It lets everybody
@@ -14,7 +25,8 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { cookies, nextUrl } = request;
   const access = tokenIn(cookies.get(ACCESS_COOKIE)?.value);
   const refresh = cookies.get(REFRESH_COOKIE)?.value;
-  const renewed = refresh && expiresSoon(access) ? await renewSession(refresh, access) : null;
+  const isPublic = ![SECTION_PATH, SIGN_IN_PATH].some((path) => `${nextUrl.pathname}/`.startsWith(`${path}/`));
+  const renewed = refresh && expiresSoon(access) ? await renewSession(refresh, access, isPublic ? PUBLIC_TIMEOUT_MS : undefined) : null;
   // Any other failure says nothing of the session: it is tried again with the next page.
   const isOver = renewed?.ok === false && renewed.status === 401;
   const fresh = renewed?.ok ? cookiesOf(renewed.data) : [];

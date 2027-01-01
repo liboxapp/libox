@@ -23,16 +23,18 @@ export function requestSession(email: string, password: string) {
 
 /** Every page waits for it. */
 const RENEWAL_TIMEOUT_MS = 5000;
+/** What is public can do without knowing who reads it, and waits less for each call about that. */
+export const PUBLIC_TIMEOUT_MS = 2000;
 
 /** The old token, good or not, tells the service which session to close if this one was used twice. */
-export function renewSession(refresh: string, access: string | undefined) {
+export function renewSession(refresh: string, access: string | undefined, timeout = RENEWAL_TIMEOUT_MS) {
   return request<Grant>('/auth/refresh', {
-    token: access ?? null, method: 'POST', body: { refresh_token: refresh }, timeout: RENEWAL_TIMEOUT_MS,
+    token: access ?? null, method: 'POST', body: { refresh_token: refresh }, timeout,
   });
 }
 
-export async function fetchSession(): Promise<Result<Person>> {
-  const session = await request<{ user_id: string } & Omit<Person, 'id'>>('/auth/session', {});
+export async function fetchSession(timeout?: number): Promise<Result<Person>> {
+  const session = await request<{ user_id: string } & Omit<Person, 'id'>>('/auth/session', { timeout });
   if (!session.ok) return session;
   const { user_id: id, name, role, staff, verified } = session.data;
   return { ok: true, data: { id, name, role, staff, verified } };

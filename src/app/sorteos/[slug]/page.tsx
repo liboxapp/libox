@@ -8,6 +8,7 @@ import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
 import { buttonVariants } from '@/components/ui/button';
 import { catalogPage } from '@/lib/organizers/copy';
+import { visitor } from '@/lib/organizers/local';
 import { fetchPublished } from '@/lib/raffles/api';
 import { cn, pageWidth } from '@/lib/utils';
 
@@ -20,12 +21,13 @@ export async function generateMetadata({ params }: PageProps<'/sorteos/[slug]'>)
 }
 
 export default async function PublicRafflePage({ params }: PageProps<'/sorteos/[slug]'>) {
-  const found = await readRaffle((await params).slug);
+  const { slug } = await params;
+  const [found, person] = await Promise.all([readRaffle(slug), visitor()]);
   if (!found.ok && found.status === 404) notFound();
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <SiteHeader />
+      <SiteHeader person={person} />
       <main className={cn(pageWidth, 'grow py-6 sm:py-10')}>
         {found.ok ? (
           <PublicRaffle raffle={found.data} now={new Date()} />
