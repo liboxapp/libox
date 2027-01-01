@@ -32,12 +32,20 @@ MARK = "Libox, entorno de pruebas"
 HALF_WAY = MARK + ", a medio cargar"
 REPLACE = "reemplazar"
 GUIDE = "docs/equipo/entorno-de-pruebas.md"
+ANOTHER_PASSWORD = ("Si no la tienes, pulsa «Reset database password» en Connect, junto a la dirección, y copia la dirección otra vez:"
+                    " ya lleva la nueva.")
 # The pooler takes a while to learn a password, and ten failures in 150 seconds block this Mac.
 WAITS = (5, 10, 15, 30)
+# For the first look: Supabase says that the first attempt after changing the password is usually refused.
+OWNER_WAITS = (5, 15)
 
 
 class NoEntry(StackError):
     """The project did not let us in, so nothing ran there."""
+
+
+class Refused(NoEntry):
+    """The password is wrong, or right and too new for the pooler."""
 
 
 class Target(typing.NamedTuple):
@@ -60,9 +68,10 @@ def parse_address(pasted):
     # pooler does not keep the prepared statements of the service.
     if not host.endswith(".pooler.supabase.com") or port != "5432" or not user.startswith("postgres."):
         raise StackError("esa dirección no sirve desde Render. En Connect, elige «Session pooler»: usuario postgres.<proyecto> y puerto 5432.")
-    if password in (None, "", "[YOUR-PASSWORD]"):
-        password = None
-    return Target(host, int(port), user, database, password and urllib.parse.unquote(password))
+    # Supabase leaves a gap between brackets for the password, and it has already changed what the gap says.
+    if not password or re.fullmatch(r"\[.*\]", password):
+        return Target(host, int(port), user, database, None)
+    return Target(host, int(port), user, database, urllib.parse.unquote(password))
 
 
 def as_application(target, password):
@@ -78,12 +87,14 @@ def application_url(target, password):
 
 
 def ask():
-    print("\n  En Supabase, pulsa Connect, elige «Session pooler» y copia la dirección.\n  Lo que pegues aquí no se ve ni se guarda.\n")
+    print("\n  En Supabase, pulsa Connect, pestaña Direct, elige «Session pooler» y copia la dirección.\n  Lo que pegues aquí no se ve ni se guarda.\n")
     target = parse_address(getpass.getpass("  Dirección: "))
     if target.password is None:
-        target = target._replace(password=getpass.getpass("  Contraseña de la base: "))
+        target = target._replace(password=getpass.getpass("  Contraseña de la base: ").strip())
     if not target.password:
-        raise StackError("falta la contraseña de la base. Si no la tienes, se cambia en Database, Settings.")
+        raise StackError("falta la contraseña de la base. " + ANOTHER_PASSWORD)
+    if "://" in target.password:
+        raise StackError("como contraseña has pegado otra vez la dirección. Repite la orden y copia la contraseña antes de pegarla.")
     print()
     return target
 
@@ -238,16 +249,32 @@ def remote(local, target, sql):
     if ran.returncode == 0:
         return ran.stdout
     if "password authentication failed" in ran.stderr:
-        raise NoEntry("Supabase no acepta la contraseña de %s." % target.user)
+        refused = "Supabase no acepta la contraseña de %s." % target.user
+        if target.user.startswith("postgres"):
+            refused += " Es la de la base, no la de tu cuenta. " + ANOTHER_PASSWORD
+        raise Refused(refused)
+    if "temporarily blocked" in ran.stderr:
+        raise NoEntry("Supabase no deja entrar a este Mac durante dos minutos, por demasiados intentos fallidos. Espera y repite la orden.")
     # The rest of the message repeats the statement, which is the whole dump.
     causes = [line for line in ran.stderr.splitlines() if re.search(r"ERROR|FATAL|error:", line)] or ran.stderr.splitlines() or ["nada"]
     kind = NoEntry if ran.returncode == 2 else StackError  # what psql returns when it cannot connect
     raise kind("Supabase respondió: " + causes[0].strip()[:300])
 
 
+def first_look(local, target):
+    for wait in OWNER_WAITS + (None,):
+        try:
+            return remote(local, target, STATE).strip()
+        except Refused:
+            if wait is None:
+                raise
+            say("Supabase no acepta la contraseña, y es normal si es nueva: pruebo otra vez en %d s" % wait)
+            time.sleep(wait)
+
+
 def destination(local, target):
     """What the project has: «empty», «half» if a load was cut, or «ours» if the person agrees to lose it."""
-    found = remote(local, target, STATE).strip()
+    found = first_look(local, target)
     if found in ("empty", "half"):
         return found
     if found == "rls":
