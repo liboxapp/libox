@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/liboxapp/libox/backend/internal/store"
 )
 
 const (
@@ -58,12 +60,15 @@ func (p *provider) asService(next http.HandlerFunc) http.HandlerFunc {
 }
 
 // createUser writes an account without sending it anything, as the admin route of Supabase Auth does.
+// Who asks can choose its id.
 func (p *provider) createUser(w http.ResponseWriter, r *http.Request) {
 	var input struct {
+		ID       string `json:"id"`
 		Email    string `json:"email"`
 		Password string `json:"password"`
 	}
-	if json.NewDecoder(r.Body).Decode(&input) != nil || input.Email == "" || input.Password == "" {
+	if json.NewDecoder(r.Body).Decode(&input) != nil || input.Email == "" || input.Password == "" ||
+		(input.ID != "" && !store.IsUUID(input.ID)) {
 		fail(w, http.StatusBadRequest, "validation_failed")
 		return
 	}
@@ -75,13 +80,33 @@ func (p *provider) createUser(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusUnprocessableEntity, "email_exists")
 		return
 	}
+	if input.ID == "" {
+		input.ID = newID()
+	}
+	if _, isUsed := p.accounts[input.ID]; isUsed {
+		fail(w, http.StatusInternalServerError, "unexpected_failure")
+		return
+	}
 	salt := make([]byte, saltBytes)
 	rand.Read(salt) // never fails: it aborts the program instead
-	account := Registered{ID: newID(), Email: input.Email, PasswordHash: append(salt, hashOf(input.Password, salt)...)}
+	account := Registered{ID: input.ID, Email: input.Email, PasswordHash: append(salt, hashOf(input.Password, salt)...)}
 	if !p.keep(w, account) {
 		return
 	}
 	write(w, http.StatusOK, map[string]string{"id": account.ID, "email": account.Email})
+}
+
+func (p *provider) getUser(w http.ResponseWriter, r *http.Request) {
+	account, ok := p.accounts[r.PathValue("id")]
+	if !ok {
+		fail(w, http.StatusNotFound, "user_not_found")
+		return
+	}
+	body := map[string]string{"id": account.ID, "email": account.Email}
+	if !account.ConfirmedAt.IsZero() {
+		body["email_confirmed_at"] = account.ConfirmedAt.UTC().Format(time.RFC3339)
+	}
+	write(w, http.StatusOK, body)
 }
 
 func (p *provider) deleteUser(w http.ResponseWriter, r *http.Request) {

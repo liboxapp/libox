@@ -57,29 +57,35 @@ no hace nada, y lleva todos los límites.
 Sobre: versión `1`, largo y nombre de la clave, nonce de 12 bytes y texto cifrado con su etiqueta.
 Solo se admiten correos ASCII: así la forma NFC que pide DA-G120 no cambia nada.
 
-- [ ] Pruebas: abre lo que cerró; dos cierres del mismo valor son distintos; no se abre en otra
+- [x] Pruebas: abre lo que cerró; dos cierres del mismo valor son distintos; no se abre en otra
   tabla, columna o fila, ni con un byte cambiado, ni con una clave desconocida, ni cortado.
-- [ ] Pruebas: misma huella con mayúsculas y espacios; correo y teléfono no comparten clave; la
+- [x] Pruebas: misma huella con mayúsculas y espacios; correo y teléfono no comparten clave; la
   huella es `hmac(clave, "email:" + valor)` en hexadecimal minúscula.
 
 ### 2. Alta y código en el proveedor simulado
 
 **Archivos:** `backend/internal/localauth/` y `backend/cmd/localauth/main.go`.
 
-**Deja:** `POST /admin/users` y `DELETE /admin/users/{id}`, solo con la clave de servicio;
+**Deja:** `POST /admin/users`, `GET` y `DELETE /admin/users/{id}`, solo con la clave de servicio;
 `POST /resend` y `POST /verify`, con `type: signup`. Los códigos de error son los de Supabase Auth:
 `email_exists`, `email_address_invalid`, `email_not_confirmed`, `otp_expired`. Cada cuánto se pide
 otro código lo limita la base, no el simulador.
 
-- [ ] Pruebas: crear y entrar sin confirmar da `email_not_confirmed`, y con la contraseña mala,
+- [x] Pruebas: crear y entrar sin confirmar da `email_not_confirmed`, y con la contraseña mala,
   `invalid_credentials`; el código solo vale tras pedirlo, una vez y durante 10 minutos; borrar
   cierra sus sesiones; sin clave de servicio, 401; solo correos `@libox.test`.
-- [ ] Las cuentas creadas se guardan por una interfaz `Store`, en memoria aquí y en la tarea 6 en
+- [x] Las cuentas creadas se guardan por una interfaz `Store`, en memoria aquí y en la tarea 6 en
   una tabla del esquema `local_owner`.
 
 ### 3. El alta en el servicio
 
-**Archivos:** `backend/internal/signup/service.go` y su prueba, `backend/internal/auth/provider.go`.
+**Archivos:** `backend/internal/signup/service.go` y su prueba, `backend/internal/auth/identities.go`.
+
+- [x] `auth.Identities`, el cliente del proveedor: `Create(ctx, subject, email, password)`,
+  `Delete(ctx, subject)`, `SendCode(ctx, email)`, `Confirm(ctx, trace, email, code)` e
+  `IsConfirmed(ctx, subject)`. El identificador se elige antes de crear, y el intento lo guarda
+  primero: así un corte no deja una identidad que nadie conoce. `IsConfirmed` completa el alta de
+  quien confirmó mientras la base fallaba, porque su código ya no sirve.
 
 **Deja:** `(*Service).Register(ctx, trace string, in Input) (challengeID string, err error)`,
 `Confirm(ctx, trace, challengeID, code string) error`, `Resend(ctx, trace, challengeID string) error`
@@ -88,7 +94,7 @@ y `Requirements(ctx) (Requirements, error)`, sobre una interfaz `Store` con las 
 - [ ] Pruebas con un `Store` y un proveedor de mentira: orden de los cuatro pasos; fallo en cada
   uno, y qué se deshace; repetida sin efectos; sustituida, que borra antes la identidad vieja;
   menor de edad en la zona horaria del mercado, el día del cumpleaños incluido; el proveedor
-  confirma y la base falla.
+  confirma y la base falla; un correo que no sea `@libox.test` no llega ni a la base.
 
 ### 4. Las rutas
 

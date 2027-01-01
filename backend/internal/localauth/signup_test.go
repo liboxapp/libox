@@ -134,6 +134,30 @@ func TestOnlyInventedEmailsHaveAnAccount(t *testing.T) {
 	}
 }
 
+func TestTheServiceChoosesTheIDAndAsksIfItIsConfirmed(t *testing.T) {
+	const chosen = "b1000000-0000-4000-8000-000000000001"
+	a := newSignUpAPI(t, newShelf())
+	look := func(id string) answer { return a.do("GET", "/admin/users/"+id, serviceKey, nil) }
+	made := a.do("POST", "/admin/users", serviceKey, map[string]string{"id": chosen, "email": ana, "password": anaPassword})
+	if made.ID != chosen {
+		t.Errorf("the id is %q, want %q", made.ID, chosen)
+	}
+	if got := look(chosen); got.ID != chosen || got.ConfirmedAt != "" {
+		t.Errorf("before confirming: %+v", got)
+	}
+	a.send(ana)
+	a.confirm(ana, code)
+	if got := look(chosen); got.ConfirmedAt != "2027-01-01T15:00:00Z" {
+		t.Errorf("after confirming: %+v", got)
+	}
+	expect(t, "nobody", look("b1000000-0000-4000-8000-000000000002"), http.StatusNotFound, "user_not_found")
+	expect(t, "without the key", a.do("GET", "/admin/users/"+chosen, "", nil), http.StatusUnauthorized, "no_authorization")
+	again := map[string]string{"id": chosen, "email": "eva@libox.test", "password": anaPassword}
+	expect(t, "the id of another", a.do("POST", "/admin/users", serviceKey, again), http.StatusInternalServerError, "unexpected_failure")
+	again["id"] = "one"
+	expect(t, "not an id", a.do("POST", "/admin/users", serviceKey, again), http.StatusBadRequest, "validation_failed")
+}
+
 func TestTheCodeIsGoodOnceAskedForOnceAndForTenMinutes(t *testing.T) {
 	a := newSignUpAPI(t, newShelf())
 	a.create(ana, anaPassword)
