@@ -273,9 +273,12 @@
     accent-color: var(--primary);
   }
 
-  /* Clears the sticky header: what takes the focus is never left underneath (WCAG 2.4.11). */
+  /*
+   * Clears the sticky header, also in two rows, as it is with a name on a narrow screen or in large text:
+   * what takes the focus is never left underneath (WCAG 2.4.11).
+   */
   html:has([data-sticky-header]) {
-    scroll-padding-top: 5rem;
+    scroll-padding-top: 6rem;
   }
 
   body {

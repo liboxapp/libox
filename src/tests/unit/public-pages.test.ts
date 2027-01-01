@@ -4,6 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import HomePage from '@/app/page';
 import PublicRafflePage, { generateMetadata } from '@/app/sorteos/[slug]/page';
 
+const { jar, request } = vi.hoisted(() => ({ jar: { get: vi.fn() }, request: { host: 'localhost:3000' } }));
+
+vi.mock('next/headers', () => ({ cookies: async () => jar, headers: async () => new Headers(request) }));
 vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('NOT_FOUND');
@@ -83,6 +86,61 @@ describe('the header of the public pages', () => {
     ['production', false],
   ])('leads to sign in only where there are people of test: %s', async (environment, leads) => {
     expect((await htmlIn(environment)).includes('href="/ingresar"')).toBe(leads);
+  });
+
+  describe('for whoever is signed in', () => {
+    const LUIS = { user_id: 'u1', name: 'Luis Mamani', role: 'Titular', staff: false, verified: true };
+    /** The header that comes out when the service answers this about the session. */
+    const headerFor = async (session: () => Promise<Response>) => {
+      fetchMock.mockImplementation(async (url) =>
+        String(url).endsWith('/auth/session') ? session() : Response.json({ items: [], next_cursor: null }),
+      );
+      return /<header[\s\S]*<\/header>/.exec(renderToStaticMarkup(await home()))?.[0] ?? '';
+    };
+    const isIn = (person: object) => headerFor(async () => Response.json({ ...person, trace_id: 't' }));
+
+    beforeEach(() => jar.get.mockReturnValue({ value: 'token' }));
+    afterEach(() => {
+      request.host = 'localhost:3000';
+    });
+
+    it('says who it is, and leads to their tickets', async () => {
+      const header = await isIn(LUIS);
+      expect(header).toContain('Luis Mamani');
+      expect(header).toContain('href="/organizadores/boletos"');
+      expect(header).toContain('Salir');
+      expect(header).not.toContain('Ingresar');
+    });
+
+    it('does not offer the staff tickets that they cannot have', async () => {
+      const header = await isIn({ ...LUIS, name: 'Carmen Salas', staff: true });
+      expect(header).toContain('href="/organizadores"');
+      expect(header).not.toContain('Mis boletos');
+    });
+
+    it.each([
+      ['is over', async () => Response.json({ error: { code: 'ERR_AUTH_TOKEN_EXPIRED', message: 'No.' } }, { status: 401 })],
+      ['cannot be read', () => Promise.reject(new Error('down'))],
+    ])('offers to sign in when the session %s, and shows the page all the same', async (_why, session) => {
+      expect(await headerFor(session)).toContain('href="/ingresar"');
+    });
+
+    it('does not ask about it without a session, outside the places of test, or for another host', async () => {
+      const isAsked = async () => {
+        fetchMock.mockClear();
+        await isIn(LUIS);
+        return asked().some((url) => url.endsWith('/auth/session'));
+      };
+      expect(await isAsked()).toBe(true);
+      request.host = 'evil.example';
+      expect(await isAsked()).toBe(false);
+      request.host = 'localhost:3000';
+      vi.stubEnv('LIBOX_ENV', 'production');
+      expect(await isAsked()).toBe(false);
+      vi.stubEnv('LIBOX_ENV', 'local');
+      jar.get.mockReturnValue(undefined);
+      expect(await isAsked()).toBe(false);
+    });
   });
 
   it('says in the sandbox that nothing is real', async () => {

@@ -4,6 +4,7 @@ import { Catalog, CatalogSection, PageLink } from '@/components/raffles/catalog'
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
 import { catalogPage } from '@/lib/organizers/copy';
+import { visitor } from '@/lib/organizers/local';
 import { fetchCatalog } from '@/lib/raffles/api';
 import { cn, pageWidth } from '@/lib/utils';
 
@@ -28,11 +29,11 @@ const TRUST_SEALS = [
 export default async function HomePage({ searchParams }: PageProps<'/'>) {
   const { desde } = await searchParams;
   const cursor = typeof desde === 'string' ? desde : undefined;
-  const found = await fetchCatalog(cursor);
+  const [found, person] = await Promise.all([fetchCatalog(cursor), visitor()]);
 
   return (
     <div data-zone="attraction" className="flex min-h-dvh flex-col bg-background">
-      <SiteHeader />
+      <SiteHeader person={person} />
       {/* On a phone, what is for sale comes before the seals: with them first, no raffle was on the screen. */}
       <main className="flex grow flex-col">
         <section className={cn(pageWidth, 'py-10 text-center sm:-order-2 sm:pt-20')}>

@@ -1,7 +1,7 @@
 import { cache } from 'react';
 import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
-import { CODE_NEEDED, fetchSession } from '@/lib/auth';
+import { CODE_NEEDED, fetchSession, PUBLIC_TIMEOUT_MS } from '@/lib/auth';
 import { hasTestPeople } from '@/lib/env';
 import { ACCESS_UNKNOWN, CODE_PATH, SESSION_OVER, signInPage } from '@/lib/sign-in';
 import { CODE_EXPIRED, type Failure, type Person, type Result } from './api';
@@ -45,6 +45,13 @@ export async function currentPerson(): Promise<Result<{ person: Person }>> {
   if (session.status !== 401) return session;
   const back = (await headers()).get(PATH_HEADER) ?? '';
   redirect(session.code === CODE_NEEDED ? signInPage(back, CODE_PATH) : signInPage(back));
+}
+
+/** Who is signed in, for a page that anybody reads: it sends nobody to sign in, and does not wait long. */
+export async function visitor(): Promise<Person | null> {
+  if (!hasTestPeople() || !(await askedAsLocalhost())) return null;
+  const session = await fetchSession(PUBLIC_TIMEOUT_MS);
+  return session.ok ? session.data : null;
 }
 
 export function text(formData: FormData, name: string): string {

@@ -34,7 +34,12 @@ export default async function OrganizersLayout({ children }: LayoutProps<'/organ
             <LiboxLogo />
           </Link>
           {current.ok ? (
-            <SignedIn person={current.data.person} />
+            <SignedIn>
+              <p data-testid="current-actor" className="grid min-w-0 text-right text-caption">
+                <span className="truncate font-medium">{current.data.person.name}</span>{' '}
+                <span className="truncate text-secondary-foreground">{current.data.person.role}</span>
+              </p>
+            </SignedIn>
           ) : (
             <Link href={SIGN_IN_PATH} className={buttonVariants({ variant: 'outline' })}>
               Ingresar

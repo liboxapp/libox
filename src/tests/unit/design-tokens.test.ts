@@ -200,7 +200,7 @@ describe('the stylesheet says nothing else', () => {
       'outline: 2px solid var(--ring)',
       'outline-offset: 2px',
       'accent-color: var(--primary)',
-      'scroll-padding-top: 5rem',
+      'scroll-padding-top: 6rem',
       'background: var(--background)',
       'color: var(--foreground)',
       'font-size: var(--text-body)',
@@ -299,7 +299,7 @@ describe('the focus', () => {
 describe('the sticky header', () => {
   it('leaves room for what is reached under it, only where there is one', () => {
     expect(readFileSync(path.join(ROOT, 'src/components/site-header.tsx'), 'utf8')).toMatch(/<header data-sticky-header className="sticky /);
-    expect(within(rule(/html:has\(\[data-sticky-header\]\)/), 'scroll-padding-top')).toBe('5rem');
+    expect(within(rule(/html:has\(\[data-sticky-header\]\)/), 'scroll-padding-top')).toBe('6rem');
   });
 });
 
