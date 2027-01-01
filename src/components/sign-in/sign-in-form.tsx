@@ -2,10 +2,14 @@
 
 import { useId, useRef } from 'react';
 import { signIn, type SignInState } from '@/app/ingresar/actions';
+import Link from '@/components/link';
 import { controlClass, Field, Notice, SubmitButton } from '@/components/organizers/form-parts';
 import { typedIn, useSentAction } from '@/components/organizers/sent-action';
+import { buttonVariants } from '@/components/ui/button';
 import type { TestAccounts } from '@/lib/auth';
-import { RETURN_FIELD } from '@/lib/sign-in';
+import { RETURN_FIELD, signInPage } from '@/lib/sign-in';
+import { SIGN_UP_PATH } from '@/lib/sign-up';
+import { cn } from '@/lib/utils';
 
 const lostSignIn = (previous: SignInState, formData: FormData): NonNullable<SignInState> => ({
   message: 'Algo falló, y no pudimos confirmar tu ingreso. Escribe tu contraseña otra vez.',
@@ -13,7 +17,7 @@ const lostSignIn = (previous: SignInState, formData: FormData): NonNullable<Sign
   turn: (previous?.turn ?? 0) + 1,
 });
 
-export function SignInForm({ back, accounts }: { back: string; accounts: TestAccounts | null }) {
+export function SignInForm({ back, accounts, isConfirmed }: { back: string; accounts: TestAccounts | null; isConfirmed: boolean }) {
   const id = useId();
   const [state, action] = useSentAction(signIn, lostSignIn);
   const email = useRef<HTMLInputElement>(null);
@@ -31,6 +35,7 @@ export function SignInForm({ back, accounts }: { back: string; accounts: TestAcc
     <div className="grid gap-10 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-16">
       <div className="grid content-start gap-6">
         <h1 className="text-h1">Ingresa a Libox</h1>
+        {isConfirmed && !state && <Notice ok>Tu correo está confirmado. Ingresa con él.</Notice>}
         <form action={action} noValidate className="grid gap-5 rounded-lg bg-card p-5 shadow-decision sm:p-6">
           <input type="hidden" name={RETURN_FIELD} value={back} />
           <Field id={`${id}-email`} label="Correo">
@@ -59,6 +64,17 @@ export function SignInForm({ back, accounts }: { back: string; accounts: TestAcc
           {state && <Notice key={state.turn}>{state.message}</Notice>}
           <SubmitButton>Ingresar</SubmitButton>
         </form>
+        <section aria-labelledby="sin-cuenta" className="grid gap-3">
+          <div className="grid gap-1">
+            <h2 id="sin-cuenta" className="text-h3">
+              ¿No tienes cuenta?
+            </h2>
+            <p className="text-secondary-foreground">¿No llegaste a confirmar tu correo? Créala otra vez con el mismo.</p>
+          </div>
+          <Link href={signInPage(back, SIGN_UP_PATH)} className={cn(buttonVariants({ variant: 'outline' }), 'w-full')}>
+            Crear cuenta
+          </Link>
+        </section>
       </div>
       {accounts && <TestAccountList accounts={accounts} onUse={fill} />}
     </div>

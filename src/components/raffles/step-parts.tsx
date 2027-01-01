@@ -109,12 +109,12 @@ export function StepForm({
   );
 }
 
-export function Checkbox({ name, value, children }: { name: string; value?: string; children: ReactNode }) {
+export function Checkbox({ name, value, defaultChecked, children }: { name: string; value?: string; defaultChecked?: boolean; children: ReactNode }) {
   const control = useControl(name);
   return (
     <div>
       <label htmlFor={control.id} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md py-2 font-medium">
-        <input {...control} value={value} type="checkbox" className="mt-0.5 size-5 shrink-0 cursor-pointer" />
+        <input {...control} value={value} defaultChecked={defaultChecked} type="checkbox" className="mt-0.5 size-5 shrink-0 cursor-pointer" />
         {children}
       </label>
       <FieldProblem id={control.id} name={name} />
