@@ -848,9 +848,10 @@ class ScenarioRun:
                    {"observado": got, "esquema_public": owners.get("esquema")}, got == want)
 
     def check_horizon_30d(self) -> None:
-        cases = [("2027-01-30T00:00:00+00:00", 1, False, "2027-03-01T00:00:00+00:00"),
-                 ("2027-01-30T00:00:00+00:00", 2, True, "2027-04-01T00:00:00+00:00"),
-                 ("2027-02-01T00:00:00+00:00", None, True, "2027-05-01T00:00:00+00:00")]
+        # Un año lejano, y no bisiesto: el arranque crea las particiones de hoy, y los casos exigen que aquí no haya ninguna.
+        cases = [("2095-01-30T00:00:00+00:00", 1, False, "2095-03-01T00:00:00+00:00"),
+                 ("2095-01-30T00:00:00+00:00", 2, True, "2095-04-01T00:00:00+00:00"),
+                 ("2095-02-01T00:00:00+00:00", None, True, "2095-05-01T00:00:00+00:00")]
         observed, ok = [], True
         for ref, horizon, want_ok, want_until in cases:
             call = ("libox_ops.ensure_monthly_partitions(" + sql_text(ref)
@@ -868,8 +869,8 @@ class ScenarioRun:
                              "esperado": {"hasta": want_until, "ok": want_ok}, "gestionados_distintos": wrong,
                              "humano": human, "gestionados": len(managed)})
         self.check("PT-HORIZONTE-30D",
-                   "Cobertura de 30 días (L3 V7 §1.3): el 30-ene-2027 con horizonte 1 falla (marzo solo con 28 días);"
-                   " con horizonte 2 y por defecto desde el 1-feb-2027 existe el tercer mes",
+                   "Cobertura de 30 días (L3 V7 §1.3): el 30-ene-2095 con horizonte 1 falla (marzo solo con 28 días);"
+                   " con horizonte 2 y por defecto desde el 1-feb-2095 existe el tercer mes",
                    ["Revisor C1 I2", "L3 V7 §1.3"], "sin diferencias", observed, ok)
 
     def check_lock_timeout(self) -> None:
