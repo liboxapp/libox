@@ -7,10 +7,10 @@ type Grant = { access_token: string; refresh_token: string };
 const fixtures = JSON.parse(readFileSync('local/fixtures.json', 'utf8')) as {
   people: Account[]; test_password: string; test_code: string;
 };
-export const { test_password: PASSWORD, test_code: CODE } = fixtures;
+export const { people: PEOPLE, test_password: PASSWORD, test_code: CODE } = fixtures;
 
 function person(name: string) {
-  const found = fixtures.people.find((one) => one.name.startsWith(name));
+  const found = PEOPLE.find((one) => one.name.startsWith(name));
   if (!found) throw new Error(`${name} is not in local/fixtures.json`);
   return { ...found, label: `${found.name} ${found.role}` };
 }

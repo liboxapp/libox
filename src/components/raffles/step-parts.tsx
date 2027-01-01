@@ -127,8 +127,8 @@ export function ChangedSince() {
 const turnClass = 'rounded-lg border-2 border-dashed border-border p-5';
 
 /** The staff is not told who the owner is. */
-export function OwnersTurn() {
-  return <p className={cn(turnClass, 'text-secondary-foreground')}>Le toca al titular del sorteo.</p>;
+export function OwnersTurn({ of }: { of: 'sorteo' | 'organizador' }) {
+  return <p className={cn(turnClass, 'text-secondary-foreground')}>Le toca al titular del {of}.</p>;
 }
 
 /** Leaves, and comes back here as somebody else. In local one person plays all the parts. */

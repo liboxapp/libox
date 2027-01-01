@@ -102,8 +102,9 @@ func TestUnforeseenErrorsAreInternal(t *testing.T) {
 
 func TestMessagesTheBrowserScenarioReads(t *testing.T) {
 	for code, want := range map[string]string{
-		"ERR_RBAC_FORBIDDEN":      "no tiene permiso",
-		"ERR_CLIENT_KYB_REQUIRED": "expediente aprobado",
+		"ERR_RBAC_FORBIDDEN":         "no tiene permiso",
+		"ERR_CLIENT_KYB_REQUIRED":    "expediente aprobado",
+		"ERR_CLIENT_REASON_REQUIRED": "Explica el motivo con más detalle",
 	} {
 		if _, _, message, _ := reject(t, &clients.Error{Code: code}); !strings.Contains(message, want) {
 			t.Errorf("%s says %q, without %q", code, message, want)

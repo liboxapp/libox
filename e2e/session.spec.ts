@@ -26,6 +26,10 @@ async function outlive(page: Page) {
   await page.context().addCookies([{ ...access!, value: 'over' }]);
 }
 
+/** A reason that the service refuses: the file is approved by now, and with a good one Risk would activate it. */
+const TOO_SHORT = 'Corto';
+const REFUSED = 'Explica el motivo con más detalle';
+
 async function openOrganizer(page: Page) {
   await page.getByRole('link', { name: SEEDED }).click();
   await expect(page.getByRole('heading', { name: SEEDED, level: 1 })).toBeVisible();
@@ -143,47 +147,48 @@ test('no script of the page can read the session', async ({ page }) => {
 });
 
 test('a session goes on by itself, in a page and in a form', async ({ page }) => {
-  await actAs(page, CARMEN);
+  await actAs(page, JORGE);
   await openOrganizer(page);
   await outlive(page);
   await page.reload();
-  await expect(currentActor(page)).toHaveText(CARMEN.label);
+  await expect(currentActor(page)).toHaveText(JORGE.label);
   expect((await accessOf(page))?.value).not.toBe('over');
 
   const activation = page.getByRole('form', { name: 'Activar organizador' });
-  await activation.getByLabel('Motivo').fill('Cumplimiento intenta activar');
+  await activation.getByLabel('Motivo').fill(TOO_SHORT);
   await outlive(page);
   // The browser has the same tokens the second time: the answer to a form brings it no others.
   for (const time of ['once', 'twice']) {
     await activation.getByRole('button').click();
     // The answer is the one of the service, and not that the session is over.
-    await expect(alert(page), time).toContainText('no tiene permiso');
-    await expect(activation.getByLabel('Motivo'), time).toHaveValue('Cumplimiento intenta activar');
+    await expect(alert(page), time).toContainText(REFUSED);
+    await expect(activation.getByLabel('Motivo'), time).toHaveValue(TOO_SHORT);
   }
   await page.reload();
-  await expect(currentActor(page)).toHaveText(CARMEN.label);
+  await expect(currentActor(page)).toHaveText(JORGE.label);
   expect((await accessOf(page))?.value).not.toBe('over');
 });
 
 test('what was typed is not lost when the session ends by itself, nor when it is of somebody else', async ({ page }) => {
-  await actAs(page, CARMEN);
+  await actAs(page, JORGE);
   await openOrganizer(page);
   const reason = page.getByRole('form', { name: 'Activar organizador' }).getByLabel('Motivo');
   const send = page.getByRole('button', { name: 'Activar organizador' });
   const typed = 'Un motivo largo de escribir';
 
   await test.step('it is of somebody else, and it has to be renewed', async () => {
-    await signInElsewhere(page, JORGE);
+    await signInElsewhere(page, CARMEN);
     // What the page reads in advance would renew it before the form does.
     await page.waitForLoadState('networkidle');
     await reason.fill(typed);
     await outlive(page);
     await send.click();
-    await expect(alert(page)).toContainText(`ahora actúa ${JORGE.name}`);
+    await expect(alert(page)).toContainText(`ahora actúa ${CARMEN.name}`);
     await expect(reason).toHaveValue(typed);
   });
 
   await test.step('it is over, and the browser does not know yet', async () => {
+    await signInElsewhere(page, JORGE);
     await page.reload();
     await page.waitForLoadState('networkidle');
     await reason.fill(typed);
@@ -207,10 +212,10 @@ test('signing in from a form that was open closes the session that there was', a
 });
 
 test('leaving in one tab leaves in all of them, and what was typed in another is not lost', async ({ page }) => {
-  await actAs(page, CARMEN);
+  await actAs(page, JORGE);
   await openOrganizer(page);
   const reason = page.getByRole('form', { name: 'Activar organizador' }).getByLabel('Motivo');
-  await reason.fill('Un motivo largo de escribir');
+  await reason.fill(TOO_SHORT);
   const before = await accessOf(page);
 
   const other = await page.context().newPage();
@@ -221,7 +226,7 @@ test('leaving in one tab leaves in all of them, and what was typed in another is
   const send = page.getByRole('button', { name: 'Activar organizador' });
   await send.click();
   await expect(alert(page)).toContainText('Tu sesión venció');
-  await expect(reason).toHaveValue('Un motivo largo de escribir');
+  await expect(reason).toHaveValue(TOO_SHORT);
 
   await test.step('the token that was in use is of no use any more', async () => {
     expect((await api(page, 'get', '/session', before!.value)).status()).toBe(401);
@@ -229,15 +234,15 @@ test('leaving in one tab leaves in all of them, and what was typed in another is
 
   await test.step('it is sent after signing in in another tab', async () => {
     const [door] = await Promise.all([page.waitForEvent('popup'), alert(page).getByRole('link', { name: 'Ingresar' }).click()]);
-    await signIn(door, CARMEN);
+    await signIn(door, JORGE);
     await send.click();
-    await expect(alert(page)).toContainText('no tiene permiso');
-    await expect(reason).toHaveValue('Un motivo largo de escribir');
+    await expect(alert(page)).toContainText(REFUSED);
+    await expect(reason).toHaveValue(TOO_SHORT);
   });
 
   await test.step('and with another account it is not', async () => {
-    await signInElsewhere(page, JORGE);
+    await signInElsewhere(page, CARMEN);
     await send.click();
-    await expect(alert(page)).toContainText(`ahora actúa ${JORGE.name}`);
+    await expect(alert(page)).toContainText(`ahora actúa ${CARMEN.name}`);
   });
 });
