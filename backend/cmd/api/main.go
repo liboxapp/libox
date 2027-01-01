@@ -55,7 +55,7 @@ func run(ctx context.Context, logger *slog.Logger) error {
 		auth.NewPostgres(pool, localenv.AuthIssuer, logger), logger)
 	server := &http.Server{
 		Addr:              config.Addr,
-		Handler:           httpapi.New(access, organizers, raffles.NewPostgres(pool, logger), config.Fixtures, logger),
+		Handler:           httpapi.New(access, nil, organizers, raffles.NewPostgres(pool, logger), config.Fixtures, logger),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      30 * time.Second,

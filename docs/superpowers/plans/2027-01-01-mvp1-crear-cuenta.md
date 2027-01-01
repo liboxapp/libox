@@ -112,11 +112,16 @@ y `Requirements(ctx) (Requirements, error)`, sobre una interfaz `Store` con las 
 **Deja:** `POST /auth/register` (202), `POST /auth/verify-contact` (200), `POST /auth/resend-contact`
 (202, hueco del contrato) y `GET /auth/register/requirements` (200, hueco del contrato).
 
-- [ ] Pruebas: cuerpo idéntico para alta nueva y repetida salvo `challenge_id` y `trace_id`; nunca
+- [x] Pruebas: cuerpo idéntico para alta nueva y repetida salvo `challenge_id` y `trace_id`; nunca
   antes de 1000 ms, con reloj de mentira; contraseña de 11 caracteres y de 73 bytes; campo de más;
   nada personal en el registro.
-- [ ] El mismo mínimo de tiempo al confirmar y al pedir otro código. Con un correo que ya tiene
+- [x] El mismo mínimo de tiempo al confirmar y al pedir otro código. Con un correo que ya tiene
   cuenta, la base dice «no» sin llamar al proveedor, y esa prisa lo delataría.
+
+- [x] Los requisitos llevan también la huella del texto de cada documento, que vuelve con la
+  aceptación (L3, DB-G163). Falta que la base la dé.
+- [x] La dirección de la persona llega en `X-Forwarded-For`, con una sola, que pone la web. Las rutas
+  no existen hasta que `cmd/api` tenga con qué atenderlas.
 
 ### 5. Las pantallas
 
@@ -131,6 +136,10 @@ y `Requirements(ctx) (Requirements, error)`, sobre una interfaz `Store` con las 
 **Espera a la base.** Archivos: `backend/internal/signup/postgres.go`, `local/seed.sql`,
 `local/seed_market.sql`, `local/fixtures.json`, `local/stack.py`, `backend/cmd/`, `e2e/`.
 
+- [ ] `cmd/api` arma el alta, espera a `Wait()` al apagarse y lleva dentro los husos horarios
+  (`time/tzdata`), porque la imagen puede no tenerlos.
+- [ ] `frontdoor` pasa a la web la dirección de quien llama, que hoy descarta. Hay que mirar en la
+  documentación de Render cuál de las que llegan es la de verdad.
 - [ ] La semilla lleva las huellas de sus correos con las claves de ensayo y una política de
   privacidad de ensayo.
 - [ ] Pruebas con la base: las del diseño, y el caso de Ana entero.

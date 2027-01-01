@@ -191,6 +191,7 @@ func TestSessionTellsWhoItIs(t *testing.T) {
 var open = []string{
 	"/", "GET /healthz", "GET /api/v2/local/people", "GET /api/v2/raffles", "GET /api/v2/raffles/{ref}",
 	"POST /api/v2/auth/login", "POST /api/v2/auth/refresh",
+	"GET /api/v2/auth/register/requirements", "POST /api/v2/auth/register", "POST /api/v2/auth/verify-contact", "POST /api/v2/auth/resend-contact",
 }
 
 // bodies of the routes that read theirs before they ask who sends it.

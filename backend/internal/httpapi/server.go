@@ -21,6 +21,7 @@ import (
 	"github.com/liboxapp/libox/backend/internal/clients"
 	"github.com/liboxapp/libox/backend/internal/localenv"
 	"github.com/liboxapp/libox/backend/internal/raffles"
+	"github.com/liboxapp/libox/backend/internal/signup"
 	"github.com/liboxapp/libox/backend/internal/store"
 )
 
@@ -34,6 +35,7 @@ const (
 
 type server struct {
 	auth    Auth
+	signUp  SignUp
 	service clients.Service
 	raffles raffles.Service
 	people  []localenv.Person
@@ -47,9 +49,9 @@ type testAccess struct {
 	Code     string `json:"code"`
 }
 
-// New builds the handler of the whole service.
-func New(access Auth, service clients.Service, raffleService raffles.Service, fixtures localenv.Fixtures, logger *slog.Logger) http.Handler {
-	s := &server{auth: access, service: service, raffles: raffleService, people: fixtures.People,
+// New builds the handler of the whole service. Without a sign-up, its routes do not exist.
+func New(access Auth, signUp SignUp, service clients.Service, raffleService raffles.Service, fixtures localenv.Fixtures, logger *slog.Logger) http.Handler {
+	s := &server{auth: access, signUp: signUp, service: service, raffles: raffleService, people: fixtures.People,
 		test: testAccess{fixtures.TestPassword, fixtures.TestCode}, logger: logger}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.handle(http.StatusOK, s.health))
@@ -62,6 +64,9 @@ func New(access Auth, service clients.Service, raffleService raffles.Service, fi
 	mux.HandleFunc("GET /api/v2/local/people", s.handle(http.StatusOK, s.listPeople))
 	mux.HandleFunc("POST /api/v2/local/identity-verifications", s.handle(http.StatusOK, s.verifyIdentity))
 	s.authRoutes(mux)
+	if signUp != nil {
+		s.signUpRoutes(mux)
+	}
 	s.raffleRoutes(mux)
 	s.raffleReads(mux)
 	s.purchaseReads(mux)
@@ -123,7 +128,8 @@ func (s *server) writeError(w http.ResponseWriter, r *http.Request, err error) {
 	}
 	result := failureOf(err)
 	level := slog.LevelInfo
-	if result.status == http.StatusInternalServerError || result.code == codeCatalogIncomplete || result.code == auth.CodeUnavailable {
+	if result.status == http.StatusInternalServerError || result.code == codeCatalogIncomplete ||
+		result.code == auth.CodeUnavailable || result.code == signup.CodeNoEffectiveVersion {
 		level = slog.LevelError
 	}
 	if result.status == http.StatusUnauthorized {
