@@ -23,7 +23,7 @@ export type NewAccount = {
 };
 
 /** Who is on the other side: it goes with what they accept, as proof. */
-async function visitor() {
+async function personBehind() {
   const sent = await headers();
   return { 'X-Forwarded-For': sent.get('x-forwarded-for') ?? '', 'User-Agent': sent.get('user-agent') ?? '' };
 }
@@ -33,7 +33,7 @@ export function fetchRequirements() {
 }
 
 export async function register(account: NewAccount) {
-  return request<{ challenge_id: string }>('/auth/register', { token: null, method: 'POST', body: account, visitor: await visitor() });
+  return request<{ challenge_id: string }>('/auth/register', { token: null, method: 'POST', body: account, onBehalfOf: await personBehind() });
 }
 
 export function verifyContact(challenge: string, code: string) {

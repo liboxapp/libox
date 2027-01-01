@@ -190,6 +190,7 @@ describe('the proxy', () => {
     ['/organizadores', 5000],
     ['/organizadores/c1?sorteos=2', 5000],
     ['/ingresar', 5000],
+    ['/crear-cuenta', 5000],
     ['/', 2000],
     ['/sorteos/una-bici', 2000],
   ])('does not make anybody wait long for a renewal: %s', async (path, most) => {
@@ -231,7 +232,7 @@ describe('the proxy', () => {
   });
 
   it.each([
-    '/organizadores', '/organizadores/c1/sorteos/nuevo', '/ingresar', '/ingresar/codigo', '/', '/?desde=abc', '/sorteos/una-bici',
+    '/organizadores', '/organizadores/c1/sorteos/nuevo', '/ingresar', '/ingresar/codigo', '/crear-cuenta', '/crear-cuenta/codigo', '/', '/?desde=abc', '/sorteos/una-bici',
   ])('covers %s', (url) => {
     expect(unstable_doesMiddlewareMatch({ config, url })).toBe(true);
   });

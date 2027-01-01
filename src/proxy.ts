@@ -3,6 +3,7 @@ import { PUBLIC_TIMEOUT_MS, renewSession } from './lib/auth';
 import { PATH_HEADER, RENEWAL_HEADER, SECTION_PATH } from './lib/organizers/local';
 import { ACCESS_COOKIE, cookiesOf, expiresSoon, REFRESH_COOKIE, tokenIn } from './lib/session';
 import { CODE_PATH, SIGN_IN_PATH } from './lib/sign-in';
+import { SIGN_UP_PATH } from './lib/sign-up';
 
 /*
  * The public pages say who is signed in. What the browser reads ahead of their links does not, and each
@@ -12,6 +13,7 @@ export const config = {
   matcher: [
     '/organizadores/:path*',
     '/ingresar/:path*',
+    '/crear-cuenta/:path*',
     { source: '/', missing: [{ type: 'header', key: 'next-router-prefetch' }] },
     { source: '/sorteos/:path*', missing: [{ type: 'header', key: 'next-router-prefetch' }] },
   ],
@@ -25,7 +27,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { cookies, nextUrl } = request;
   const access = tokenIn(cookies.get(ACCESS_COOKIE)?.value);
   const refresh = cookies.get(REFRESH_COOKIE)?.value;
-  const isPublic = ![SECTION_PATH, SIGN_IN_PATH].some((path) => `${nextUrl.pathname}/`.startsWith(`${path}/`));
+  const isPublic = ![SECTION_PATH, SIGN_IN_PATH, SIGN_UP_PATH].some((path) => `${nextUrl.pathname}/`.startsWith(`${path}/`));
   const renewed = refresh && expiresSoon(access) ? await renewSession(refresh, access, isPublic ? PUBLIC_TIMEOUT_MS : undefined) : null;
   // Any other failure says nothing of the session: it is tried again with the next page.
   const isOver = renewed?.ok === false && renewed.status === 401;
