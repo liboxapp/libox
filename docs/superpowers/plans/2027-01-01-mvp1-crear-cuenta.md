@@ -129,11 +129,17 @@ y `Requirements(ctx) (Requirements, error)`, sobre una interfaz `Store` con las 
 
 ### 5. Las pantallas
 
-**Archivos:** `src/app/crear-cuenta/`, `src/components/sign-up/`, `src/lib/sign-up.ts` y pruebas.
+**Archivos:** `src/app/crear-cuenta/`, `src/components/sign-up/`, `src/lib/sign-up.ts`,
+`src/lib/sign-up-api.ts` y pruebas. `/ingresar` gana el enlace y el aviso de correo confirmado.
 
-- [ ] Pruebas: el celular se escribe con o sin espacios y sale en E.164; los errores salen junto a
+- [x] Pruebas: el celular se escribe con o sin espacios y sale en E.164; los errores salen junto a
   su campo; la contraseña no vuelve en ninguna respuesta; con sesión abierta no se muestra.
-- [ ] Revisión en el navegador a 375 px, con la letra al 200 % y con teclado.
+- [x] Revisión en el navegador a 375 px, con la letra al 200 % y con teclado, contra un servicio
+  simulado: las operaciones de la base todavía no existen.
+- [x] La contraseña escrita se queda en el navegador si otro campo está mal, y se puede mostrar. El
+  alta en curso va en una cookie de una hora que ningún script lee.
+- [ ] Cuando entre liboxapp/libox#97: que `proxy.ts` renueve la sesión también en `/crear-cuenta`.
+  Hoy, a quien tiene la sesión por renovar, la página le enseña el formulario.
 
 ### 6. Juntarlo con la base
 
@@ -144,6 +150,8 @@ y `Requirements(ctx) (Requirements, error)`, sobre una interfaz `Store` con las 
   (`time/tzdata`), porque la imagen puede no tenerlos.
 - [ ] `frontdoor` pasa a la web la dirección de quien llama, que hoy descarta. Hay que mirar en la
   documentación de Render cuál de las que llegan es la de verdad.
+- [ ] Poder leer los documentos que se aceptan: la lectura da título, versión y huella, y no el texto.
+  `[LEGAL→ABOGADO]` Aceptar algo que la página no enseña vale solo para un ensayo.
 - [ ] La semilla lleva las huellas de sus correos con las claves de ensayo y una política de
   privacidad de ensayo.
 - [ ] Pruebas con la base: las del diseño, y el caso de Ana entero.
