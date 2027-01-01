@@ -10,14 +10,17 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"net/netip"
 	"regexp"
 	"strings"
 )
 
 // The purposes of the hashes. Each one has a key of its own.
 const (
-	Email = "email"
-	Phone = "phone"
+	Email  = "email"
+	Phone  = "phone"
+	IP     = "ip"
+	Device = "device"
 )
 
 // HMACVersion goes with every hash in the database, in pii_hmac_version: it tells which key made it.
@@ -118,7 +121,7 @@ func (v *Vault) EmailHash(ctx context.Context, email string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return v.hash(ctx, Email, email)
+	return v.hash(ctx, Email, Email+":"+email)
 }
 
 // PhoneHash is the hash that finds a phone number, which has to come in E.164.
@@ -126,11 +129,24 @@ func (v *Vault) PhoneHash(ctx context.Context, phone string) (string, error) {
 	if err := CheckPhone(phone); err != nil {
 		return "", err
 	}
-	return v.hash(ctx, Phone, phone)
+	return v.hash(ctx, Phone, Phone+":"+phone)
 }
 
-func (v *Vault) hash(ctx context.Context, purpose, value string) (string, error) {
-	mac, err := v.keys.MAC(ctx, purpose, purpose+":"+value)
+// IPHash is the hash of a network address, in the form of IPText.
+func (v *Vault) IPHash(ctx context.Context, address netip.Addr) (string, error) {
+	if !address.IsValid() {
+		return "", errors.New("there is no network address")
+	}
+	return v.hash(ctx, IP, IP+":"+IPText(address))
+}
+
+// DeviceHash is the hash of an installation in a platform: WEB, IOS or ANDROID (L3 V27 §3.15).
+func (v *Vault) DeviceHash(ctx context.Context, platform, installation string) (string, error) {
+	return v.hash(ctx, Device, "v1|"+platform+"|"+installation)
+}
+
+func (v *Vault) hash(ctx context.Context, purpose, message string) (string, error) {
+	mac, err := v.keys.MAC(ctx, purpose, message)
 	if err != nil {
 		return "", fmt.Errorf("the hash of the %s: %w", purpose, err)
 	}
@@ -146,6 +162,9 @@ func NormalizeEmail(email string) (string, error) {
 	}
 	return email, nil
 }
+
+// IPText is the form of a network address that is stored and hashed: IPv4 with dots, and IPv6 as RFC 5952 says.
+func IPText(address netip.Addr) string { return address.Unmap().WithZone("").String() }
 
 // CheckPhone says if it is a phone number in E.164, as users.phone asks. It does not mend it.
 func CheckPhone(phone string) error {

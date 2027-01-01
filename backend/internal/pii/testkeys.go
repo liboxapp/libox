@@ -23,7 +23,7 @@ func NewTestKeys(name string, data []byte, macs map[string][]byte) (*TestKeys, e
 		return nil, errors.New("the data key has no name")
 	}
 	all := [][]byte{data}
-	for _, purpose := range []string{Email, Phone} {
+	for _, purpose := range []string{Email, Phone, IP, Device} {
 		all = append(all, macs[purpose])
 	}
 	for i, key := range all {
