@@ -1,0 +1,127 @@
+---
+title: Plan de MVP1 — crear cuenta y confirmar el correo
+status: vigente
+tags: [libox, mvp1, cuentas, datos-personales, cifrado, go, nextjs, plan]
+updated: 2027-01-01
+description: Tareas del alta de cuenta de MVP1 - cifrado y huellas, proveedor simulado, alta en el servicio, rutas, pantallas y pruebas, con lo que espera a la base.
+---
+
+# Crear cuenta en MVP1: plan de construcción
+
+> **Para quien lo ejecute:** superpowers:executing-plans, tarea a tarea, con la prueba primero.
+
+**Objetivo:** una persona crea su cuenta, confirma su correo con un código e ingresa.
+
+**Arquitectura:** el servicio Go calcula huellas, cifra, habla con el proveedor y llama a las
+operaciones de la base en el orden de DA-G121. La base decide si el alta se crea, se sustituye o
+no hace nada, y lleva todos los límites.
+
+**Herramientas:** Go 1.26 con su biblioteca estándar y pgx v5; Next.js 16.3; Playwright.
+
+**Diseño:** [aprobado el 01/01/2027](../specs/2027-01-01-mvp1-crear-cuenta-design.md).
+
+## Reglas de todo el plan
+
+- Sin dependencias nuevas ni descargas.
+- Nada de límites, contadores, bloqueos ni ejecución única en Go: son de la base.
+- Ningún mensaje ni código de respuesta dice si una cuenta existe (RN-201).
+- Correo, teléfono, fecha de nacimiento, contraseña y código no se escriben en el registro.
+- Las claves de ensayo solo sirven con `LIBOX_ENV` en `local` o `sandbox`.
+- Código en inglés; textos de pantalla en español.
+- No se tocan los archivos que la sesión de diseño tiene abiertos hasta que entren en `main`.
+
+## Lo que más puede fallar
+
+1. El código de un alta confirma otra: el caso de Ana (tareas 3 y 6).
+2. El alta se corta entre el proveedor y la base: queda una identidad suelta que impide repetir
+   (tarea 3).
+3. La respuesta tarda distinto, o da otro código, si el correo ya existe (tareas 3, 4 y 6).
+4. Un valor cifrado se copia a otra fila y se lee como suyo (tarea 1).
+5. Correo con mayúsculas o espacios, y celular con espacios o sin `+51` (tareas 1 y 5).
+
+## Tareas
+
+### 1. Cifrado y huellas
+
+**Archivos:** `backend/internal/pii/pii.go`, `backend/internal/pii/testkeys.go` y sus pruebas.
+
+**Deja:**
+
+- `Keys`, interfaz: `Current(ctx) (id string, key []byte, err error)`,
+  `DataKey(ctx, id string) ([]byte, error)` y `MAC(ctx, purpose, message string) ([]byte, error)`.
+- `New(keys Keys) *Vault`, `(*Vault).Seal(ctx, at Place, value string) ([]byte, error)` y
+  `(*Vault).Open(ctx, at Place, sealed []byte) (string, error)`, con `Place{Table, Column, Row string}`.
+- `(*Vault).EmailHash(ctx, email string) (string, error)`, `PhoneHash` igual, y `HMACVersion = 1`.
+- `NormalizeEmail(string) (string, error)` y `CheckPhone(string) error`.
+
+Sobre: versión `1`, largo y nombre de la clave, nonce de 12 bytes y texto cifrado con su etiqueta.
+Solo se admiten correos ASCII: así la forma NFC que pide DA-G120 no cambia nada.
+
+- [ ] Pruebas: abre lo que cerró; dos cierres del mismo valor son distintos; no se abre en otra
+  tabla, columna o fila, ni con un byte cambiado, ni con una clave desconocida, ni cortado.
+- [ ] Pruebas: misma huella con mayúsculas y espacios; correo y teléfono no comparten clave; la
+  huella es `hmac(clave, "email:" + valor)` en hexadecimal minúscula.
+
+### 2. Alta y código en el proveedor simulado
+
+**Archivos:** `backend/internal/localauth/` y `backend/cmd/localauth/main.go`.
+
+**Deja:** `POST /admin/users` y `DELETE /admin/users/{id}`, solo con la clave de servicio;
+`POST /resend` y `POST /verify`, con `type: signup`. Los códigos de error son los de Supabase Auth:
+`email_exists`, `email_address_invalid`, `email_not_confirmed`, `otp_expired`. Cada cuánto se pide
+otro código lo limita la base, no el simulador.
+
+- [ ] Pruebas: crear y entrar sin confirmar da `email_not_confirmed`, y con la contraseña mala,
+  `invalid_credentials`; el código solo vale tras pedirlo, una vez y durante 10 minutos; borrar
+  cierra sus sesiones; sin clave de servicio, 401; solo correos `@libox.test`.
+- [ ] Las cuentas creadas se guardan por una interfaz `Store`, en memoria aquí y en la tarea 6 en
+  una tabla del esquema `local_owner`.
+
+### 3. El alta en el servicio
+
+**Archivos:** `backend/internal/signup/service.go` y su prueba, `backend/internal/auth/provider.go`.
+
+**Deja:** `(*Service).Register(ctx, trace string, in Input) (challengeID string, err error)`,
+`Confirm(ctx, trace, challengeID, code string) error`, `Resend(ctx, trace, challengeID string) error`
+y `Requirements(ctx) (Requirements, error)`, sobre una interfaz `Store` con las nueve operaciones.
+
+- [ ] Pruebas con un `Store` y un proveedor de mentira: orden de los cuatro pasos; fallo en cada
+  uno, y qué se deshace; repetida sin efectos; sustituida, que borra antes la identidad vieja;
+  menor de edad en la zona horaria del mercado, el día del cumpleaños incluido; el proveedor
+  confirma y la base falla.
+
+### 4. Las rutas
+
+**Archivos:** `backend/internal/httpapi/signup.go` y su prueba, `errors.go`, `server.go`.
+
+**Deja:** `POST /auth/register` (202), `POST /auth/verify-contact` (200), `POST /auth/resend-contact`
+(202, hueco del contrato) y `GET /auth/register/requirements` (200, hueco del contrato).
+
+- [ ] Pruebas: cuerpo idéntico para alta nueva y repetida salvo `challenge_id` y `trace_id`; nunca
+  antes de 1000 ms, con reloj de mentira; contraseña de 11 y de 129 caracteres; campo de más;
+  nada personal en el registro.
+
+### 5. Las pantallas
+
+**Archivos:** `src/app/crear-cuenta/`, `src/components/sign-up/`, `src/lib/sign-up.ts` y pruebas.
+
+- [ ] Pruebas: el celular se escribe con o sin espacios y sale en E.164; los errores salen junto a
+  su campo; la contraseña no vuelve en ninguna respuesta; con sesión abierta no se muestra.
+- [ ] Revisión en el navegador a 375 px, con la letra al 200 % y con teclado.
+
+### 6. Juntarlo con la base
+
+**Espera a la base.** Archivos: `backend/internal/signup/postgres.go`, `local/seed.sql`,
+`local/seed_market.sql`, `local/fixtures.json`, `local/stack.py`, `backend/cmd/`, `e2e/`.
+
+- [ ] La semilla lleva las huellas de sus correos con las claves de ensayo y una política de
+  privacidad de ensayo.
+- [ ] Pruebas con la base: las del diseño, y el caso de Ana entero.
+- [ ] De punta a punta: crear, confirmar e ingresar; menor; correo usado; código malo; el alta que
+  sustituye a otra.
+- [ ] Tiempo: 100 altas nuevas y 100 repetidas.
+
+### 7. Cerrar
+
+- [ ] Batería completa, revisor independiente y guías: `mvp1-local.md`, `mvp1-pendientes.md` y
+  `entorno-de-pruebas.md`. El PR lleva `espera-a-diego`: toca permisos y datos personales.
