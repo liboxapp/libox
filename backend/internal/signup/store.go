@@ -2,6 +2,9 @@ package signup
 
 import "context"
 
+// codeOtherAccount is the rejection of Complete when the attempt is completed with another account.
+const codeOtherAccount = "ERR_OPER_STATE"
+
 // State is what the database answers to a step of a sign-up. What can happen on an ordinary day comes
 // as a state, and not as an error, so that what was written with it stays.
 type State string
@@ -16,6 +19,7 @@ const (
 	OK          State = "OK"
 	RateLimited State = "RATE_LIMITED"
 	Stale       State = "STALE"
+	NotFound    State = "NOT_FOUND"
 
 	Completed   State = "COMPLETED"
 	Taken       State = "TAKEN"

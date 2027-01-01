@@ -146,6 +146,8 @@ y `Requirements(ctx) (Requirements, error)`, sobre una interfaz `Store` con las 
 **Espera a la base.** Archivos: `backend/internal/signup/postgres.go`, `local/seed.sql`,
 `local/seed_market.sql`, `local/fixtures.json`, `local/stack.py`, `backend/cmd/`, `e2e/`.
 
+- [ ] El adaptador pone el emisor y el mercado en Empezar, y manda nulo si no hay `User-Agent`. El
+  servicio ya sigue los estados del borrador 1 del contrato.
 - [ ] `cmd/api` arma el alta, espera a `Wait()` al apagarse y lleva dentro los husos horarios
   (`time/tzdata`), porque la imagen puede no tenerlos.
 - [ ] `frontdoor` pasa a la web la dirección de quien llama, que hoy descarta. Hay que mirar en la

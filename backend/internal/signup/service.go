@@ -241,16 +241,20 @@ func (s *Service) finish(ctx context.Context, trace, subject string, started Sta
 		s.undo(ctx, trace, attempt, subject)
 		return
 	}
-	if state, err := s.store.ProviderCreated(ctx, attempt); err != nil || state != OK {
+	state, err := s.store.ProviderCreated(ctx, attempt)
+	if err != nil || state != OK {
 		failed("note the identity", cmp.Or(err, unexpected(state)))
-		s.undo(ctx, trace, attempt, subject)
+		if state != Completed { // or else it is the identity of an account
+			s.undo(ctx, trace, attempt, subject)
+		}
 		return
 	}
-	state, err := s.store.Complete(ctx, trace, completion)
+	state, err = s.store.Complete(ctx, trace, completion)
 	if isLost(err) {
 		state, err = s.store.Complete(ctx, trace, completion)
 	}
-	if isLost(err) { // the account may be there, and without its identity nobody could confirm it
+	// The account may be there, or is, and without its identity nobody could confirm it.
+	if isLost(err) || store.HasCode(err, codeOtherAccount) {
 		failed("complete", err)
 		return
 	}
@@ -377,7 +381,7 @@ func (s *Service) Resend(ctx context.Context, trace, challengeID string) error {
 				s.logger.Error("code not sent", "trace_id", trace, "attempt_id", challengeID, "cause", err.Error())
 			}
 		})
-	case None:
+	case None, NotFound:
 	case RateLimited:
 		return &store.Error{Code: auth.CodeRateLimited}
 	default:
