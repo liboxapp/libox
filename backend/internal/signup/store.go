@@ -23,12 +23,14 @@ const (
 	Verified    State = "VERIFIED"
 )
 
-// Document is one that whoever signs up has to accept. VersionID is empty if it has none in force.
+// Document is one that whoever signs up has to accept. VersionID is empty if it has none in force, and
+// BodyHash is the hash of its text, that goes back with the acceptance.
 type Document struct {
 	Code      string
 	Title     string
 	Version   int
 	VersionID string
+	BodyHash  string
 }
 
 // Requirements are what the market asks for to sign up.

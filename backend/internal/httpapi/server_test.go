@@ -92,20 +92,26 @@ func (f *fakeService) Verified(_ context.Context, ids []string) (map[string]bool
 // testAPI is the handler over a fake service, with its log at hand.
 type testAPI struct {
 	auth    *fakeAuth
+	signUp  *fakeSignUp
 	service *fakeService
 	raffles *fakeRaffles
 	handler http.Handler
 	log     *bytes.Buffer
 }
 
-func newTestAPI() *testAPI {
-	subrole := "ADMIN_COMPLIANCE"
-	fixtures := localenv.Fixtures{TestPassword: "test-password", TestCode: "123456", People: []localenv.Person{
+var (
+	staffSubrole = "ADMIN_COMPLIANCE"
+	testFixtures = localenv.Fixtures{TestPassword: "test-password", TestCode: "123456", People: []localenv.Person{
 		{ID: ownerID, Name: "Rosa Quispe", Email: "rosa@libox.test", Role: "Titular"},
-		{ID: staffID, Name: "Carmen Salas", Email: "carmen@libox.test", Role: "Cumplimiento", Subrole: &subrole},
+		{ID: staffID, Name: "Carmen Salas", Email: "carmen@libox.test", Role: "Cumplimiento", Subrole: &staffSubrole},
 	}}
-	api := &testAPI{auth: &fakeAuth{}, service: &fakeService{}, raffles: &fakeRaffles{}, log: &bytes.Buffer{}}
-	api.handler = New(api.auth, api.service, api.raffles, fixtures, slog.New(slog.NewJSONHandler(api.log, nil)))
+)
+
+func testLogger(api *testAPI) *slog.Logger { return slog.New(slog.NewJSONHandler(api.log, nil)) }
+
+func newTestAPI() *testAPI {
+	api := &testAPI{auth: &fakeAuth{}, signUp: &fakeSignUp{}, service: &fakeService{}, raffles: &fakeRaffles{}, log: &bytes.Buffer{}}
+	api.handler = New(api.auth, api.signUp, api.service, api.raffles, testFixtures, testLogger(api))
 	return api
 }
 

@@ -166,6 +166,10 @@ func failureOf(err error) failure {
 	if errors.As(err, &invalid) {
 		return failure{http.StatusBadRequest, codeInvalidRequest, invalid.message}
 	}
+	var told *retold
+	if errors.As(err, &told) {
+		return told.failure
+	}
 	var coded *clients.Error
 	if errors.As(err, &coded) {
 		if better, ok := explanationOf(err); ok {
