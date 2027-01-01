@@ -167,6 +167,28 @@ func TestASignUpThatFailsHalfwayLeavesNoIdentity(t *testing.T) {
 	}
 }
 
+// The identity of an attempt that is completed is the one of an account.
+func TestTheIdentityOfACompletedAttemptIsNeverDeleted(t *testing.T) {
+	steps := []string{"requirements", "start", "create identity", "created " + testChallenge, "complete " + testChallenge}
+	for name, test := range map[string]struct {
+		given func(*world)
+		want  []string
+	}{
+		"before it is noted":              {func(w *world) { w.created = Completed }, steps[:4]},
+		"with the account of another one": {failing("complete", &store.Error{Code: "ERR_OPER_STATE"}), steps},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, w := newService(t)
+			test.given(w)
+			if _, err := s.Register(t.Context(), testTrace, anInput()); err != nil {
+				t.Fatal(err)
+			}
+			s.Wait()
+			wantCalls(t, w, test.want...)
+		})
+	}
+}
+
 func TestACodeThatIsNotSentLeavesTheAccountToAskForAnother(t *testing.T) {
 	s, w := newService(t)
 	w.fails["send code"] = errLost
@@ -472,7 +494,7 @@ func TestAWrongCodeConfirmsNothing(t *testing.T) {
 }
 
 func TestACodeThatTheDatabaseDoesNotTakeNeverReachesTheProvider(t *testing.T) {
-	for _, state := range []State{"EXHAUSTED", "EXPIRED", "SUPERSEDED", "NOT_FOUND", "NEW"} {
+	for _, state := range []State{"EXHAUSTED", "EXPIRED", "SUPERSEDED", "PENDING", "NONE", "NOT_FOUND", "NEW"} {
 		t.Run(string(state), func(t *testing.T) {
 			s, w := newService(t)
 			w.code = CodeUse{State: state}
@@ -575,16 +597,18 @@ func TestACodeOfAnotherAccountIsNotSent(t *testing.T) {
 
 func TestAskingForAnotherCodeDoesNotTellWhetherThereIsASignUp(t *testing.T) {
 	s, w := newService(t)
-	w.resent = CodeUse{State: None}
-	if err := s.Resend(t.Context(), testTrace, testChallenge); err != nil {
-		t.Errorf("Resend = %v", err)
+	for _, state := range []State{"NONE", "NOT_FOUND"} {
+		w.resent = CodeUse{State: state}
+		if err := s.Resend(t.Context(), testTrace, testChallenge); err != nil {
+			t.Errorf("Resend = %v when the database says %s", err, state)
+		}
 	}
 	w.resent = CodeUse{State: RateLimited}
 	if err := s.Resend(t.Context(), testTrace, testChallenge); !store.HasCode(err, auth.CodeRateLimited) {
 		t.Errorf("Resend = %v", err)
 	}
 	s.Wait()
-	wantCalls(t, w, "resend "+testChallenge, "resend "+testChallenge)
+	wantCalls(t, w, "resend "+testChallenge, "resend "+testChallenge, "resend "+testChallenge)
 }
 
 func TestAResendThatTheDatabaseCannotAnswerFails(t *testing.T) {
