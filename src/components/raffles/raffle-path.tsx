@@ -273,7 +273,7 @@ export function RafflePath({ raffle, person, affidavit }: Props) {
   const contentOf = (step: RafflePathId, isCurrent: boolean): ReactNode => {
     if (!isCurrent) return <>{said(...ANSWERS[step])}{done[step]}</>;
     if (stop) return <Notice>{stop}</Notice>;
-    if (step === 'affidavit') return isOwner ? forms.affidavit() : <OwnersTurn />;
+    if (step === 'affidavit') return isOwner ? forms.affidavit() : <OwnersTurn of="sorteo" />;
     if (isMine && stage) {
       return (
         <>
@@ -282,7 +282,7 @@ export function RafflePath({ raffle, person, affidavit }: Props) {
         </>
       );
     }
-    return turn ? <TurnOf role={turn} isValuing={isValuing} /> : <OwnersTurn />;
+    return turn ? <TurnOf role={turn} isValuing={isValuing} /> : <OwnersTurn of="sorteo" />;
   };
   const content = Object.fromEntries(
     path.map(({ id: step, state }) => [step, state === 'todo' ? null : contentOf(step, state === 'current')]),

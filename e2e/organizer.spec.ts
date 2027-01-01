@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { STEP_ROLES } from '../src/lib/organizers/copy';
 import { queryAsOwner, trailOf } from './database';
-import { actAs, CARMEN, currentActor, JORGE, LUIS, ROSA, signIn, signInElsewhere } from './people';
+import { actAs, CARMEN, currentActor, JORGE, LUIS, newSession, PEOPLE, ROSA, signIn, signInElsewhere } from './people';
 
 const SEEDED = 'Sorteos Huamán';
 
@@ -20,12 +21,14 @@ async function openOrganizer(page: Page, name: string) {
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
 }
 
-/** Approving and activating are two forms of the same page, each with its own reason. */
 async function submitWithReason(page: Page, action: 'Aprobar expediente' | 'Activar organizador', reason: string) {
   const form = page.getByRole('form', { name: action });
   await form.getByLabel('Motivo').fill(reason);
   await form.getByRole('button', { name: action }).click();
 }
+
+/** The form that an organizer with its file to review shows to Compliance or to Risk: each one has its own. */
+const decisionForm = (page: Page) => page.getByRole('form', { name: /^(Aprobar expediente|Activar organizador)$/ });
 
 const clientStatus = (page: Page) => page.getByTestId('client-status');
 const kybStatus = (page: Page) => page.getByTestId('kyb-status');
@@ -62,11 +65,15 @@ test('an organizer goes from sign-up to «Activo»', async ({ page }) => {
   await expect(kybStatus(page)).toHaveText('Pendiente');
   await expect(page.getByRole('main').getByRole('status')).toBeFocused();
   await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
+  // From here on it is for the staff, and the owner is told so.
+  await expect(decisionForm(page)).toHaveCount(0);
+  await expect(page.getByRole('main')).toContainText('Le toca a Cumplimiento.');
 
   await changeAccount(page, CARMEN);
   await submitWithReason(page, 'Aprobar expediente', 'Expediente completo, revisado por Cumplimiento');
   await expect(kybStatus(page)).toHaveText('Aprobado');
   await expect(clientStatus(page)).toHaveText('Pendiente');
+  await expect(page.getByRole('main')).toContainText('Le toca a Riesgo.');
 
   await changeAccount(page, JORGE);
   await submitWithReason(page, 'Activar organizador', 'Organizador revisado, se activa');
@@ -87,16 +94,41 @@ test('an organizer goes from sign-up to «Activo»', async ({ page }) => {
   ]);
 });
 
-test('Risk cannot approve a KYB file', async ({ page }) => {
+test('the page offers each step to whoever the database lets take it', () => {
+  const allowed = (trigger: string) =>
+    queryAsOwner<{ subrole: string }>(`SELECT unnest(required_subroles) AS subrole FROM fsm_transitions WHERE trigger_code = '${trigger}'`)
+      .map(({ subrole }) => PEOPLE.find((one) => one.subrole === subrole)?.role);
+
+  expect(allowed('APPROVE_KYB').sort()).toEqual([...STEP_ROLES.approve].sort());
+  expect(allowed('ACTIVATE_CLIENT').sort()).toEqual([...STEP_ROLES.activate].sort());
+});
+
+test('Risk cannot approve a KYB file, is not offered to, and goes on from there as Compliance', async ({ page }) => {
   await actAs(page, JORGE);
   await openOrganizer(page, SEEDED);
+  const here = page.url();
 
-  await submitWithReason(page, 'Aprobar expediente', 'Riesgo intenta aprobar el expediente');
+  await expect(decisionForm(page)).toHaveAccessibleName('Activar organizador');
+  await expect(page.getByRole('main')).toContainText('Le toca a Cumplimiento.');
 
-  await expect(page.getByRole('main').getByRole('alert')).toContainText('no tiene permiso');
-  await page.reload();
-  await expect(kybStatus(page)).toHaveText('Pendiente');
-  expect(trailOf(SEEDED)).toEqual([]);
+  await test.step('nor does the service let them without the page', async () => {
+    const { access_token } = await newSession(JORGE);
+    const refused = await page.request.post(`${process.env.LIBOX_E2E_API_URL}/api/v2/clients/${here.split('/').pop()}/kyb/decisions`, {
+      headers: { Authorization: `Bearer ${access_token}` },
+      data: { outcome: 'APPROVED', reason: 'Riesgo intenta aprobar el expediente', expires_on: `${new Date().getFullYear() + 1}-12-01` },
+    });
+    expect(refused.status()).toBe(403);
+    expect(await refused.text()).toContain('no tiene permiso');
+    await page.reload();
+    await expect(kybStatus(page)).toHaveText('Pendiente');
+    expect(trailOf(SEEDED)).toEqual([]);
+  });
+
+  await page.getByRole('button', { name: 'Entrar con otra cuenta' }).click();
+  await signIn(page, CARMEN);
+
+  await expect(page).toHaveURL(here);
+  await expect(decisionForm(page)).toHaveAccessibleName('Aprobar expediente');
 });
 
 test('an organizer without an approved KYB file is not activated', async ({ page }) => {
@@ -185,11 +217,12 @@ for (const [shown, acting] of [
     await page.getByRole('link', { name: SEEDED }).click();
     await expect(currentActor(page)).toHaveText(shown.label);
 
-    await submitWithReason(page, 'Aprobar expediente', 'Expediente completo, revisado');
+    await decisionForm(page).getByLabel('Motivo').fill('Expediente completo, revisado');
+    await decisionForm(page).getByRole('button').click();
 
     await expect(page.getByRole('main').getByRole('alert')).toContainText(acting.name);
     await expect(currentActor(page)).toHaveText(shown.label);
-    await expect(page.getByRole('form', { name: 'Aprobar expediente' }).getByLabel('Motivo')).toHaveValue('Expediente completo, revisado');
+    await expect(decisionForm(page).getByLabel('Motivo')).toHaveValue('Expediente completo, revisado');
     expect(trailOf(SEEDED)).toEqual([]);
 
     await page.reload();

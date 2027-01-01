@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { registerIdentityResult, signUp, takeStep } from '@/app/organizadores/actions';
 import { OrganizerSteps } from '@/components/organizers/organizer-steps';
 import { SignUpSteps } from '@/components/organizers/sign-up-forms';
-import type { Organizer } from '@/lib/organizers/api';
+import type { Organizer, Person } from '@/lib/organizers/api';
 
 /** What React keeps of each action, in the order in which a page asks for it, and what is sent with it. */
 const kept = vi.hoisted(() => ({ states: [] as unknown[], sends: [] as ((previous: unknown, formData: FormData) => Promise<unknown>)[] }));
@@ -21,6 +21,7 @@ vi.mock('next/navigation', async (original) => ({ ...(await original<object>()),
 vi.mock('@/app/organizadores/actions', () => ({ registerIdentityResult: vi.fn(), signUp: vi.fn(), takeStep: vi.fn() }));
 
 const ORGANIZER = { client_id: 'c1', display_name: 'Sorteos Rosa', status: 'PENDING_KYB', kyb_status: 'PENDING' } as Organizer;
+const COMPLIANCE = { role: 'Cumplimiento', staff: true } as Person;
 
 function form(fields: Record<string, string>) {
   const data = new FormData();
@@ -29,7 +30,7 @@ function form(fields: Record<string, string>) {
 }
 
 const steps = (known: Partial<Organizer> = {}) =>
-  renderToStaticMarkup(createElement(OrganizerSteps, { organizer: { ...ORGANIZER, ...known }, defaultExpiry: '2027-12-01', earliestExpiry: '2027-01-01' }));
+  renderToStaticMarkup(createElement(OrganizerSteps, { organizer: { ...ORGANIZER, ...known }, person: COMPLIANCE, defaultExpiry: '2027-12-01', earliestExpiry: '2027-01-01' }));
 const signUpPage = (verified: boolean) => renderToStaticMarkup(createElement(SignUpSteps, { verified }));
 
 /** Sends the last form of the page that was drawn. */

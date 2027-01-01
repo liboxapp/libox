@@ -116,6 +116,12 @@ export function organizerPath(status: string, kybStatus: string | null): PathSte
   }));
 }
 
+/**
+ * Who of the staff may take each step, by the name of their role, and first whoever it is for. It only
+ * says what to show: whether they may is for the service to say.
+ */
+export const STEP_ROLES = { approve: ['Cumplimiento'], activate: ['Riesgo', 'Superadministradora'] };
+
 /** One year from today in Lima, as YYYY-MM-DD. */
 export function defaultExpiry(now: Date): string {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(now);

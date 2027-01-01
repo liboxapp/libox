@@ -61,6 +61,7 @@ export default async function OrganizerPage({ params, searchParams }: PageProps<
       <div className="grid content-start gap-10">
         <OrganizerSteps
           organizer={organizer}
+          person={person}
           defaultExpiry={defaultExpiry(now)}
           earliestExpiry={earliestExpiry(now)}
         />

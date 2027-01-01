@@ -45,10 +45,12 @@ de ensayo» lo rellena. Para cambiar de persona, «Salir», arriba a la derecha.
 sesión: si sales en una, o entras con otra cuenta, las demás no hacen nada, te lo dicen y guardan lo escrito.
 
 1. **Rosa Quispe · Titular:** pulsa «Dar de alta un organizador», registra la verificación con
-   «Pasa», escribe el nombre comercial, pulsa «Dar de alta» y después «Presentar expediente».
+   «Pasa», escribe el nombre comercial, pulsa «Dar de alta» y después «Presentar expediente». Desde ahí,
+   la ficha dice a quién le toca y tiene el botón «Entrar con otra cuenta».
 2. **Carmen Salas · Cumplimiento:** escribe el motivo, de al menos 10 caracteres, y pulsa
    «Aprobar expediente».
-3. **Jorge Paredes · Riesgo:** lo mismo con «Activar organizador». El estado pasa a «Activo».
+3. **Jorge Paredes · Riesgo:** lo mismo con «Activar organizador». El estado pasa a «Activo». También puede
+   Inés Cárdenas, la superadministradora.
 4. **Rosa, otra vez:** en la ficha aparece «Crear sorteo». Rellena el premio, el título, lo que quiere
    recibir y el precio del boleto. Al crearlo se abre su página, con las cuentas y los pasos que faltan.
    Escribe las bases, acepta la declaración jurada y envía el sorteo a revisión.

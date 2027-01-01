@@ -2,8 +2,9 @@
 
 import { useId, type ReactNode } from 'react';
 import { takeStep, type StepState } from '@/app/organizadores/actions';
-import type { Organizer } from '@/lib/organizers/api';
-import { dateLabel, organizerPath, type StepId } from '@/lib/organizers/copy';
+import { OwnersTurn, TurnOf } from '@/components/raffles/step-parts';
+import type { Organizer, Person } from '@/lib/organizers/api';
+import { dateLabel, organizerPath, STEP_ROLES, type StepId } from '@/lib/organizers/copy';
 import { ALREADY_DONE, MAYBE_DONE } from '@/lib/raffles/raffle';
 import { cn } from '@/lib/utils';
 import { controlClass, Field, Notice, ReasonField, SubmitButton, Unwrapped } from './form-parts';
@@ -17,22 +18,32 @@ function lostStep(previous: StepState, formData: FormData): NonNullable<StepStat
   return { step, ok: false, lost: true, message: MAYBE_DONE, typed: { ...previous?.typed, [step]: typed } };
 }
 
+/** The step that waits for somebody. After a file that was rejected or has expired, the page has none to offer yet. */
+function waitingStep({ status, kyb_status }: Organizer): StepId | null {
+  if (status !== 'PENDING_KYB') return null;
+  if (kyb_status === null) return 'submit';
+  if (kyb_status === 'PENDING') return 'approve';
+  return kyb_status === 'APPROVED' ? 'activate' : null;
+}
+
 /**
- * The path to «Activo», with each action inside the step it completes. It stays mounted whatever
- * the state is, so the answer to an action is still there when its form is gone.
+ * The path to «Activo», with each action inside the step it completes, for whoever takes it. The rest
+ * are told whose turn it is. It stays mounted whatever the state is, so the answer to an action is
+ * still there when its form is gone.
  */
 export function OrganizerSteps({
   organizer,
+  person,
   defaultExpiry,
   earliestExpiry,
 }: {
   organizer: Organizer;
+  person: Person;
   defaultExpiry: string;
   earliestExpiry: string;
 }) {
   const [answered, action, pending, turn] = useSentAction(takeStep, lostStep);
   const { status, kyb_status: kybStatus } = organizer;
-  const isPending = status === 'PENDING_KYB';
   const done: Partial<Record<string, boolean>> = {
     submit: kybStatus !== null,
     approve: kybStatus === 'APPROVED',
@@ -42,6 +53,7 @@ export function OrganizerSteps({
   const isKnown = answered?.lost && done[answered.step];
   const answer = isKnown ? { ...answered, ok: true, message: ALREADY_DONE } : answered;
   const path = organizerPath(status, kybStatus);
+  const waiting = waitingStep(organizer);
 
   const notice = (step: StepId) =>
     answer?.step === step ? <Notice key={turn} ok={answer.ok}>{answer.message}</Notice> : null;
@@ -58,17 +70,20 @@ export function OrganizerSteps({
   const content: Record<StepId, ReactNode> = {
     signup: null,
     submit:
-      isPending && kybStatus === null ? (
+      waiting === 'submit' && !person.staff ? (
         <StepForm action={action} hint="Preséntalo para que se pueda revisar.">
           {hidden('submit')}
           {notice('submit')}
           <SubmitButton blocked={pending}>Presentar expediente</SubmitButton>
         </StepForm>
       ) : (
-        notice('submit')
+        <>
+          {notice('submit')}
+          {waiting === 'submit' && <OwnersTurn of="organizador" />}
+        </>
       ),
     approve:
-      isPending && kybStatus === 'PENDING' ? (
+      waiting === 'approve' && STEP_ROLES.approve.includes(person.role) ? (
         <StepForm action={action} name="Aprobar expediente" hint="Revisa el expediente antes de aprobarlo.">
           {hidden('approve')}
           <ReasonField defaultValue={answer?.typed.approve?.reason} />
@@ -80,10 +95,14 @@ export function OrganizerSteps({
           <SubmitButton blocked={pending}>Aprobar expediente</SubmitButton>
         </StepForm>
       ) : (
-        notice('approve')
+        <>
+          {notice('approve')}
+          {waiting === 'approve' && <TurnOf role={STEP_ROLES.approve[0]} />}
+        </>
       ),
     activate:
-      isPending && kybStatus !== null ? (
+      // Also before the file is approved: the service says what is missing.
+      status === 'PENDING_KYB' && kybStatus !== null && STEP_ROLES.activate.includes(person.role) ? (
         <StepForm
           action={action}
           name="Activar organizador"
@@ -97,7 +116,10 @@ export function OrganizerSteps({
           </SubmitButton>
         </StepForm>
       ) : (
-        notice('activate')
+        <>
+          {notice('activate')}
+          {waiting === 'activate' && <TurnOf role={STEP_ROLES.activate[0]} />}
+        </>
       ),
   };
 
