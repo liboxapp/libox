@@ -7,6 +7,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"maps"
+	"net/netip"
 	"strings"
 	"testing"
 )
@@ -15,13 +17,14 @@ var (
 	dataKey  = bytes.Repeat([]byte{1}, 32)
 	emailKey = bytes.Repeat([]byte{2}, 32)
 	phoneKey = bytes.Repeat([]byte{3}, 32)
+	macKeys  = map[string][]byte{Email: emailKey, Phone: phoneKey, IP: bytes.Repeat([]byte{4}, 32), Device: bytes.Repeat([]byte{5}, 32)}
 
 	emailOfAna = Place{Table: "users", Column: "email_enc", Row: "a1000000-0000-4000-8000-000000000001"}
 )
 
 func newVault(t *testing.T) *Vault {
 	t.Helper()
-	keys, err := NewTestKeys("local-1", dataKey, map[string][]byte{Email: emailKey, Phone: phoneKey})
+	keys, err := NewTestKeys("local-1", dataKey, macKeys)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +97,7 @@ func TestTheSealNamesItsKey(t *testing.T) {
 	if want := append([]byte{1, 7}, "local-1"...); !bytes.HasPrefix(sealed, want) {
 		t.Errorf("the seal starts with %x, want %x", sealed[:9], want)
 	}
-	other, err := NewTestKeys("local-2", dataKey, map[string][]byte{Email: emailKey, Phone: phoneKey})
+	other, err := NewTestKeys("local-2", dataKey, macKeys)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,6 +128,40 @@ func TestTheHashesAreTheOnesOfTheSpecification(t *testing.T) {
 	}
 	if got, err := vault.PhoneHash(t.Context(), "+51999888777"); err != nil || got != of(phoneKey, "phone:+51999888777") {
 		t.Errorf("PhoneHash = %q, %v", got, err)
+	}
+}
+
+func TestAnAddressHasOneHashHoweverItIsWritten(t *testing.T) {
+	vault := newVault(t)
+	hash := func(address string) string {
+		got, err := vault.IPHash(t.Context(), netip.MustParseAddr(address))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	mac := hmac.New(sha256.New, macKeys[IP])
+	mac.Write([]byte("ip:192.0.2.7"))
+	if got := hash("192.0.2.7"); got != hex.EncodeToString(mac.Sum(nil)) {
+		t.Errorf("IPHash = %s", got)
+	}
+	if hash("::ffff:192.0.2.7") != hash("192.0.2.7") {
+		t.Error("an IPv4 address inside an IPv6 one has another hash")
+	}
+	if hash("2001:DB8:0:0::1") != hash("2001:db8::1") || hash("fe80::1%en0") != hash("fe80::1") {
+		t.Error("one IPv6 address has two hashes")
+	}
+	if got, err := vault.IPHash(t.Context(), netip.Addr{}); err == nil {
+		t.Errorf("no address has the hash %s", got)
+	}
+}
+
+func TestTheHashOfADevice(t *testing.T) {
+	mac := hmac.New(sha256.New, macKeys[Device])
+	mac.Write([]byte("v1|WEB|a1000000-0000-4000-8000-000000000001"))
+	got, err := newVault(t).DeviceHash(t.Context(), "WEB", "a1000000-0000-4000-8000-000000000001")
+	if err != nil || got != hex.EncodeToString(mac.Sum(nil)) {
+		t.Errorf("DeviceHash = %s, %v", got, err)
 	}
 }
 
@@ -220,19 +257,29 @@ func TestNothingIsSealedWithAKeyThatDoesNotFit(t *testing.T) {
 	}
 }
 
+// with gives the keys of the hashes with another one for a purpose.
+func with(purpose string, key []byte) map[string][]byte {
+	keys := maps.Clone(macKeys)
+	keys[purpose] = key
+	return keys
+}
+
 func TestTheTestKeysNeedEveryKeyAndNoneRepeated(t *testing.T) {
 	for name, build := range map[string]func() (*TestKeys, error){
 		"short data key": func() (*TestKeys, error) {
-			return NewTestKeys("local-1", dataKey[:16], map[string][]byte{Email: emailKey, Phone: phoneKey})
+			return NewTestKeys("local-1", dataKey[:16], macKeys)
 		},
 		"no name": func() (*TestKeys, error) {
-			return NewTestKeys("", dataKey, map[string][]byte{Email: emailKey, Phone: phoneKey})
+			return NewTestKeys("", dataKey, macKeys)
 		},
 		"no key for the phone": func() (*TestKeys, error) {
-			return NewTestKeys("local-1", dataKey, map[string][]byte{Email: emailKey})
+			return NewTestKeys("local-1", dataKey, with(Phone, nil))
+		},
+		"no key for the device": func() (*TestKeys, error) {
+			return NewTestKeys("local-1", dataKey, with(Device, nil))
 		},
 		"one key for two purposes": func() (*TestKeys, error) {
-			return NewTestKeys("local-1", dataKey, map[string][]byte{Email: emailKey, Phone: emailKey})
+			return NewTestKeys("local-1", dataKey, with(Phone, emailKey))
 		},
 	} {
 		if _, err := build(); err == nil {

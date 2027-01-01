@@ -51,7 +51,8 @@ no hace nada, y lleva todos los límites.
   `DataKey(ctx, id string) ([]byte, error)` y `MAC(ctx, purpose, message string) ([]byte, error)`.
 - `New(keys Keys) *Vault`, `(*Vault).Seal(ctx, at Place, value string) ([]byte, error)` y
   `(*Vault).Open(ctx, at Place, sealed []byte) (string, error)`, con `Place{Table, Column, Row string}`.
-- `(*Vault).EmailHash(ctx, email string) (string, error)`, `PhoneHash` igual, y `HMACVersion = 1`.
+- `(*Vault).EmailHash(ctx, email string) (string, error)`, `PhoneHash` igual, `IPHash` y `DeviceHash`
+  para la dirección de origen y el dispositivo, y `HMACVersion = 1`.
 - `NormalizeEmail(string) (string, error)` y `CheckPhone(string) error`.
 
 Sobre: versión `1`, largo y nombre de la clave, nonce de 12 bytes y texto cifrado con su etiqueta.
@@ -79,7 +80,8 @@ otro código lo limita la base, no el simulador.
 
 ### 3. El alta en el servicio
 
-**Archivos:** `backend/internal/signup/service.go` y su prueba, `backend/internal/auth/identities.go`.
+**Archivos:** `backend/internal/signup/service.go`, `store.go` y sus pruebas,
+`backend/internal/auth/identities.go`.
 
 - [x] `auth.Identities`, el cliente del proveedor: `Create(ctx, subject, email, password)`,
   `Delete(ctx, subject)`, `SendCode(ctx, email)`, `Confirm(ctx, trace, email, code)` e
@@ -91,10 +93,17 @@ otro código lo limita la base, no el simulador.
 `Confirm(ctx, trace, challengeID, code string) error`, `Resend(ctx, trace, challengeID string) error`
 y `Requirements(ctx) (Requirements, error)`, sobre una interfaz `Store` con las nueve operaciones.
 
-- [ ] Pruebas con un `Store` y un proveedor de mentira: orden de los cuatro pasos; fallo en cada
+- [x] Pruebas con un `Store` y un proveedor de mentira: orden de los cuatro pasos; fallo en cada
   uno, y qué se deshace; repetida sin efectos; sustituida, que borra antes la identidad vieja;
   menor de edad en la zona horaria del mercado, el día del cumpleaños incluido; el proveedor
   confirma y la base falla; un correo que no sea `@libox.test` no llega ni a la base.
+- [x] Antes de responder solo se valida, se calculan huellas y se abre el intento (L3, D2-G78). La
+  identidad, la cuenta y el código van después, aunque la persona se marche. `Wait()` espera a que
+  acaben, y lo llama el servicio al apagarse.
+- [x] Si se pierde la respuesta de completar, se repite una vez. Si tampoco llega, la identidad se
+  queda: la cuenta puede existir, y el alta siguiente con ese correo lo resuelve.
+- [x] La contraseña admite 72 bytes como mucho, que es lo que lee Supabase Auth. El contrato dice 128
+  caracteres; sin este tope, el alta fallaría después de responder y nadie se enteraría.
 
 ### 4. Las rutas
 
@@ -104,8 +113,10 @@ y `Requirements(ctx) (Requirements, error)`, sobre una interfaz `Store` con las 
 (202, hueco del contrato) y `GET /auth/register/requirements` (200, hueco del contrato).
 
 - [ ] Pruebas: cuerpo idéntico para alta nueva y repetida salvo `challenge_id` y `trace_id`; nunca
-  antes de 1000 ms, con reloj de mentira; contraseña de 11 y de 129 caracteres; campo de más;
+  antes de 1000 ms, con reloj de mentira; contraseña de 11 caracteres y de 73 bytes; campo de más;
   nada personal en el registro.
+- [ ] El mismo mínimo de tiempo al confirmar y al pedir otro código. Con un correo que ya tiene
+  cuenta, la base dice «no» sin llamar al proveedor, y esa prisa lo delataría.
 
 ### 5. Las pantallas
 

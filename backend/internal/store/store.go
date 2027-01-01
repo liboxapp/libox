@@ -4,7 +4,9 @@ package store
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
+	"fmt"
 	"log/slog"
 	"regexp"
 	"time"
@@ -34,6 +36,15 @@ var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-
 
 // IsUUID reports whether the text can be an id of the database.
 func IsUUID(text string) bool { return uuidPattern.MatchString(text) }
+
+// NewID is a random id.
+func NewID() string {
+	var b [16]byte
+	rand.Read(b[:]) // never fails: it aborts the program instead
+	b[6] = b[6]&0x0f | 0x40
+	b[8] = b[8]&0x3f | 0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:])
+}
 
 var codePattern = regexp.MustCompile(`^ERR_[A-Z0-9_]+`)
 

@@ -4,7 +4,6 @@ package httpapi
 
 import (
 	"context"
-	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -84,7 +83,7 @@ func (s *server) withTrace(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		trace := r.Header.Get(traceHeader)
 		if !store.IsUUID(trace) {
-			trace = newUUID()
+			trace = store.NewID()
 		}
 		r = r.WithContext(context.WithValue(r.Context(), traceKey{}, trace))
 		r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
@@ -141,14 +140,6 @@ func (s *server) writeJSON(w http.ResponseWriter, r *http.Request, status int, b
 	if err := json.NewEncoder(w).Encode(body); err != nil {
 		s.logger.Warn("response not written", "trace_id", traceOf(r), "cause", err.Error())
 	}
-}
-
-func newUUID() string {
-	var b [16]byte
-	rand.Read(b[:]) // never fails: it aborts the program instead
-	b[6] = b[6]&0x0f | 0x40
-	b[8] = b[8]&0x3f | 0x80
-	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:])
 }
 
 // --- input ------------------------------------------------------------------------------
