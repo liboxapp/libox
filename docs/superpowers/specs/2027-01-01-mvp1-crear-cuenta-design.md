@@ -1,6 +1,6 @@
 ---
 title: MVP1 — crear cuenta y confirmar el correo
-status: borrador
+status: aprobado
 tags: [libox, mvp1, cuentas, datos-personales, cifrado, go, nextjs, diseno]
 updated: 2027-01-01
 description: Diseño corto del alta de una persona - correo, teléfono, fecha de nacimiento y contraseña, código para confirmar el correo y datos personales cifrados.
@@ -8,7 +8,8 @@ description: Diseño corto del alta de una persona - correo, teléfono, fecha de
 
 # MVP1: crear cuenta y confirmar el correo
 
-Diseño de la sesión de código. **Falta que Diego lo apruebe.** Sigue el orden que fijó el
+Diseño de la sesión de código, aprobado por Diego el 01/01/2027
+([registro](c1-l3-v8/decisiones-2027-01-01.md)). Sigue el orden que fijó el
 [diseño del ingreso](2026-12-30-mvp1-inicio-sesion-design.md). L3, PRD y OpenAPI son los del
 paquete rev12 (L3 V27, PRD V28, OpenAPI V22), fuera del repositorio.
 
@@ -40,7 +41,7 @@ Son decisiones de Diego del 14/12, en la L3. Este diseño las sigue:
   transacción, la cuenta con sus aceptaciones. Si algo falla en medio, se deshace.
 - **Código.** Vale 10 minutos y 5 intentos; otro, a los 60 segundos y hasta 5 por hora (§7.3).
 
-## Lo que hay que decidir: quien registra un correo que no es suyo
+## Quien registra un correo que no es suyo
 
 La L3 (§7.3, DA-G122) dice que, si el correo ya tiene un alta sin confirmar, se reenvía el
 código «coincidan o no los demás datos». Eso deja un hueco: alguien registra el correo de Ana
@@ -50,7 +51,7 @@ queda confirmada con la contraseña del otro, que puede entrar.
 | Forma | A favor | En contra |
 |---|---|---|
 | A. Como dice la L3: manda la primera alta | No cambia el canon | Deja el hueco |
-| **B. Manda la última alta** (recomendada) | Quien confirma entra siempre con la contraseña que escribió; un correo sin confirmar no queda ocupado | Cambia DA-G122; la base cierra la cuenta sustituida |
+| **B. Manda la última alta** (elegida) | Quien confirma entra siempre con la contraseña que escribió; un correo sin confirmar no queda ocupado | Cambia DA-G122; la base cierra la cuenta sustituida |
 | C. La cuenta no existe hasta confirmar | No deja cuentas a medias | Cambia más: el orden del alta, el caso UC-139 y la tabla de intentos, que guardaría datos personales |
 
 Con B, mientras el correo no se confirme, un alta nueva con ese correo o ese teléfono sustituye
