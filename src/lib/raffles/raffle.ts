@@ -1,6 +1,7 @@
 import { formatCount } from '@/lib/format';
 import type { Money } from '@/lib/organizers/api';
 import type { PathStep } from '@/lib/organizers/copy';
+import type { Problems } from '@/lib/organizers/problems';
 import { centsOf } from '@/lib/organizers/raffle-draft';
 
 /*
@@ -165,7 +166,7 @@ export type Attempt = { key: string; trace: string; quantity: string };
 /** `lost`: nobody knows whether it was done. `unsent`: it never went out. Otherwise there is an answer. */
 export type Fate = 'lost' | 'unsent';
 
-export type StepResult = { ok: boolean; message: string; code?: string; fate?: Fate };
+export type StepResult = { ok: boolean; message: string; code?: string; fate?: Fate; problems?: Problems };
 
 /** The most that the box takes. Whether there are so many is for the database to say. */
 export const isQuantity = (typed: string) => /^[1-9]\d{0,5}$/.test(typed);

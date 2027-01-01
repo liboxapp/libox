@@ -1,13 +1,14 @@
 'use client';
 
-import { useId, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { takeStep, type StepState } from '@/app/organizadores/actions';
 import { OwnersTurn, TurnOf } from '@/components/raffles/step-parts';
 import type { Organizer, Person } from '@/lib/organizers/api';
 import { dateLabel, organizerPath, STEP_ROLES, type StepId } from '@/lib/organizers/copy';
+import type { Problems } from '@/lib/organizers/problems';
 import { ALREADY_DONE, MAYBE_DONE } from '@/lib/raffles/raffle';
 import { cn } from '@/lib/utils';
-import { controlClass, Field, Notice, ReasonField, SubmitButton, Unwrapped } from './form-parts';
+import { controlClass, Field, FormAnswer, Notice, ReasonField, stopAtHalfDate, SubmitButton, Unwrapped, useControl, WithProblems } from './form-parts';
 import { typedIn, useSentAction } from './sent-action';
 import { ShownActorField } from './shown-actor';
 import { StepList } from './step-list';
@@ -58,6 +59,10 @@ export function OrganizerSteps({
   const notice = (step: StepId) =>
     answer?.step === step ? <Notice key={turn} ok={answer.ok}>{answer.message}</Notice> : null;
 
+  /** Within its form, where the fields say what is wrong with each. */
+  const answerIn = (step: StepId) => answer?.step === step && <FormAnswer ok={answer.ok}>{answer.message}</FormAnswer>;
+  const sent = (step: StepId) => ({ action, turn, problems: answer?.step === step ? answer.problems : undefined });
+
   const hidden = (step: StepId) => (
     <>
       <ShownActorField />
@@ -71,9 +76,9 @@ export function OrganizerSteps({
     signup: null,
     submit:
       waiting === 'submit' && !person.staff ? (
-        <StepForm action={action} hint="Preséntalo para que se pueda revisar.">
+        <StepForm {...sent('submit')} hint="Preséntalo para que se pueda revisar.">
           {hidden('submit')}
-          {notice('submit')}
+          {answerIn('submit')}
           <SubmitButton blocked={pending}>Presentar expediente</SubmitButton>
         </StepForm>
       ) : (
@@ -84,14 +89,14 @@ export function OrganizerSteps({
       ),
     approve:
       waiting === 'approve' && STEP_ROLES.approve.includes(person.role) ? (
-        <StepForm action={action} name="Aprobar expediente" hint="Revisa el expediente antes de aprobarlo.">
+        <StepForm {...sent('approve')} name="Aprobar expediente" hint="Revisa el expediente antes de aprobarlo.">
           {hidden('approve')}
           <ReasonField defaultValue={answer?.typed.approve?.reason} />
           <ExpiryField
             defaultValue={answer?.typed.approve?.expiresOn ?? defaultExpiry}
             earliest={earliestExpiry}
           />
-          {notice('approve')}
+          {answerIn('approve')}
           <SubmitButton blocked={pending}>Aprobar expediente</SubmitButton>
         </StepForm>
       ) : (
@@ -104,13 +109,13 @@ export function OrganizerSteps({
       // Also before the file is approved: the service says what is missing.
       status === 'PENDING_KYB' && kybStatus !== null && STEP_ROLES.activate.includes(person.role) ? (
         <StepForm
-          action={action}
+          {...sent('activate')}
           name="Activar organizador"
           hint="Para activarlo hace falta un expediente aprobado y vigente."
         >
           {hidden('activate')}
           <ReasonField defaultValue={answer?.typed.activate?.reason} />
-          {notice('activate')}
+          {answerIn('activate')}
           <SubmitButton blocked={pending} variant={kybStatus === 'APPROVED' ? 'default' : 'outline'}>
             Activar organizador
           </SubmitButton>
@@ -128,11 +133,15 @@ export function OrganizerSteps({
 
 function StepForm({
   action,
+  turn,
+  problems,
   name,
   hint,
   children,
 }: {
   action: (formData: FormData) => void;
+  turn: number;
+  problems?: Problems;
   /** Accessible name, for a page that shows more than one form at once. */
   name?: string;
   hint: string;
@@ -141,27 +150,28 @@ function StepForm({
   return (
     <form
       action={action}
+      noValidate
+      onSubmit={stopAtHalfDate}
       aria-label={name}
       className="grid gap-5 rounded-lg bg-card p-5 shadow-decision sm:p-6"
     >
       <p className="text-secondary-foreground">{hint}</p>
-      {children}
+      <WithProblems problems={problems} turn={turn}>{children}</WithProblems>
     </form>
   );
 }
 
 function ExpiryField({ defaultValue, earliest }: { defaultValue: string; earliest: string }) {
-  const id = useId();
+  const hint = `A partir del ${dateLabel(earliest)}.`;
+  const control = useControl('expires_on', hint);
   return (
-    <Field id={id} label="Vence el" hint={`A partir del ${dateLabel(earliest)}.`}>
+    <Field id={control.id} name="expires_on" label="Vence el" hint={hint}>
       <Unwrapped>
         <input
-          id={id}
-          name="expires_on"
+          {...control}
           type="date"
           min={earliest}
           defaultValue={defaultValue}
-          aria-describedby={`${id}-hint`}
           className={cn(controlClass, 'h-[2.75rem] sm:w-52')}
         />
       </Unwrapped>

@@ -1,24 +1,85 @@
 'use client';
 
-import { useId, type ChangeEvent, type ReactNode } from 'react';
+import { createContext, use, useId, useMemo, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import { useFormStatus } from 'react-dom';
 import { CircleAlert, CircleCheck, LoaderCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import type { Problems } from '@/lib/organizers/problems';
 import { SESSION_OVER, SIGN_IN_PATH } from '@/lib/sign-in';
 import { cn } from '@/lib/utils';
 
 /* 16px under a finger, also on the desktop scale: below that, iOS zooms the page when the field takes focus. */
 export const controlClass =
   'w-full rounded-md border border-input bg-card px-3 py-2.5 text-body text-foreground pointer-coarse:text-[1rem] ' +
-  'transition-colors hover:border-foreground focus-visible:border-ring';
+  'transition-colors hover:border-foreground focus-visible:border-ring aria-invalid:scroll-my-24 aria-invalid:border-danger';
+
+const NOTHING: Problems = {};
+const Wrong = createContext({ problems: NOTHING, turn: 0 });
+
+/** Goes around the fields of a form, for each one to say what is wrong with it. `turn` tells an answer from the one before. */
+export function WithProblems({ problems = NOTHING, turn, children }: { problems?: Problems; turn: number; children: ReactNode }) {
+  const value = useMemo(() => ({ problems, turn }), [problems, turn]);
+  return <Wrong value={value}>{children}</Wrong>;
+}
+
+const isAlone = (problems: Problems) => Object.keys(problems).length === 1;
+
+/** Whether a field of this form already says all that there is to say. */
+export const useToldByField = () => isAlone(use(Wrong).problems);
+
+/** What ties a control to its name, its label, its hint and what is wrong with it. */
+export function useControl(name: string, hint?: string) {
+  const id = useId();
+  const isWrong = use(Wrong).problems[name] !== undefined;
+  const described = [isWrong && `${id}-problem`, hint && `${id}-hint`].filter(Boolean).join(' ');
+  return { id, name, 'aria-invalid': isWrong || undefined, 'aria-describedby': described || undefined };
+}
+
+/** Whoever sent the form goes on from the first field to correct, which is brought to the screen. */
+function focusIfFirst(node: HTMLElement | null) {
+  const first = node?.closest('form')?.querySelector<HTMLElement>('[aria-invalid=true]');
+  if (node && first?.getAttribute('aria-describedby')?.split(' ').includes(node.id)) first.focus();
+}
+
+/**
+ * A date that is half written goes out as if it were empty, and React would then take away what there is.
+ * For a form that is sent by its action: the browser says it, and nothing goes out.
+ */
+export function stopAtHalfDate(event: FormEvent<HTMLFormElement>) {
+  const half = [...event.currentTarget.querySelectorAll('input')].find(({ validity }) => validity.badInput);
+  if (!half) return;
+  event.preventDefault();
+  half.reportValidity();
+}
+
+/** With several, what is next to the button is read aloud, and not each of them. */
+export function FieldProblem({ id, name }: { id: string; name: string }) {
+  const { problems, turn } = use(Wrong);
+  if (problems[name] === undefined) return null;
+  return (
+    <p
+      key={turn}
+      ref={focusIfFirst}
+      id={`${id}-problem`}
+      role={isAlone(problems) ? 'alert' : undefined}
+      className="flex animate-in items-start gap-1.5 text-caption font-medium text-danger duration-(--motion-state) ease-enter fade-in"
+    >
+      <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+      {problems[name]}
+    </p>
+  );
+}
 
 export function Field({
   id,
+  name,
   label,
   hint,
   children,
 }: {
   id: string;
+  /** For what is wrong with it, which goes under the control. */
+  name?: string;
   label: string;
   /** Rendered with the id `${id}-hint`, for the control to point at. */
   hint?: string;
@@ -31,6 +92,7 @@ export function Field({
         {label}
       </label>
       {children}
+      {name && <FieldProblem id={id} name={name} />}
       {hint && (
         <p id={`${id}-hint`} className="text-caption text-secondary-foreground">
           {hint}
@@ -70,11 +132,10 @@ export function TextField({
   className?: string;
   onChange?: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => void;
 }) {
-  const id = useId();
-  const shared = { id, 'aria-describedby': hint && `${id}-hint`, ...control };
+  const shared = { ...control, ...useControl(control.name, hint) };
   const input = <input {...shared} type={type} inputMode={inputMode} autoComplete="off" className={cn(controlClass, className)} />;
   return (
-    <Field id={id} label={label} hint={hint}>
+    <Field id={shared.id} name={control.name} label={label} hint={hint}>
       {rows > 1 ? (
         <textarea {...shared} rows={rows} className={cn(controlClass, 'block resize-y')} />
       ) : (
@@ -86,9 +147,9 @@ export function TextField({
 
 /** An amount in soles, as it is typed. */
 export function MoneyField({ label, hint, ...control }: ControlProps) {
-  const id = useId();
+  const tied = useControl(control.name, hint);
   return (
-    <Field id={id} label={label} hint={hint}>
+    <Field id={tied.id} name={control.name} label={label} hint={hint}>
       <div className="relative sm:w-52">
         <span
           aria-hidden="true"
@@ -98,11 +159,10 @@ export function MoneyField({ label, hint, ...control }: ControlProps) {
         </span>
         <input
           {...control}
-          id={id}
+          {...tied}
           type="text"
           inputMode="decimal"
           autoComplete="off"
-          aria-describedby={hint && `${id}-hint`}
           className={cn(controlClass, 'pl-[calc(--spacing(4)+1.5rem)] tabular-nums')}
         />
       </div>
@@ -151,6 +211,12 @@ export function Notice({ ok = false, focus = ok, children }: { ok?: boolean; foc
       )}
     </p>
   );
+}
+
+/** The answer to the form it is in, next to its button. */
+export function FormAnswer({ ok, children }: { ok?: boolean; children: ReactNode }) {
+  const { turn } = use(Wrong);
+  return useToldByField() ? null : <Notice key={turn} ok={ok}>{children}</Notice>;
 }
 
 export function SubmitButton({

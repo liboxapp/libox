@@ -194,20 +194,31 @@ describe('createRaffle', () => {
 
     const typed: Partial<typeof RAFFLE> = { ...RAFFLE, slug: 'sorteo-de-una-bicicleta' };
     delete typed.organizer;
-    expect(await createRaffle(null, form(RAFFLE))).toEqual({ message, typed });
+    expect(await createRaffle(null, form(RAFFLE))).toEqual({ message, typed, problems: { slug: message } });
   });
 
   it.each([
-    [{ prize_value: '1.000' }, 'el valor del premio'],
-    [{ target_net: 'mil' }, 'lo que quieres recibir'],
+    [{ prize_value: '1.000' }, 'con punto para los céntimos'],
+    [{ target_net: 'mil' }, 'con punto para los céntimos'],
     [{ ticket_price: '' }, 'el precio del boleto'],
     [{ ends_at: '' }, 'fin de la venta'],
-  ])('does not send %o, and says what to look at', async (fields, says) => {
+  ])('does not send %o, and says it of that field', async (fields, says) => {
     fetchMock.mockResolvedValueOnce(Response.json(SESSION));
 
     const state = await createRaffle(null, form({ ...RAFFLE, ...fields }));
 
-    expect(state).toMatchObject({ message: expect.stringContaining(says), typed: fields });
+    const problem = expect.stringContaining(says);
+    expect(state).toMatchObject({ message: problem, problems: { [Object.keys(fields)[0]]: problem }, typed: fields });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('says all that is wrong at once, and keeps what was typed', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json(SESSION));
+
+    const state = await createRaffle(null, form({ ...RAFFLE, title: ' ', prize_value: '1500', ends_at: '2020-01-05T18:00' }));
+
+    expect(state).toMatchObject({ message: 'No se envió: hay 3 campos por corregir.', typed: { prize_title: RAFFLE.prize_title, prize_value: '1500' } });
+    expect(Object.keys(state && 'problems' in state ? (state.problems ?? {}) : {})).toEqual(['prize_value', 'title', 'ends_at']);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
@@ -217,7 +228,7 @@ describe('createRaffle', () => {
 
     const state = await createRaffle(null, form({ ...RAFFLE, prize_value: prize }));
 
-    expect(state).toMatchObject({ message: expect.stringContaining('premios de hasta S/ 1,000'), typed: { prize_value: prize, title: RAFFLE.title } });
+    expect(state).toMatchObject({ message: expect.stringContaining('más de S/ 1,000'), typed: { prize_value: prize, title: RAFFLE.title } });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
@@ -277,9 +288,26 @@ describe('takeStep', () => {
     answer(409, refused);
     expect(await takeStep(lost, form({ step: 'submit', organizer: CLIENT }))).toMatchObject({ ok: false, lost: true });
     answer(409, refused);
-    expect((await takeStep(lost, form({ step: 'activate', organizer: CLIENT })))?.lost).toBeUndefined();
+    expect((await takeStep(lost, form({ step: 'activate', organizer: CLIENT, reason: 'Revisado' })))?.lost).toBeUndefined();
     answer(200, {});
     expect((await takeStep(lost, form({ step: 'submit', organizer: CLIENT })))?.lost).toBeUndefined();
+  });
+
+  it('does not send an approval without its reason and its date, and says it of each', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json(SESSION));
+
+    expect(await takeStep(null, form({ step: 'approve', organizer: CLIENT, reason: '', expires_on: '' }))).toMatchObject({
+      ok: false, problems: { reason: 'Escribe el motivo.', expires_on: expect.stringContaining('la fecha') },
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('says next to the reason that it is too short, which only the service knows', async () => {
+    const message = 'Explica el motivo con más detalle.';
+    answer(400, { error: { code: 'ERR_CLIENT_REASON_REQUIRED', message, trace_id: 't' } });
+
+    expect(await takeStep(null, form({ step: 'activate', organizer: CLIENT, reason: 'Corto' }))).toMatchObject({ message, problems: { reason: message } });
   });
 
   it('refuses a step it does not know', async () => {
@@ -314,6 +342,16 @@ describe('sign-up', () => {
     await expect(signUp(null, form({ display_name: 'Sorteos Rosa' }))).rejects.toThrow(
       `REDIRECT /organizadores/${CLIENT}`,
     );
+  });
+
+  it.each([
+    ['a result', () => registerIdentityResult(null, form({ result: '' })), { result: expect.stringContaining('Elige') }],
+    ['a name', () => signUp(null, form({ display_name: '  ' })), { display_name: 'Escribe el nombre comercial.' }],
+  ])('does not send a form without %s', async (_what, act, problems) => {
+    fetchMock.mockResolvedValueOnce(Response.json(SESSION));
+
+    expect(await act()).toMatchObject({ message: Object.values(problems)[0], problems });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the name when the service rejects it', async () => {

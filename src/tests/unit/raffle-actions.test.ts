@@ -331,7 +331,9 @@ describe('the valuation', () => {
 
   it('asks again for a price that can be read in two ways', async () => {
     answers();
-    expect(await takeRaffleStep('reference', valued, form({ ...PRICE, price: '1.250' }))).toMatchObject({ ok: false, message: expect.stringContaining('el precio') });
+    expect(await takeRaffleStep('reference', valued, form({ ...PRICE, price: '1.250' }))).toMatchObject({
+      ok: false, fate: 'unsent', problems: { price: expect.stringContaining('con punto para los céntimos') },
+    });
     expect(sent()).toEqual([]);
   });
 
@@ -421,9 +423,14 @@ describe('buying', () => {
     const documents = [rules, privacy];
     const accept = (fields: Record<string, string>) => takePurchaseStep('documents', { raffle_id, documents }, form(fields));
 
-    it('accepts none until all are ticked', async () => {
+    it.each([
+      [{ v1: 'on' }, 'Marca la casilla', ['v2']],
+      [{}, 'Marca todas las casillas', ['v1', 'v2']],
+    ])('accepts none until all are ticked: with %o, it says so of the others', async (ticked, says, unticked) => {
       answers();
-      expect(await accept({ v1: 'on' })).toMatchObject({ ok: false, fate: 'unsent', message: expect.stringContaining('todas las casillas') });
+      const result = await accept(ticked as Record<string, string>);
+      expect(result).toMatchObject({ ok: false, fate: 'unsent', message: expect.stringContaining(says) });
+      expect(Object.keys(result.problems ?? {})).toEqual(unticked);
       expect(sent()).toEqual([]);
     });
 

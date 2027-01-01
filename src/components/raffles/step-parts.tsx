@@ -1,9 +1,9 @@
 'use client';
 
-import { useId, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { endSession } from '@/app/ingresar/actions';
-import { Notice, SubmitButton } from '@/components/organizers/form-parts';
+import { FieldProblem, Notice, SubmitButton, useControl, useToldByField, WithProblems } from '@/components/organizers/form-parts';
 import { ShownActorField } from '@/components/organizers/shown-actor';
 import type { StepResult } from '@/lib/raffles/raffle';
 import { RETURN_FIELD } from '@/lib/sign-in';
@@ -23,7 +23,8 @@ export type Answer = StepResult & {
 
 /** What a step was answered, for whoever asks with one of its names. */
 export function AnswerTo({ answer, steps, focus }: { answer: Answer | null; steps: string[]; focus?: boolean }) {
-  if (!answer || !steps.includes(answer.step)) return null;
+  const isTold = useToldByField();
+  if (!answer || !steps.includes(answer.step) || isTold) return null;
   return (
     <Notice key={answer.turn} ok={answer.ok} focus={focus}>
       {answer.message}
@@ -65,6 +66,7 @@ export function StepForm({
   send,
   sending,
   blocked,
+  answer,
   submit,
   variant,
   children,
@@ -75,6 +77,8 @@ export function StepForm({
   sending: boolean;
   /** Another form of the page is being sent. */
   blocked: boolean;
+  /** The last one that this form got, for its fields to say what is wrong with each. */
+  answer?: Answer | null;
   submit: string;
   variant?: 'default' | 'outline';
   children?: ReactNode;
@@ -82,6 +86,7 @@ export function StepForm({
   return (
     <form
       aria-label={name}
+      noValidate
       onSubmit={(event) => {
         event.preventDefault();
         if (!sending && !blocked) send(new FormData(event.currentTarget));
@@ -96,7 +101,7 @@ export function StepForm({
       >
         {hint}
       </p>
-      {children}
+      <WithProblems problems={answer?.problems} turn={answer?.turn ?? 0}>{children}</WithProblems>
       <SubmitButton sending={sending} blocked={blocked} variant={variant}>
         {submit}
       </SubmitButton>
@@ -105,18 +110,15 @@ export function StepForm({
 }
 
 export function Checkbox({ name, value, children }: { name: string; value?: string; children: ReactNode }) {
-  const id = useId();
+  const control = useControl(name);
   return (
-    <label htmlFor={id} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md py-2 font-medium">
-      <input
-        id={id}
-        name={name}
-        value={value}
-        type="checkbox"
-        className="mt-0.5 size-5 shrink-0 cursor-pointer"
-      />
-      {children}
-    </label>
+    <div>
+      <label htmlFor={control.id} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md py-2 font-medium">
+        <input {...control} value={value} type="checkbox" className="mt-0.5 size-5 shrink-0 cursor-pointer" />
+        {children}
+      </label>
+      <FieldProblem id={control.id} name={name} />
+    </div>
   );
 }
 

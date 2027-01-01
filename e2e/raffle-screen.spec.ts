@@ -57,6 +57,16 @@ test('an active organizer creates a raffle and sees its accounts', async ({ page
   await page.getByRole('link', { name: 'Crear sorteo' }).click();
   await expect(page.getByText('Hoy solo se aprueban premios de hasta S/ 1,000')).toBeVisible();
 
+  const create = page.getByRole('button', { name: 'Crear sorteo' });
+  const alert = page.getByRole('main').getByRole('alert');
+  const problemOf = (label: string) => expect(page.getByLabel(label)).toHaveAccessibleDescription(/^(?:Escribe|Con un premio)/);
+  // All that is missing is said at once, each next to its field, and it goes on from the first.
+  await create.click();
+  await expect(alert).toHaveText('No se envió: hay 5 campos por corregir.');
+  for (const label of ['Nombre del premio', 'Valor del premio', 'Título del sorteo', 'Lo que quieres recibir', 'Precio del boleto']) await problemOf(label);
+  await expect(page.locator('main [aria-invalid]')).toHaveCount(5);
+  await expect(page.getByLabel('Nombre del premio')).toBeFocused();
+
   await page.getByLabel('Nombre del premio').fill('Bicicleta urbana');
   await page.getByLabel('Valor del premio').fill('1.000');
   await page.getByLabel('Título del sorteo').fill('Sorteo de la bici de Tomás');
@@ -64,20 +74,35 @@ test('an active organizer creates a raffle and sees its accounts', async ({ page
   await page.getByLabel('Precio del boleto').fill('30');
   await page.getByLabel('¿Ya tienes el premio?').selectOption({ label: 'No, lo consigo después' });
   await page.getByLabel('Si nadie reclama el premio').selectOption({ label: 'Se sortea otra vez' });
-  await page.getByRole('button', { name: 'Crear sorteo' }).click();
+  await create.click();
 
   // An amount that can be read in two ways is asked again, and nothing that was typed is lost.
-  await expect(page.getByRole('main').getByRole('alert')).toContainText('el valor del premio');
+  await expect(alert).toContainText('con punto para los céntimos');
+  await problemOf('Valor del premio');
+  await expect(page.getByLabel('Valor del premio')).toBeFocused();
+  await expect(page.locator('main [aria-invalid]')).toHaveCount(1);
   await expect(page.getByLabel('Título del sorteo')).toHaveValue('Sorteo de la bici de Tomás');
   await expect(page.getByLabel('¿Ya tienes el premio?')).toHaveValue('PRODUCIBLE');
   await expect(page.getByLabel('Si nadie reclama el premio')).toHaveValue('REDRAW');
   // Nobody could approve this one, and it would be left in its valuation.
   await page.getByLabel('Valor del premio').fill('1,000.01');
-  await page.getByRole('button', { name: 'Crear sorteo' }).click();
-  await expect(page.getByRole('main').getByRole('alert')).toContainText('premios de hasta S/ 1,000');
+  await create.click();
+  await expect(alert).toContainText('más de S/ 1,000');
   await expect(page.getByLabel('Valor del premio')).toHaveValue('1,000.01');
   await page.getByLabel('Valor del premio').fill('500');
-  await page.getByRole('button', { name: 'Crear sorteo' }).click();
+
+  // A date that is half written is not sent as if it were empty, and what there is of it stays.
+  const ends = page.getByLabel('Fin de la venta');
+  const before = await ends.inputValue();
+  await ends.focus();
+  for (const key of ['Tab', 'Tab', 'Backspace']) await page.keyboard.press(key);
+  const isHalf = () => ends.evaluate((input: HTMLInputElement) => input.validity.badInput);
+  expect(await isHalf()).toBe(true);
+  await create.click();
+  await expect(ends).toBeFocused();
+  expect(await isHalf()).toBe(true);
+  await ends.fill(before);
+  await create.click();
 
   await expect(page.getByRole('heading', { name: 'Sorteo de la bici de Tomás', level: 1 })).toBeVisible();
   await expect(page.getByTestId('raffle-status')).toHaveText('Borrador');
@@ -563,6 +588,15 @@ test('what changes in one tab is not lost nor hidden in another', async ({ page,
     await expect(written).toHaveValue('Texto a medias');
   });
 
+  await test.step('without a text they are not sent, and only their field says it', async () => {
+    const typed = await written.inputValue();
+    await written.fill(' ');
+    await page.getByRole('button', { name: 'Guardar cambios' }).click();
+    await expect(alert).toHaveText('Escribe las bases del sorteo.');
+    await expect(written).toBeFocused();
+    await written.fill(typed);
+  });
+
   await test.step('the terms that were not seen are not written over', async () => {
     await saveElsewhere('Texto de otra ventana');
     await page.getByRole('button', { name: 'Guardar cambios' }).click();
@@ -586,14 +620,16 @@ test('what changes in one tab is not lost nor hidden in another', async ({ page,
     await addPrice(other, 'Comercio Uno', '500');
     await expect(other.getByRole('list', { name: 'Precios encontrados' })).toBeVisible();
     const prices = form(page, 'Añadir un precio');
-    await prices.getByLabel('Comercio').fill('Comercio Dos');
-    await prices.getByLabel('Página del producto').fill('mailto:ventas@dos.test');
+    // Only the service looks for what cannot be seen in a name.
+    const unseen = 'Comercio\u200e Dos';
+    await prices.getByLabel('Comercio').fill(unseen);
+    await prices.getByLabel('Página del producto').fill('https://dos.test/bici');
     await prices.getByLabel('Precio').fill('500');
     await prices.getByRole('button').click();
     await expect(page.getByRole('list', { name: 'Precios encontrados' })).toBeVisible();
     await expect(prices.getByRole('alert')).toBeVisible();
-    await expect(prices.getByLabel('Comercio')).toHaveValue('Comercio Dos');
-    await expect(prices.getByLabel('Página del producto')).toHaveValue('mailto:ventas@dos.test');
+    await expect(prices.getByLabel('Comercio')).toHaveValue(unseen);
+    await expect(prices.getByLabel('Página del producto')).toHaveValue('https://dos.test/bici');
     await expect(prices.getByLabel('Precio')).toHaveValue('500');
 
     // With the second price the page offers the approval, and the form of the prices folds.
@@ -602,7 +638,7 @@ test('what changes in one tab is not lost nor hidden in another', async ({ page,
     await prices.getByRole('button').click();
     await expect(form(page, 'Aprobar el valor')).toBeVisible();
     await expect(prices.getByRole('alert')).toBeVisible();
-    await expect(prices.getByLabel('Comercio')).toHaveValue('Comercio Dos');
+    await expect(prices.getByLabel('Comercio')).toHaveValue(unseen);
   });
 
   await test.step('whoever cannot read the valuation is not told whose turn it is', async () => {
