@@ -31,7 +31,7 @@ export function StepList<Id extends string>({
             <span
               aria-hidden="true"
               className={cn(
-                'grid size-8 shrink-0 place-items-center rounded-full border-2 text-caption font-semibold tabular-nums',
+                'grid size-8 shrink-0 place-items-center rounded-full border-2 text-caption font-semibold tabular-nums transition-colors duration-(--motion-state)',
                 step.state === 'done' && 'border-primary bg-primary text-primary-foreground',
                 step.state === 'current' && 'border-primary bg-card text-primary',
                 step.state === 'todo' && 'border-border bg-card text-muted-foreground',
@@ -39,10 +39,15 @@ export function StepList<Id extends string>({
             >
               {step.state === 'done' ? <Check className="size-4" strokeWidth={3} /> : index + 1}
             </span>
-            <span
-              aria-hidden="true"
-              className={cn('w-0.5 flex-1 group-last:hidden', step.state === 'done' ? 'bg-primary' : 'bg-border')}
-            />
+            {/* When a step is done, the line goes down to the next one. */}
+            <span aria-hidden="true" className="relative w-0.5 flex-1 bg-border group-last:hidden">
+              <span
+                className={cn(
+                  'absolute inset-0 origin-top bg-primary transition-transform duration-(--motion-state) ease-enter',
+                  step.state !== 'done' && 'scale-y-0',
+                )}
+              />
+            </span>
           </div>
           <div className="grid content-start gap-3 pb-8 group-last:pb-0">
             <h2

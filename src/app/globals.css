@@ -81,6 +81,7 @@
 
   /* Decision zone (§1.1, §3.1): the calm profile is the default. */
   --motion-hover: 120ms;
+  --motion-state: 160ms;
 }
 
 /* Attraction zone: home and catalogue. Everything else decides, and stays on the canvas. */
@@ -89,6 +90,7 @@
   /* Muted does not reach 4.5:1 on this background (§2.2). */
   --muted-foreground: var(--ink-secondary);
   --motion-hover: 160ms;
+  --motion-state: 220ms;
 }
 
 /* §3.5: no transition here carries information, so none is needed to understand what changed. */
@@ -96,6 +98,7 @@
   :root,
   [data-zone='attraction'] {
     --motion-hover: 0ms;
+    --motion-state: 0ms;
   }
 }
 
@@ -151,6 +154,9 @@
   --font-weight-semibold: 600;
   --font-weight-bold: 700;
 
+  /* 1200px of content, and the margins of 32px at its sides (§2.5). */
+  --container-page: 79rem;
+
   --radius-*: initial;
   --radius-sm: 0.5rem;
   --radius-md: 0.75rem;
@@ -165,6 +171,17 @@
   --shadow-card: 0 1px 3px rgba(11, 16, 32, 0.08);
   --shadow-hover: 0 4px 12px rgba(11, 16, 32, 0.12);
   --shadow-decision: 0 1px 2px rgba(11, 16, 32, 0.10);
+
+  /* What appears comes in with this one (§3.1). */
+  --ease-enter: cubic-bezier(0, 0, 0, 1);
+
+  /* The only thing that repeats, and only while something is being asked for (§3.4). */
+  --animate-waiting: waiting 1200ms ease-in-out infinite;
+  @keyframes waiting {
+    50% {
+      opacity: 0.6;
+    }
+  }
 }
 
 /* The desktop scale. The body is smaller here than on a phone, on purpose (§2.3). */

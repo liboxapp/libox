@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { LiboxLogo } from '@/components/libox-logo';
+import Link from '@/components/link';
 import { LocalNotice } from '@/components/local-notice';
 import { refuseOutsideLocal } from '@/lib/organizers/local';
+import { cn, pageWidth } from '@/lib/utils';
 
 export const metadata: Metadata = { title: 'Ingresar', robots: { index: false } };
 
@@ -15,7 +16,7 @@ export default async function SignInLayout({ children }: LayoutProps<'/ingresar'
     <div className="flex min-h-dvh flex-col">
       <LocalNotice />
       <header className="border-b border-border bg-card">
-        <div className="mx-auto flex max-w-5xl px-4 py-2.5">
+        <div className={cn(pageWidth, 'flex py-2.5')}>
           <Link
             href="/"
             aria-label="Libox, inicio"
@@ -25,7 +26,7 @@ export default async function SignInLayout({ children }: LayoutProps<'/ingresar'
           </Link>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:py-10">{children}</main>
+      <main className={cn(pageWidth, 'flex-1 py-6 sm:py-10')}>{children}</main>
     </div>
   );
 }

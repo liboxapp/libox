@@ -2,7 +2,7 @@
 title: Estándar de interfaz
 status: vigente
 tags: [equipo, interfaz, diseño, frontend, convenciones]
-updated: 2026-12-27
+updated: 2027-01-01
 description: Normas para construir y revisar las pantallas de Libox, además del sistema de diseño L4. Qué se añade, qué ya cubre impeccable y qué manda si chocan.
 ---
 
@@ -24,7 +24,8 @@ Si una norma de aquí choca con L4, gana L4. Los choques conocidos están resuel
 ## Estructura
 
 - **Un solo ancho de página.** El contenedor de L4 §2.5, 1200 px como máximo y centrado, en todas las
-  pantallas. Un texto largo o un formulario puede ser más estrecho por dentro, alineado al mismo borde.
+  pantallas: `pageWidth`, en `src/lib/utils.ts`. Un texto largo o un formulario puede ser más estrecho
+  por dentro, alineado al mismo borde.
 - **La fila se pulsa entera.** Si una fila o tarjeta lleva a otra página, responde toda su superficie.
   Hay un solo enlace de verdad, con el nombre de lo que abre, extendido sobre la fila. Si dentro hay otro
   botón, se pulsa aparte.
@@ -34,6 +35,9 @@ Si una norma de aquí choca con L4, gana L4. Los choques conocidos están resuel
   mismo o en una página. Antes de abrir uno, comprobar que no basta con la propia página.
 - **Un solo esqueleto de carga.** Un componente compartido, con la forma de lo que va a llegar y su mismo
   tamaño, para que nada se mueva. Late solo mientras hay una petición en curso (L4 §3.4).
+- **Un solo enlace.** Siempre `@/components/link`, nunca el de Next.js: si la página siguiente tarda,
+  enseña una barra arriba. No se usa `loading.tsx`: con él, una página que no existe respondería como si
+  existiera, y quien tiene que ingresar no sería llevado a hacerlo.
 - **La barra de desplazamiento es la del sistema.** Se le puede dar color con los tokens y se le reserva
   sitio para que la página no salte. No se sustituye por una propia ni se oculta si hay más contenido.
 

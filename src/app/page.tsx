@@ -5,6 +5,7 @@ import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
 import { catalogPage } from '@/lib/organizers/copy';
 import { fetchCatalog } from '@/lib/raffles/api';
+import { cn, pageWidth } from '@/lib/utils';
 
 const TRUST_SEALS = [
   {
@@ -32,8 +33,9 @@ export default async function HomePage({ searchParams }: PageProps<'/'>) {
   return (
     <div data-zone="attraction" className="flex min-h-dvh flex-col bg-background">
       <SiteHeader />
-      <main className="grow">
-        <section className="mx-auto w-full max-w-6xl px-4 pb-12 pt-14 text-center sm:pt-20">
+      {/* On a phone, what is for sale comes before the seals: with them first, no raffle was on the screen. */}
+      <main className="flex grow flex-col">
+        <section className={cn(pageWidth, 'py-10 text-center sm:-order-2 sm:pt-20')}>
           <h1 className="mx-auto max-w-2xl text-display tracking-tight">
             Tu próxima <span className="text-primary">oportunidad</span>.
           </h1>
@@ -41,18 +43,6 @@ export default async function HomePage({ searchParams }: PageProps<'/'>) {
             Participa en sorteos digitales por premios reales, con sorteos
             verificables y organizadores verificados en el Perú.
           </p>
-          <ul className="mx-auto mt-10 grid max-w-4xl grid-cols-1 gap-4 text-left sm:grid-cols-3">
-            {TRUST_SEALS.map((seal) => (
-              <li
-                key={seal.title}
-                className="rounded-lg border border-border bg-card p-4 shadow-card"
-              >
-                <seal.icon aria-hidden="true" className="h-6 w-6 text-primary" />
-                <h2 className="mt-2 text-h3">{seal.title}</h2>
-                <p className="mt-1 text-caption text-secondary-foreground">{seal.text}</p>
-              </li>
-            ))}
-          </ul>
         </section>
         {found.ok ? (
           <Catalog raffles={found.data.items} next={found.data.next_cursor} isFirst={cursor === undefined} />
@@ -66,6 +56,17 @@ export default async function HomePage({ searchParams }: PageProps<'/'>) {
             )}
           </CatalogSection>
         )}
+        <section aria-label="Por qué Libox" className={cn(pageWidth, 'pt-12 sm:-order-1 sm:pt-0 sm:pb-12')}>
+          <ul className="mx-auto grid max-w-4xl grid-cols-1 gap-4 sm:grid-cols-3">
+            {TRUST_SEALS.map((seal) => (
+              <li key={seal.title} className="rounded-lg border border-border bg-card p-4 shadow-card">
+                <seal.icon aria-hidden="true" className="h-6 w-6 text-primary" />
+                <h2 className="mt-2 text-h3">{seal.title}</h2>
+                <p className="mt-1 text-caption text-secondary-foreground">{seal.text}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
       </main>
       <SiteFooter />
     </div>

@@ -187,6 +187,7 @@ describe('the stylesheet says nothing else', () => {
     const expected = [
       ...['--background', '--muted-foreground', ...scale, ...scale.map((name) => `${name}--line-height`)].map((name) => `${name} ×2`),
       '--motion-hover ×3',
+      '--motion-state ×3',
     ];
     expect(again.sort()).toEqual(expected.sort());
   });
@@ -194,6 +195,8 @@ describe('the stylesheet says nothing else', () => {
   /* A rule here reaches every screen: the whole list, for a new one to be a decision. */
   it('paints by itself only this', () => {
     expect(declarations.filter(({ name }) => !name.startsWith('--')).map(({ name, value }) => `${name}: ${value}`)).toEqual([
+      // The one of what repeats while it waits.
+      `opacity: ${L4.motion.skeleton.opacityFrom}`,
       'outline: 2px solid var(--ring)',
       'outline-offset: 2px',
       'accent-color: var(--primary)',
@@ -265,11 +268,22 @@ describe('the two zones', () => {
   });
 
   it('each one moves at its own pace, and nothing moves for who asks for less', () => {
-    expect(within(rule(/:root/), '--motion-hover')).toBe(`${L4.motion.calm.hover}ms`);
-    expect(within(attraction, '--motion-hover')).toBe(`${L4.motion.attraction.hover}ms`);
-    expect(within(rule(/prefers-reduced-motion: reduce\)\s*\{\s*:root,\s*\[data-zone='attraction'\]/), '--motion-hover')).toBe('0ms');
+    const less = rule(/prefers-reduced-motion: reduce\)\s*\{\s*:root,\s*\[data-zone='attraction'\]/);
+    for (const change of ['hover', 'state']) {
+      expect(within(rule(/:root/), `--motion-${change}`)).toBe(`${L4.motion.calm[change]}ms`);
+      expect(within(attraction, `--motion-${change}`)).toBe(`${L4.motion.attraction[change]}ms`);
+      expect(within(less, `--motion-${change}`)).toBe('0ms');
+    }
     expect(declared('--default-transition-duration')).toBe('var(--motion-hover)');
     expect(plain(declared('--default-transition-timing-function') ?? '')).toBe(plain(L4.motion.easing.standard));
+    expect(plain(declared('--ease-enter') ?? '')).toBe(plain(L4.motion.easing.enter));
+  });
+
+  it('only what waits for an answer repeats, at the pace of L4', () => {
+    const { durationMs } = L4.motion.skeleton;
+    expect([...CSS.matchAll(/--animate-([\w-]+):\s*([^;]+)/g)].map(([, name, value]) => [name, value])).toEqual([
+      ['waiting', `waiting ${durationMs}ms ease-in-out infinite`],
+    ]);
   });
 });
 
@@ -398,6 +412,18 @@ describe('the screens only use the design system', () => {
 
   it('has no inline style, except the advance of a bar and the art of a prize', () => {
     expect(found(/(?<![\w-])style\s*=\s*\{(?!\{ transform: `scaleX\([^`]*` \}\}|\{ background: art\.ramp \}\}).*/g)).toEqual([]);
+  });
+
+  it('repeats no movement for who asks for less', () => {
+    expect(found(/(?<!motion-safe:)(?<![\w-])animate-(?:waiting|pulse|spin|ping|bounce)/g)).toEqual([]);
+  });
+
+  it('has one width for every page, the one of L4', () => {
+    const { xl } = L4.breakpoints;
+    const margins = 2 * 32;
+    expect(px(declared('--container-page'))).toBe(1200 + margins);
+    expect(px(declared('--container-page'))).toBeLessThanOrEqual(xl);
+    expect(found(/max-w-(?:5xl|6xl|7xl)|max-w-page/g)).toEqual(['src/lib/utils.ts: max-w-page']);
   });
 
   it('does not thin a state color, which was measured as it is', () => {

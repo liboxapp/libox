@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import Link from '@/components/link';
 import { OrganizerSteps } from '@/components/organizers/organizer-steps';
 import { BackToList, ServiceFailure } from '@/components/organizers/page-parts';
 import { StatusBadge } from '@/components/organizers/status-badge';
