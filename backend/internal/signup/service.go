@@ -40,8 +40,9 @@ const (
 	platform         = "WEB"
 	testDomain       = "@libox.test"
 
-	// finishLimit is for what comes after the answer, and undoLimit for taking it back.
-	finishLimit = time.Minute
+	// finishLimit is for what comes after the answer, and undoLimit for taking it back. Together they are
+	// under the minute that the database leaves between two sign-ups with the same email or phone.
+	finishLimit = 40 * time.Second
 	undoLimit   = 15 * time.Second
 )
 
@@ -225,12 +226,13 @@ func (s *Service) finish(ctx context.Context, trace, subject string, started Sta
 	completion, err := s.seal(ctx, attempt, p)
 	if err != nil {
 		failed("seal", err)
-		s.undo(ctx, trace, attempt, subject)
+		s.undo(ctx, trace, attempt, "")
 		return
 	}
 	for _, old := range started.Stale {
 		if err := s.identities.Delete(ctx, old); err != nil {
 			failed("delete a replaced identity", err)
+			s.undo(ctx, trace, attempt, "")
 			return
 		}
 	}
@@ -270,11 +272,15 @@ func isLost(err error) bool {
 
 func unexpected(state State) error { return fmt.Errorf("the database answered %q", state) }
 
-// undo deletes the identity first: an attempt is compensated when nothing is left of it.
+// undo deletes the identity, if there can be one, and only then compensates the attempt: that means that
+// nothing is left of it. Nobody else compensates an attempt, not even the one that replaces it.
 func (s *Service) undo(ctx context.Context, trace, attempt, subject string) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), undoLimit)
 	defer cancel()
-	err := s.identities.Delete(ctx, subject)
+	var err error
+	if subject != "" {
+		err = s.identities.Delete(ctx, subject)
+	}
 	if err == nil {
 		_, err = s.store.Compensate(ctx, attempt)
 	}

@@ -120,8 +120,17 @@ func TestAReplacedIdentityThatStaysKeepsTheNewOneFromBeingCreated(t *testing.T) 
 		t.Errorf("Register = %q, %v", challenge, err)
 	}
 	s.Wait()
-	// The attempt stays open, and the next one with that email gets the identity to delete again.
-	wantCalls(t, w, "requirements", "start", "delete identity old-1")
+	// Nothing was created for this attempt. The ones that it replaces are not its own to compensate: the
+	// next sign-up with that email gets their identities to delete again.
+	wantCalls(t, w, "requirements", "start", "delete identity old-1", "compensate "+testChallenge)
+}
+
+// The database leaves a minute between two sign-ups with the same email or phone, so the one that is
+// replaced is over before the new one creates an identity with its email.
+func TestASignUpIsOverBeforeAnotherOneCanReplaceIt(t *testing.T) {
+	if all := finishLimit + undoLimit; all >= time.Minute {
+		t.Errorf("a sign-up can last %s after its answer", all)
+	}
 }
 
 func TestASignUpThatFailsHalfwayLeavesNoIdentity(t *testing.T) {
@@ -139,8 +148,8 @@ func TestASignUpThatFailsHalfwayLeavesNoIdentity(t *testing.T) {
 		"the email got an owner meanwhile": {func(w *world) { w.completed = []State{Taken} }, append([]string{create, created, complete}, undo...)},
 		"the database refuses the account": {failing("complete", errRefused), append([]string{create, created, complete}, undo...)},
 		"the database says something new":  {func(w *world) { w.completed = []State{"NEW"} }, append([]string{create, created, complete}, undo...)},
-		"the account cannot be sealed":     {failing("seal", errLost), undo},
-		"the device has no hash":           {failing("hash device", errLost), undo},
+		"the account cannot be sealed":     {failing("seal", errLost), undo[1:]},
+		"the device has no hash":           {failing("hash device", errLost), undo[1:]},
 		// The attempt keeps its identity until it is known to be deleted.
 		"it cannot be undone": {func(w *world) {
 			w.fails["create identity"], w.fails["delete identity"] = errLost, errLost

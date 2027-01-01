@@ -102,6 +102,10 @@ y `Requirements(ctx) (Requirements, error)`, sobre una interfaz `Store` con las 
   acaben, y lo llama el servicio al apagarse.
 - [x] Si se pierde la respuesta de completar, se repite una vez. Si tampoco llega, la identidad se
   queda: la cuenta puede existir, y el alta siguiente con ese correo lo resuelve.
+- [x] Cada alta deshace solo su intento, y después de borrar su identidad. Las de otras altas las
+  borra sin dar por deshecho su intento: si siguen vivas, aún pueden crearla.
+- [x] Lo que sigue a la respuesta dura 55 segundos como mucho, menos que los 60 que la base deja
+  entre dos altas del mismo correo o teléfono.
 - [x] La contraseña admite 72 bytes como mucho, que es lo que lee Supabase Auth. El contrato dice 128
   caracteres; sin este tope, el alta fallaría después de responder y nadie se enteraría.
 
