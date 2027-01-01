@@ -138,8 +138,8 @@ y `Requirements(ctx) (Requirements, error)`, sobre una interfaz `Store` con las 
   simulado: las operaciones de la base todavía no existen.
 - [x] La contraseña escrita se queda en el navegador si otro campo está mal, y se puede mostrar. El
   alta en curso va en una cookie de una hora que ningún script lee.
-- [ ] Cuando entre liboxapp/libox#97: que `proxy.ts` renueve la sesión también en `/crear-cuenta`.
-  Hoy, a quien tiene la sesión por renovar, la página le enseña el formulario.
+- [x] `proxy.ts` renueva la sesión también en `/crear-cuenta`: sin eso, a quien la tenía por renovar
+  se le enseñaba el formulario.
 
 ### 6. Juntarlo con la base
 

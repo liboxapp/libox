@@ -66,14 +66,14 @@ type Call = {
   key?: string;
   /** For an answer that a page can do without. */
   timeout?: number;
-  /** Who the web calls for, where the service has to know. */
-  visitor?: Record<string, string>;
+  /** The headers that say who the web calls for, where the service has to know. */
+  onBehalfOf?: Record<string, string>;
 };
 
-export async function request<T>(path: string, { token, method = 'GET', body, trace, key, timeout = TIMEOUT_MS, visitor }: Call): Promise<Result<T>> {
+export async function request<T>(path: string, { token, method = 'GET', body, trace, key, timeout = TIMEOUT_MS, onBehalfOf }: Call): Promise<Result<T>> {
   const bearer = token === undefined ? await accessToken() : token;
   if (bearer === undefined) return SIGNED_OUT;
-  const headers = new Headers(visitor);
+  const headers = new Headers(onBehalfOf);
   if (bearer) headers.set('Authorization', `Bearer ${bearer}`);
   if (body) headers.set('Content-Type', 'application/json');
   if (trace) headers.set('X-Trace-Id', trace);
