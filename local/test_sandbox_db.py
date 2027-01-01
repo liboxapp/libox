@@ -1,7 +1,9 @@
 """The parts of sandbox_db.py that could send the database to the wrong place, open it or tell its password."""
 import base64
+import contextlib
 import hashlib
 import hmac
+import io
 import subprocess
 import unittest
 from unittest import mock
@@ -9,7 +11,8 @@ from unittest import mock
 import sandbox_db
 import stack
 
-ADDRESS = "postgresql://postgres.abcdefghijklmnopqrst:[YOUR-PASSWORD]@aws-1-us-east-1.pooler.supabase.com:5432/postgres"
+GAP = "[YOUR-DATABASE-PASSWORD]"
+ADDRESS = "postgresql://postgres.abcdefghijklmnopqrst:" + GAP + "@aws-1-us-east-1.pooler.supabase.com:5432/postgres"
 TARGET = sandbox_db.Target("aws-1-us-east-1.pooler.supabase.com", 5432, "postgres.abcdefghijklmnopqrst", "postgres", "a-secret")
 
 
@@ -21,9 +24,15 @@ class Address(unittest.TestCase):
     def test_reads_what_supabase_shows(self):
         self.assertEqual(sandbox_db.parse_address(" %s \n" % ADDRESS), TARGET._replace(password=None))
 
+    def test_what_is_between_brackets_is_not_the_password(self):
+        """Supabase renamed the gap in November of 2026, and its text went out as if it were the password."""
+        for shown in ("[YOUR-PASSWORD]", "[your password]", "[a-secret]", ""):
+            with self.subTest(shown):
+                self.assertIsNone(sandbox_db.parse_address(ADDRESS.replace(GAP, shown)).password)
+
     def test_takes_the_password_if_it_is_already_there(self):
         for written, password in (("a-secret", "a-secret"), ("p%40ss%2Fword", "p@ss/word"), ("with@inside", "with@inside")):
-            self.assertEqual(sandbox_db.parse_address(ADDRESS.replace("[YOUR-PASSWORD]", written)).password, password)
+            self.assertEqual(sandbox_db.parse_address(ADDRESS.replace(GAP, written)).password, password)
 
     def test_refuses_the_addresses_that_do_not_serve(self):
         for wrong, says in (
@@ -39,7 +48,7 @@ class Address(unittest.TestCase):
                 sandbox_db.parse_address(wrong)
 
     def test_never_repeats_what_was_pasted(self):
-        for wrong in ("a-secret", ADDRESS.replace("[YOUR-PASSWORD]", "a-secret").replace(":5432", ":6543")):
+        for wrong in ("a-secret", ADDRESS.replace(GAP, "a-secret").replace(":5432", ":6543")):
             with self.assertRaises(stack.StackError) as refused:
                 sandbox_db.parse_address(wrong)
             self.assertNotIn("a-secret", str(refused.exception))
@@ -50,6 +59,23 @@ class Address(unittest.TestCase):
             "postgresql://libox_api.abcdefghijklmnopqrst:made-here@aws-1-us-east-1.pooler.supabase.com:5432/postgres?sslmode=require")
         # Without a pooler in front there is no project in the name.
         self.assertIn("//libox_api:made-here@", sandbox_db.application_url(TARGET._replace(user="postgres"), "made-here"))
+
+
+class Ask(unittest.TestCase):
+    def ask(self, *pasted):
+        with mock.patch.object(sandbox_db.getpass, "getpass", side_effect=pasted), contextlib.redirect_stdout(io.StringIO()):
+            return sandbox_db.ask()
+
+    def test_takes_the_address_and_then_the_password(self):
+        self.assertEqual(self.ask(ADDRESS, "a-secret"), TARGET)
+
+    def test_a_space_that_came_with_the_paste_is_not_part_of_it(self):
+        self.assertEqual(self.ask(ADDRESS, " a-secret "), TARGET)
+
+    def test_the_address_pasted_twice_is_told_at_once(self):
+        """Nothing shows while pasting, so nobody sees the slip, and Supabase only says that the password is wrong."""
+        with self.assertRaisesRegex(stack.StackError, "otra vez la dirección"):
+            self.ask(ADDRESS, ADDRESS)
 
 
 class Verifier(unittest.TestCase):
@@ -100,10 +126,10 @@ class Dump(unittest.TestCase):
 
 
 class Remote(unittest.TestCase):
-    def ask(self, answer):
+    def ask(self, answer, target=TARGET):
         with mock.patch.object(sandbox_db.subprocess, "run", return_value=answer) as run:
             try:
-                return run, sandbox_db.remote(stack.Stack("sandbox"), TARGET, "SELECT 1")
+                return run, sandbox_db.remote(stack.Stack("sandbox"), target, "SELECT 1")
             except stack.StackError as error:
                 return run, error
 
@@ -122,8 +148,21 @@ class Remote(unittest.TestCase):
 
     def test_a_wrong_password_is_told_as_such(self):
         _, error = self.ask(result(2, err='psql: error: connection to server at "x" failed: FATAL:  password authentication failed for user "postgres"'))
-        self.assertIsInstance(error, sandbox_db.NoEntry)
+        self.assertIsInstance(error, sandbox_db.Refused)
         self.assertIn("contraseña", str(error))
+        self.assertIn("no la de tu cuenta", str(error))
+        self.assertIn("Reset database password", str(error))
+
+    def test_only_the_owner_is_told_to_change_it(self):
+        """The one of the application is made here: another for the owner would not mend it."""
+        _, error = self.ask(result(2, err='FATAL:  password authentication failed for user "libox_api"'), sandbox_db.as_application(TARGET, "made-here"))
+        self.assertIn("contraseña de libox_api", str(error))
+        self.assertNotIn("Reset", str(error))
+
+    def test_says_when_supabase_has_shut_the_door(self):
+        _, error = self.ask(result(2, err="FATAL:  (ECIRCUITBREAKER) too many authentication failures, new connections are temporarily blocked"))
+        self.assertIsInstance(error, sandbox_db.NoEntry)
+        self.assertIn("dos minutos", str(error))
 
     def test_not_getting_in_is_not_the_same_as_an_error_of_the_database(self):
         # The pooler has its own ways of saying that it does not know a role yet.
@@ -218,6 +257,26 @@ class Destination(unittest.TestCase):
             state = sandbox_db.destination(stack.Stack("sandbox"), TARGET)
         self.assertEqual(remote.call_count, 1)  # it only looks
         return state, asked
+
+    def knock(self, *answers):
+        with mock.patch.object(sandbox_db, "remote", side_effect=answers) as remote, mock.patch.object(sandbox_db.time, "sleep") as sleep, \
+                mock.patch.object(sandbox_db, "say"):
+            try:
+                return sandbox_db.destination(stack.Stack("sandbox"), TARGET), remote.call_count, sleep.call_count
+            except stack.StackError as error:
+                return error, remote.call_count, sleep.call_count
+
+    def test_tries_again_because_the_pooler_refuses_a_password_that_was_just_changed(self):
+        self.assertEqual(self.knock(sandbox_db.Refused("x"), "empty\n"), ("empty", 2, 1))
+
+    def test_a_wrong_password_is_tried_three_times(self):
+        """Repeating the order is what anybody does, and ten failures in 150 seconds block this Mac."""
+        refused = sandbox_db.Refused("x")
+        self.assertEqual(self.knock(*[refused] * 9), (refused, 3, 2))
+
+    def test_only_the_password_is_tried_again(self):
+        unknown = sandbox_db.NoEntry("x")
+        self.assertEqual(self.knock(unknown), (unknown, 1, 0))
 
     def test_an_empty_one(self):
         state, asked = self.prepare("empty\n")
