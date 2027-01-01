@@ -1,9 +1,10 @@
 import { LiboxLogo } from '@/components/libox-logo';
+import { cn, pageWidth } from '@/lib/utils';
 
 export function SiteFooter() {
   return (
     <footer className="mt-16 bg-navy text-white">
-      <div className="mx-auto w-full max-w-6xl px-4 py-12">
+      <div className={cn(pageWidth, 'py-12')}>
         <LiboxLogo variant="inverse" />
         <p className="mt-3 text-caption text-white/80">Tu próxima oportunidad.</p>
         {/* [LEGAL→ABOGADO] Placeholder disclaimer pending counsel-approved copy. */}

@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/link';
 import { buttonVariants } from '@/components/ui/button';
 import { publicPage } from '@/lib/organizers/copy';
 import { limaDateTime } from '@/lib/organizers/raffle-draft';

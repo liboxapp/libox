@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { LiboxLogo } from '@/components/libox-logo';
+import Link from '@/components/link';
 import { LocalNotice } from '@/components/local-notice';
 import { ShownActorProvider } from '@/components/organizers/shown-actor';
 import { SignedIn } from '@/components/organizers/signed-in';
 import { buttonVariants } from '@/components/ui/button';
 import { currentPerson, SECTION_PATH } from '@/lib/organizers/local';
 import { SIGN_IN_PATH } from '@/lib/sign-in';
+import { cn, pageWidth } from '@/lib/utils';
 
 /* A plain title here would leave the pages below without the template of the root layout. */
 export const metadata: Metadata = {
@@ -24,7 +25,7 @@ export default async function OrganizersLayout({ children }: LayoutProps<'/organ
     <div className="flex min-h-dvh flex-col">
       <LocalNotice />
       <header className="border-b border-border bg-card">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-2.5">
+        <div className={cn(pageWidth, 'flex items-center justify-between gap-4 py-2.5')}>
           <Link
             href={SECTION_PATH}
             aria-label="Libox, organizadores"
@@ -47,7 +48,7 @@ export default async function OrganizersLayout({ children }: LayoutProps<'/organ
        */}
       <main
         key={actorId}
-        className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:py-10"
+        className={cn(pageWidth, 'flex-1 py-6 sm:py-10')}
       >
         <ShownActorProvider id={actorId}>{children}</ShownActorProvider>
       </main>

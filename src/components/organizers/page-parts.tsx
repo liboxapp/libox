@@ -1,6 +1,6 @@
-import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
+import Link from '@/components/link';
 import { SECTION_PATH } from '@/lib/organizers/copy';
 import { Notice } from './form-parts';
 

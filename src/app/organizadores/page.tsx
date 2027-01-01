@@ -1,5 +1,5 @@
-import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
+import Link from '@/components/link';
 import { ServiceFailure } from '@/components/organizers/page-parts';
 import { StatusBadge } from '@/components/organizers/status-badge';
 import { buttonVariants } from '@/components/ui/button';

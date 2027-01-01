@@ -1,7 +1,7 @@
 import { cache } from 'react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import Link from '@/components/link';
 import { Notice } from '@/components/organizers/form-parts';
 import { PublicRaffle } from '@/components/raffles/public-raffle';
 import { SiteFooter } from '@/components/site-footer';
@@ -9,7 +9,7 @@ import { SiteHeader } from '@/components/site-header';
 import { buttonVariants } from '@/components/ui/button';
 import { catalogPage } from '@/lib/organizers/copy';
 import { fetchPublished } from '@/lib/raffles/api';
-import { cn } from '@/lib/utils';
+import { cn, pageWidth } from '@/lib/utils';
 
 /** Once for the title and the page. */
 const readRaffle = cache(fetchPublished);
@@ -26,7 +26,7 @@ export default async function PublicRafflePage({ params }: PageProps<'/sorteos/[
   return (
     <div className="flex min-h-dvh flex-col">
       <SiteHeader />
-      <main className="mx-auto w-full max-w-6xl grow px-4 py-6 sm:py-10">
+      <main className={cn(pageWidth, 'grow py-6 sm:py-10')}>
         {found.ok ? (
           <PublicRaffle raffle={found.data} now={new Date()} />
         ) : (

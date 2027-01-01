@@ -1,14 +1,15 @@
-import Link from 'next/link';
 import { LiboxLogo } from '@/components/libox-logo';
+import Link from '@/components/link';
 import { LocalNotice } from '@/components/local-notice';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { hasTestPeople, isSandbox } from '@/lib/env';
 import { SIGN_IN_PATH } from '@/lib/sign-in';
+import { cn, pageWidth } from '@/lib/utils';
 
 export function SiteHeader() {
   return (
     <>
-      {isSandbox() && <LocalNotice className="max-w-6xl" />}
+      {isSandbox() && <LocalNotice />}
       <HeaderBar />
     </>
   );
@@ -17,7 +18,7 @@ export function SiteHeader() {
 function HeaderBar() {
   return (
     <header data-sticky-header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur">
-      <div className="mx-auto flex min-h-16 w-full max-w-6xl items-center justify-between px-4">
+      <div className={cn(pageWidth, 'flex min-h-16 items-center justify-between')}>
         <Link
           href="/"
           aria-label="Libox — inicio"

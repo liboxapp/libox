@@ -134,7 +134,7 @@ export function Notice({ ok = false, focus = ok, children }: { ok?: boolean; foc
       tabIndex={focus ? -1 : undefined}
       role={ok ? 'status' : 'alert'}
       className={cn(
-        'flex items-start gap-2 rounded-md px-3 py-2.5 text-body font-medium',
+        'flex animate-in items-start gap-2 rounded-md px-3 py-2.5 text-body font-medium duration-(--motion-state) ease-enter fade-in',
         ok ? 'bg-success-bg text-success' : 'bg-danger-bg text-danger',
       )}
     >

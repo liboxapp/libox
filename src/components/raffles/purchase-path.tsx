@@ -1,9 +1,9 @@
 'use client';
 
 import { startTransition, useActionState, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { takePurchaseStep } from '@/app/organizadores/sorteos/actions';
+import Link from '@/components/link';
 import { Notice, TextField } from '@/components/organizers/form-parts';
 import { IdentityForm, useIdentity } from '@/components/organizers/sign-up-forms';
 import { StepList } from '@/components/organizers/step-list';

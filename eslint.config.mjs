@@ -13,6 +13,11 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
   ]),
+  // Our link says when the page it leads to is on its way, and the one of Next does not.
+  {
+    files: ['src/**'],
+    rules: { 'no-restricted-imports': ['error', { name: 'next/link', message: 'Use @/components/link.' }] },
+  },
   // Repo artifacts and non-app content that must not be linted.
   { ignores: ['.next/**', '.next-local/**', 'node_modules/**', 'docs/**', 'scripts/**', 'coverage/**'] },
 ]);

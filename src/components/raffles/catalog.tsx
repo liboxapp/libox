@@ -1,10 +1,10 @@
-import Link from 'next/link';
 import type { ReactNode } from 'react';
+import Link from '@/components/link';
 import { buttonVariants } from '@/components/ui/button';
 import { catalogPage, publicPage } from '@/lib/organizers/copy';
 import { limaDateTime, solesOf } from '@/lib/organizers/raffle-draft';
 import type { CatalogRaffle } from '@/lib/raffles/raffle';
-import { cn } from '@/lib/utils';
+import { cn, pageWidth } from '@/lib/utils';
 import { TicketsSold } from './tickets-sold';
 
 /** What is for sale. The order is the one of the database, and it is said (PRD, RN-188). */
@@ -35,7 +35,7 @@ export function Catalog({ raffles, next, isFirst }: { raffles: CatalogRaffle[]; 
 
 export function CatalogSection({ children }: { children: ReactNode }) {
   return (
-    <section id="sorteos" aria-labelledby="sorteos-titulo" className="mx-auto w-full max-w-6xl px-4">
+    <section id="sorteos" aria-labelledby="sorteos-titulo" className={pageWidth}>
       <h2 id="sorteos-titulo" className="text-h1">
         Sorteos a la venta
       </h2>
