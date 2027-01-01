@@ -101,13 +101,16 @@ func newWorld(t *testing.T) *world {
 	t.Helper()
 	w := &world{t: t, clock: &testClock{testNow}, log: &bytes.Buffer{}}
 	now := func() time.Time { return w.clock.now }
-	inner := localauth.New(localauth.Options{
+	inner, err := localauth.New(localauth.Options{
 		Accounts: []localauth.Account{
 			{ID: testSubject, Email: "rosa@libox.test"},
 			{ID: staffSubject, Email: "carmen@libox.test", SecondFactor: true},
 		},
 		Password: testPassword, Code: testCode, Issuer: testIssuer, Now: now,
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	w.provider = httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		if status := w.interrupt.Load(); status != 0 {
 			rw.WriteHeader(int(status))
