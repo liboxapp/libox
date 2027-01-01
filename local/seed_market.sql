@@ -57,9 +57,11 @@ INSERT INTO market_legal_requirements (id, market_code, requirement_key, gate_sc
 INSERT INTO collection_models (market_code, model, merchant_of_record, reason, impact_if_changed)
   VALUES ('PE', 'LIBOX_MERCHANT', 'LIBOX', 'La cuenta recaudadora es de LIBOX en el entorno local', 'Cambiaría la retención y la liquidación');
 INSERT INTO fee_schedules (market_code, level, fee_bp, threshold_from, currency, active) VALUES ('PE', 'E0', 2000, 0, 'PEN', true);
+-- From the month of Lima, which is the day the market opens with: on its last evening it is already the next one in UTC.
 INSERT INTO accounting_periods (market_code, period_start, period_end, status)
   SELECT 'PE', d::date, (d + interval '1 month - 1 day')::date, 'OPEN'
-    FROM generate_series(date_trunc('month', CURRENT_DATE), date_trunc('month', CURRENT_DATE) + interval '1 month', interval '1 month') d;
+    FROM date_trunc('month', market_calendar_day('America/Lima')) AS this_month,
+         generate_series(this_month, this_month + interval '1 month', interval '1 month') d;
 INSERT INTO market_prize_categories (market_code, category, enabled, delivery_sla_days, business_days) VALUES ('PE', 'P_A', true, 7, false);
 INSERT INTO sla_definitions (market_code, sla_kind, scope_key, days, business_days) VALUES
   ('PE', 'CLAIM', 'VALUE_LE_3000', 7, false), ('PE', 'CLAIM', 'VALUE_3001_10000', 15, false), ('PE', 'CLAIM', 'VALUE_GT_10000', 30, false),
