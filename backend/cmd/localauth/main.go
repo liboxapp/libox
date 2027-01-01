@@ -20,12 +20,16 @@ func main() {
 	for _, person := range config.Fixtures.People {
 		accounts = append(accounts, localauth.Account{ID: person.ID, Email: person.Email, SecondFactor: person.Subrole != nil})
 	}
+	handler, err := localauth.New(localauth.Options{
+		Accounts: accounts, Issuer: localenv.AuthIssuer,
+		Password: config.Fixtures.TestPassword, Code: config.Fixtures.TestCode,
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
 	server := &http.Server{
-		Addr: config.Addr,
-		Handler: localauth.New(localauth.Options{
-			Accounts: accounts, Issuer: localenv.AuthIssuer,
-			Password: config.Fixtures.TestPassword, Code: config.Fixtures.TestCode,
-		}),
+		Addr:              config.Addr,
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      10 * time.Second,

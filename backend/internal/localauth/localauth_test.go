@@ -33,13 +33,17 @@ type api struct {
 func newAPI(t *testing.T) *api {
 	t.Helper()
 	time := &clock{now: time.Date(2026, 12, 30, 15, 0, 0, 0, time.UTC)}
-	return &api{t: t, clock: time, handler: New(Options{
+	handler, err := New(Options{
 		Accounts: []Account{
 			{ID: ownerID, Email: "rosa@libox.test"},
 			{ID: staffID, Email: "carmen@libox.test", SecondFactor: true},
 		},
 		Password: password, Code: code, Issuer: issuer, Now: time.Now,
-	})}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &api{t: t, clock: time, handler: handler}
 }
 
 type answer struct {

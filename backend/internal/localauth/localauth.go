@@ -1,6 +1,6 @@
 // Package localauth stands in for Supabase Auth on a developer's machine: the few routes that Libox
-// uses, with the same shapes and error codes, over fictitious people who share one password. It
-// keeps everything in memory. The service itself never imports it.
+// uses, with the same shapes and error codes, over fictitious people who share one password and those
+// who create an account. The sessions are only in memory. The service itself never imports it.
 package localauth
 
 import (
@@ -36,13 +36,18 @@ type Account struct {
 	SecondFactor bool
 }
 
-// Options is what the provider starts with. Everybody shares the password and the code.
+// Options is what the provider starts with. The accounts of the seed share the password, and
+// everybody the code.
 type Options struct {
 	Accounts []Account
 	Password string
 	Code     string
 	Issuer   string
 	Now      func() time.Time
+	// ServiceKey is what the service shows to create and delete accounts. Without it, nobody can.
+	ServiceKey string
+	// Store keeps the accounts that people create. Without it they last as long as the program.
+	Store Store
 }
 
 type session struct {
@@ -69,19 +74,31 @@ type provider struct {
 	mu       sync.Mutex
 	sessions map[string]*session
 	tokens   map[string]*refreshToken
+	accounts map[string]Registered // by id
 }
 
-// New builds the handler, with a signing key of its own that lasts as long as it does.
-func New(options Options) http.Handler {
+// New builds the handler, with a signing key of its own that lasts as long as it does. It fails if the
+// store does not give its accounts.
+func New(options Options) (http.Handler, error) {
 	if options.Now == nil {
 		options.Now = time.Now
+	}
+	if options.Store == nil {
+		options.Store = nowhere{}
+	}
+	kept, err := options.Store.Load()
+	if err != nil {
+		return nil, fmt.Errorf("the accounts that people created: %w", err)
 	}
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		panic(err) // the system has no randomness
 	}
 	p := &provider{options: options, key: key, keyID: newID(), started: options.Now(),
-		sessions: map[string]*session{}, tokens: map[string]*refreshToken{}}
+		sessions: map[string]*session{}, tokens: map[string]*refreshToken{}, accounts: map[string]Registered{}}
+	for _, account := range kept {
+		p.accounts[account.ID] = account
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /auth/v1/.well-known/jwks.json", p.publishKey)
 	mux.HandleFunc("POST /auth/v1/token", p.grant)
@@ -89,6 +106,10 @@ func New(options Options) http.Handler {
 	mux.HandleFunc("POST /auth/v1/factors/{id}/challenge", p.withSession(p.challenge))
 	mux.HandleFunc("POST /auth/v1/factors/{id}/verify", p.withSession(p.verify))
 	mux.HandleFunc("POST /auth/v1/logout", p.withSession(p.signOut))
+	mux.HandleFunc("POST /auth/v1/admin/users", p.asService(p.createUser))
+	mux.HandleFunc("DELETE /auth/v1/admin/users/{id}", p.asService(p.deleteUser))
+	mux.HandleFunc("POST /auth/v1/resend", p.resend)
+	mux.HandleFunc("POST /auth/v1/verify", p.confirm)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// A page of another site can point its own name at this machine. Its Host gives it away.
 		if !localenv.IsLoopbackHost((&url.URL{Host: r.Host}).Hostname()) {
@@ -99,7 +120,7 @@ func New(options Options) http.Handler {
 		p.mu.Lock()
 		defer p.mu.Unlock()
 		mux.ServeHTTP(w, r)
-	})
+	}), nil
 }
 
 // --- routes -----------------------------------------------------------------------------
@@ -140,13 +161,25 @@ func (p *provider) signIn(w http.ResponseWriter, email, password string) {
 		if account.Email != email || password != p.options.Password {
 			continue
 		}
-		opened := &session{id: newID(), account: account, aal: "aal1"}
-		p.sessions[opened.id] = opened
-		p.rotate(opened)
-		p.writeGrant(w, opened)
+		p.open(w, account)
 		return
 	}
-	fail(w, http.StatusBadRequest, "invalid_credentials")
+	registered := p.registered(email)
+	switch {
+	case registered == nil || !registered.hasPassword(password):
+		fail(w, http.StatusBadRequest, "invalid_credentials")
+	case registered.ConfirmedAt.IsZero():
+		fail(w, http.StatusBadRequest, "email_not_confirmed") // only who knows the password gets here
+	default:
+		p.open(w, Account{ID: registered.ID, Email: registered.Email})
+	}
+}
+
+func (p *provider) open(w http.ResponseWriter, account Account) {
+	opened := &session{id: newID(), account: account, aal: "aal1"}
+	p.sessions[opened.id] = opened
+	p.rotate(opened)
+	p.writeGrant(w, opened)
 }
 
 // renew has the two exceptions of Supabase Auth: a token is good again for ten seconds, and the one
