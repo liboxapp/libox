@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { notFound } from 'next/navigation';
 import type { Failure, Result } from '@/lib/organizers/api';
 import { actingPerson, SECTION_PATH, text } from '@/lib/organizers/local';
+import { priceProblems, refusedField, summaryOf, termsProblems, valueProblems, type Problems } from '@/lib/organizers/problems';
 import { centsOf, solesOf } from '@/lib/organizers/raffle-draft';
 import {
   acceptDocument,
@@ -74,6 +75,10 @@ const evidenceOf = ({ version_id, body_hash }: { version_id: string; body_hash: 
 });
 
 const unsent = (message: string, code?: string) => ({ ok: false, message, code, fate: 'unsent' }) as const;
+const wrong = (problems: Problems, several?: string) => {
+  const isAlone = Object.keys(problems).length === 1;
+  return { ...unsent((!isAlone && several) || summaryOf(problems)), problems };
+};
 
 /** A failure of the service comes out as it is, for the raffle to be read before saying anything. */
 type Taken = StepResult | Failure;
@@ -85,10 +90,14 @@ async function send(call: Promise<Result<unknown>>, message: string): Promise<Ta
 }
 
 const addPrice: Take = async (caller, raffle, formData) => {
-  const cents = centsOf(text(formData, 'price'));
-  if (cents === null) {
-    return unsent('Revisa el precio. Escribe el importe en soles, con punto para los céntimos: 1250.50.');
-  }
+  const typed = {
+    source_name: text(formData, 'source_name'),
+    source_url: text(formData, 'source_url'),
+    price: text(formData, 'price'),
+    captured_on: text(formData, 'captured_on'),
+  };
+  const problems = priceProblems(typed, new Date());
+  if (problems) return wrong(problems);
   let valuation = raffle.valuation?.valuation_id;
   if (!valuation) {
     const opened = await openValuation(caller, raffle.prize.prize_id);
@@ -97,10 +106,8 @@ const addPrice: Take = async (caller, raffle, formData) => {
     valuation = opened.data.valuation_id;
   }
   const added = addReference(caller, valuation, {
-    source_name: text(formData, 'source_name'),
-    source_url: text(formData, 'source_url'),
-    price: { amount: cents, currency: 'PEN' },
-    captured_on: text(formData, 'captured_on'),
+    ...typed,
+    price: { amount: centsOf(typed.price)!, currency: 'PEN' },
   });
   return send(added, 'Precio añadido.');
 };
@@ -108,10 +115,9 @@ const addPrice: Take = async (caller, raffle, formData) => {
 const decide: Take = async (caller, { valuation, prize: { declared_value: declared } }, formData) => {
   if (!valuation) notFound();
   const typed = text(formData, 'approved_value');
-  const cents = centsOf(typed);
-  if (cents === null) {
-    return unsent('Revisa el valor. Escribe el importe en soles, con punto para los céntimos: 1250.50.');
-  }
+  const problems = valueProblems(typed, text(formData, 'reason'));
+  if (problems) return wrong(problems);
+  const cents = centsOf(typed)!;
   // What is confirmed is an amount, and not any lower one.
   if (BigInt(cents) < BigInt(declared.amount) && text(formData, 'confirm_lower') !== typed) {
     return unsent(
@@ -147,11 +153,13 @@ async function whyNotWithTheseTerms(caller: Caller, { raffle_id, terms }: Raffle
 const STEPS: Record<RaffleStep, Take> = {
   async terms(caller, raffle, formData) {
     const content = termsOf(text(formData, 'content'));
+    const problems = termsProblems(content);
+    if (problems) return wrong(problems);
     const problem = await whyNotWithTheseTerms(caller, raffle, 'las tuyas no se guardaron', content);
     return problem ?? send(sendTerms(caller, raffle.raffle_id, content, TERMS_TEMPLATE), 'Guardaste las bases.');
   },
   async affidavit(caller, { client_id, raffle_id }, formData) {
-    if (!formData.has('accepted')) return unsent(TICK_THE_BOX);
+    if (!formData.has('accepted')) return wrong({ accepted: TICK_THE_BOX });
     const missing = await fetchMissing('PUBLISH_RAFFLE', raffle_id);
     if (!missing.ok) return missing;
     const affidavit = missing.data.find(({ document_code }) => document_code === TITLE_AFFIDAVIT);
@@ -187,11 +195,11 @@ async function afterFailure(step: RaffleStep, raffle: Raffle, failure: Failure, 
   const now = await fetchRaffle(raffle.raffle_id);
   if (!now.ok) {
     // Reading the page again would take away what was typed.
-    return isLost ? { ok: false, code, message: MAYBE_DONE, fate: 'lost' } : { ok: false, code, message };
+    return isLost ? { ok: false, code, message: MAYBE_DONE, fate: 'lost' } : { ok: false, code, message, problems: refusedField(failure, formData) };
   }
   readAgain();
   if (isDone(step, now.data, Object.fromEntries(formData) as Sent)) return { ok: true, message: ALREADY_DONE };
-  if (!isLost) return { ok: false, code, message };
+  if (!isLost) return { ok: false, code, message, problems: refusedField(failure, formData) };
   // It may still be on its way: something else sent now could be written over.
   return { ok: false, code, message: 'Algo falló, y el paso todavía no consta como hecho. Vuelve a enviarlo tal como estaba.' };
 }
@@ -227,8 +235,9 @@ async function ordersAfter(raffle: string): Promise<Order[] | null> {
 const PURCHASE_STEPS: Record<PurchaseStep, Buy> = {
   async documents({ documents = [] }, formData) {
     const missing = documents.filter(canAccept);
-    if (!missing.every(({ version_id }) => formData.has(version_id))) {
-      return unsent(missing.length === 1 ? TICK_THE_BOX : 'Marca todas las casillas para aceptarlos.');
+    const unticked = missing.filter(({ version_id }) => !formData.has(version_id));
+    if (unticked.length > 0) {
+      return wrong(Object.fromEntries(unticked.map(({ version_id }) => [version_id, TICK_THE_BOX])), 'Marca todas las casillas para aceptarlos.');
     }
     for (const document of missing) {
       const result = await acceptDocument({}, evidenceOf(document));
@@ -242,12 +251,12 @@ const PURCHASE_STEPS: Record<PurchaseStep, Buy> = {
     return { ok: true, message: missing.length === 1 ? 'Aceptaste el documento.' : 'Aceptaste los documentos.' };
   },
 
-  async reserve({ raffle_id, attempt }) {
+  async reserve({ raffle_id, attempt }, formData) {
     if (!attempt) notFound();
     const { key, trace, quantity } = attempt;
     const isMine = ({ order_trace_id }: Order) => order_trace_id === trace;
     if (!isQuantity(quantity)) {
-      return unsent('Escribe cuántos boletos quieres, con un número entero.');
+      return wrong({ quantity: 'Escribe cuántos boletos quieres, con un número entero.' });
     }
     // The database takes two purchases of a person at once. A page that is not up to date would make the second unwanted.
     const before = await fetchOrders(raffle_id);
@@ -266,7 +275,7 @@ const PURCHASE_STEPS: Record<PurchaseStep, Buy> = {
     const result = await createOrder({ trace }, key, raffle_id, Number(quantity));
     if (result.ok || !maybeDone(result)) {
       readAgain();
-      return result.ok ? { ok: true, message: RESERVED } : { ok: false, code: result.code, message: result.message };
+      return result.ok ? { ok: true, message: RESERVED } : { ok: false, code: result.code, message: result.message, problems: refusedField(result, formData) };
     }
     const made = (await ordersAfter(raffle_id))?.find(isMine);
     if (made) return reserved(made);

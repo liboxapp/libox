@@ -129,6 +129,7 @@ export function PurchasePath({ raffle, person, orders, documents, now }: Props) 
     },
     sending: pending,
     blocked: pending,
+    answer: answer?.step === step ? answer : null,
   });
   const said = (step: PurchaseStep) => <AnswerTo answer={answer} steps={[step]} />;
 
@@ -229,7 +230,7 @@ export function PurchasePath({ raffle, person, orders, documents, now }: Props) 
     <StepForm
       {...form('reserve')}
       name="Boletos"
-      hint={`Cada boleto cuesta ${solesOf(raffle.ticket_price)}.${closing ? ` ${closing} el ${limaDateTime(raffle.ends_at)}.` : ''}`}
+      hint={`Cada boleto cuesta ${solesOf(raffle.ticket_price)}.${closing ? ` ${closing} el ${limaDateTime(raffle.ends_at)}.` : ''} Al reservarlos se guardan para ti un tiempo corto: al pagar verás hasta qué hora.`}
       submit={isLost ? 'Enviar la misma compra' : 'Reservar boletos'}
     >
       {isLost ? (

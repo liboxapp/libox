@@ -84,6 +84,8 @@ export function RafflePath({ raffle, person, affidavit }: Props) {
   const answer = isKnown ? { ...answered, ok: true, message: ALREADY_DONE } : answered;
   /** The page is showing the terms that are saved, next to what is typed. */
   const isTold = answer?.code === 'TERMS_CHANGED';
+  /** The form of the terms, which is under its answer when they are being changed, says it in its field. */
+  const isInTerms = answer?.step === 'terms' && answer.problems !== undefined;
 
   const stage = currentStep(raffle);
   const stop = deadEnd(raffle);
@@ -101,6 +103,7 @@ export function RafflePath({ raffle, person, affidavit }: Props) {
     },
     sending: pending,
     blocked: pending,
+    answer: answer?.step === step ? answer : null,
   });
   const said = (...steps: string[]) => <AnswerTo answer={answer} steps={steps} />;
   const typedIn = (step: RaffleStep, field: string) => (answer?.step === step && !answer.ok ? answer.fields?.[field] : undefined);
@@ -271,7 +274,7 @@ export function RafflePath({ raffle, person, affidavit }: Props) {
 
   const path = rafflePath(raffle);
   const contentOf = (step: RafflePathId, isCurrent: boolean): ReactNode => {
-    if (!isCurrent) return <>{said(...ANSWERS[step])}{done[step]}</>;
+    if (!isCurrent) return <>{!isInTerms && said(...ANSWERS[step])}{done[step]}</>;
     if (stop) return <Notice>{stop}</Notice>;
     if (step === 'affidavit') return isOwner ? forms.affidavit() : <OwnersTurn of="sorteo" />;
     if (isMine && stage) {
@@ -296,7 +299,7 @@ export function RafflePath({ raffle, person, affidavit }: Props) {
   );
 }
 
-type FormProps = Pick<Parameters<typeof StepForm>[0], 'send' | 'sending' | 'blocked' | 'children'>;
+type FormProps = Pick<Parameters<typeof StepForm>[0], 'send' | 'sending' | 'blocked' | 'answer' | 'children'>;
 
 type TermsFormProps = FormProps & { submit: string; defaultValue?: string; onType: (content: string) => void };
 

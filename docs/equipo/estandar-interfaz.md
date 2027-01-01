@@ -41,6 +41,14 @@ Si una norma de aquí choca con L4, gana L4. Los choques conocidos están resuel
 - **La barra de desplazamiento es la del sistema.** Se le puede dar color con los tokens y se le reserva
   sitio para que la página no salte. No se sustituye por una propia ni se oculta si hay más contenido.
 
+## Formularios
+
+- **Cada error, debajo de su campo, y todos a la vez.** Dice qué hacer, no que el dato es «inválido». Lo
+  calcula `src/lib/organizers/problems.ts` antes de llamar al servicio, que vuelve a comprobarlo y manda.
+- **Un solo aviso que se lee en voz alta.** Con un error, el del campo. Con varios, el que está junto al
+  botón, que dice cuántos hay. El cursor va al primer campo por corregir y nada de lo escrito se pierde.
+- **Lo que no se podrá cambiar se dice antes de enviarlo,** al lado del botón.
+
 ## Textos y datos
 
 - **Fechas, importes y cantidades se escriben de una sola forma.** Salen de una función compartida de

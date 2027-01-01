@@ -1,12 +1,14 @@
 'use client';
 
-import { useId } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { registerIdentityResult, signUp, type IdentityState, type SignUpState } from '@/app/organizadores/actions';
 import { cn } from '@/lib/utils';
-import { controlClass, Field, Notice, SubmitButton, Unwrapped } from './form-parts';
+import { controlClass, Field, FormAnswer, Notice, SubmitButton, Unwrapped, useControl, WithProblems } from './form-parts';
 import { typedIn, useSentAction } from './sent-action';
 import { ShownActorField } from './shown-actor';
+
+const IDENTITY_HINT = 'Aquí no hay un proveedor de identidad: tú eliges el resultado.';
+const NAME_HINT = 'Lo verá todo el mundo junto a los sorteos del organizador.';
 
 const formClass = 'grid gap-5 rounded-lg bg-card p-5 shadow-decision sm:p-6';
 
@@ -47,61 +49,63 @@ export function IdentityForm({
   action: (formData: FormData) => void;
   turn: number;
 }) {
-  const id = useId();
   return (
-    <form action={action} className={formClass}>
+    <form action={action} noValidate className={formClass}>
       <ShownActorField />
-      <Field
-        id={id}
-        label="Resultado de la verificación"
-        hint="Aquí no hay un proveedor de identidad: tú eliges el resultado."
-      >
-        <Unwrapped>
-          <select
-            id={id}
-            name="result"
-            // React resets the form after sending it, and a select would go back to its first default.
-            key={state?.result}
-            defaultValue={state?.result ?? ''}
-            aria-describedby={`${id}-hint`}
-            className={cn(controlClass, 'appearance-none pr-10')}
-          >
-            <option value="">Elige un resultado</option>
-            <option value="PASS">Pasa</option>
-            <option value="FAIL">No pasa</option>
-          </select>
-          <ChevronDown
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground"
-          />
-        </Unwrapped>
-      </Field>
-      {state && !state.ok && <Notice key={turn}>{state.message}</Notice>}
+      <WithProblems problems={state?.problems} turn={turn}>
+        <ResultField chosen={state?.result} />
+        {state && !state.ok && <FormAnswer>{state.message}</FormAnswer>}
+      </WithProblems>
       <SubmitButton>Registrar verificación</SubmitButton>
     </form>
   );
 }
 
+function ResultField({ chosen }: { chosen?: string }) {
+  const control = useControl('result', IDENTITY_HINT);
+  return (
+    <Field id={control.id} name="result" label="Resultado de la verificación" hint={IDENTITY_HINT}>
+      <Unwrapped>
+        <select
+          {...control}
+          // React resets the form after sending it, and a select would go back to its first default.
+          key={chosen}
+          defaultValue={chosen ?? ''}
+          className={cn(controlClass, 'appearance-none pr-10')}
+        >
+          <option value="">Elige un resultado</option>
+          <option value="PASS">Pasa</option>
+          <option value="FAIL">No pasa</option>
+        </select>
+        <ChevronDown
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground"
+        />
+      </Unwrapped>
+    </Field>
+  );
+}
+
 function SignUpForm({ identity }: { identity: IdentityState }) {
-  const id = useId();
   const [state, action, , turn] = useSentAction(signUp, lostSignUp);
   return (
-    <form action={action} className={formClass}>
+    <form action={action} noValidate className={formClass}>
       <ShownActorField />
       {identity?.ok && <Notice ok>{identity.message}</Notice>}
-      <Field id={id} label="Nombre comercial" hint="Lo verá todo el mundo junto a los sorteos del organizador.">
-        <input
-          id={id}
-          name="display_name"
-          type="text"
-          autoComplete="organization"
-          defaultValue={state?.displayName}
-          aria-describedby={`${id}-hint`}
-          className={controlClass}
-        />
-      </Field>
-      {state && <Notice key={turn}>{state.message}</Notice>}
+      <WithProblems problems={state?.problems} turn={turn}>
+        <NameField defaultValue={state?.displayName} />
+        {state && <FormAnswer>{state.message}</FormAnswer>}
+      </WithProblems>
       <SubmitButton>Dar de alta</SubmitButton>
     </form>
+  );
+}
+
+function NameField({ defaultValue }: { defaultValue?: string }) {
+  const control = useControl('display_name', NAME_HINT);
+  return (
+    <Field id={control.id} name="display_name" label="Nombre comercial" hint={NAME_HINT}>
+      <input {...control} type="text" autoComplete="organization" defaultValue={defaultValue} className={controlClass} />
+    </Field>
   );
 }
