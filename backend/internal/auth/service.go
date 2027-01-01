@@ -203,10 +203,14 @@ func (s *Service) granted(ctx context.Context) func(pair, error) (Grant, error) 
 
 // endAtProvider ends the session there. The request may be gone by now, and it is ended anyway.
 func (s *Service) endAtProvider(ctx context.Context, trace, access string) {
+	endAtProvider(ctx, &s.provider, s.logger, trace, access)
+}
+
+func endAtProvider(ctx context.Context, p *provider, logger *slog.Logger, trace, access string) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanupTimeout)
 	defer cancel()
-	if err := s.provider.signOut(ctx, access); err != nil {
-		s.logger.Warn("the provider did not end the session", "trace_id", trace, "cause", err.Error())
+	if err := p.signOut(ctx, access); err != nil {
+		logger.Warn("the provider did not end the session", "trace_id", trace, "cause", err.Error())
 	}
 }
 

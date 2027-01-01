@@ -107,6 +107,7 @@ func New(options Options) (http.Handler, error) {
 	mux.HandleFunc("POST /auth/v1/factors/{id}/verify", p.withSession(p.verify))
 	mux.HandleFunc("POST /auth/v1/logout", p.withSession(p.signOut))
 	mux.HandleFunc("POST /auth/v1/admin/users", p.asService(p.createUser))
+	mux.HandleFunc("GET /auth/v1/admin/users/{id}", p.asService(p.getUser))
 	mux.HandleFunc("DELETE /auth/v1/admin/users/{id}", p.asService(p.deleteUser))
 	mux.HandleFunc("POST /auth/v1/resend", p.resend)
 	mux.HandleFunc("POST /auth/v1/verify", p.confirm)

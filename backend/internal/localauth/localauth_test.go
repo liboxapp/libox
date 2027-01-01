@@ -54,6 +54,7 @@ type answer struct {
 	ExpiresIn    int    `json:"expires_in"`
 	ErrorCode    string `json:"error_code"`
 	ID           string `json:"id"`
+	ConfirmedAt  string `json:"email_confirmed_at"`
 	Factors      []struct {
 		ID     string `json:"id"`
 		Type   string `json:"factor_type"`
