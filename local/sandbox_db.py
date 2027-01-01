@@ -345,8 +345,8 @@ def main():
         local.start_database()
         address = load(local, target)
         if address:
-            print("\n  Listo. La conexión está en el portapapeles y en ningún otro sitio.\n"
-                  "  Pégala en Render, en LIBOX_DATABASE_URL, y copia después otra cosa para que no se quede ahí.\n")
+            print("\n  Listo. La conexión está en el portapapeles y en ningún otro sitio: si copias otra cosa, se pierde.\n"
+                  "  Pégala ya en Render, en LIBOX_DATABASE_URL, y copia después otra cosa para que no se quede ahí.\n")
         else:
             print("\n  Listo. En Render no hay que cambiar nada, si la conexión que tiene es la de este proyecto.\n")
     except (KeyboardInterrupt, EOFError):

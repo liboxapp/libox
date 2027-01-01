@@ -87,9 +87,10 @@ dueño sin superusuario, solo conexiones cifradas y 60 como máximo.
 - La memoria se queda en unos 400 MB tras 11.344 visitas seguidas.
 - Copiar la base tarda unos 10 segundos con la distancia de Lima a Virginia, y ocupa unos 40 de los 500 MB.
 
-**Sin comprobar**, porque pide las cuentas de Diego: los paneles de Render y Supabase, y si el *pooler* de Supabase
-admite el usuario propio de la aplicación. Su documentación dice que sí, y hay quien cuenta que no le
-funcionó. `make sandbox-db` lo prueba antes de darse por bueno.
+**Contra el proyecto real de Supabase**, el 31/12: la base se copia en 9 segundos, y el *pooler* admite el usuario propio
+de la aplicación, que era lo más dudoso. `make sandbox-db` lo prueba cada vez antes de darse por bueno.
+
+**Sin comprobar todavía:** el servicio en Render.
 
 ## Límites
 

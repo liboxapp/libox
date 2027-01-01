@@ -33,9 +33,11 @@ En Render, no añadas una tarjeta: sin ella, al agotar lo gratuito el servicio s
    Te pide la dirección del proyecto, que está en Supabase: botón *Connect*, pestaña *Direct*, opción *Session pooler*.
    Después, la contraseña de la base. No las muestra ni las guarda. Al acabar deja en el portapapeles la conexión del
    servicio.
-3. **En Render, crea el servicio.** *New > Blueprint*, conecta `liboxapp/libox` y pega la conexión donde pide
-   `LIBOX_DATABASE_URL`. Pulsa *Deploy Blueprint* y espera a que compile. Copia después cualquier otra cosa, para que
-   la conexión no se quede en el portapapeles.
+3. **En Render, crea el servicio.** *New > Blueprint*, pulsa *Connect* junto a `liboxapp/libox`, ponle un nombre y deja
+   la rama `main`. Pega la conexión donde pide `LIBOX_DATABASE_URL`, pulsa *Deploy Blueprint* y espera a que compile.
+   - Si copiaste otra cosa antes de pegarla, la conexión se perdió: no se guarda en ningún otro sitio. Repite
+     `make sandbox-db`, escribe «reemplazar» y contesta «no», y te da otra.
+   - Después de pegarla, copia cualquier otra cosa para que no se quede en el portapapeles.
 4. **Entra.** La dirección está en la página del servicio, y la clave, en *Environment*, como `LIBOX_SANDBOX_PASSWORD`.
    Cuando el navegador pida usuario y contraseña, pon cualquier usuario y esa clave. Dentro, el recorrido es
    [el mismo que en local](mvp1-local.md#verlo).
@@ -77,7 +79,7 @@ El registro del servicio está en Render, en *Logs*.
 | El servicio no arranca y dice qué variable falta o no sirve | Corrígela en *Environment* |
 | `make sandbox-db` dice que Supabase no acepta la contraseña | Es la de la base, no la de tu cuenta. Si no la tienes, pulsa *Reset database password* en *Connect*, junto a la dirección, y copia la dirección otra vez: ya lleva la nueva, y la orden no te la pide |
 | `make sandbox-db` dice que la copia se quedó a medias | Repítela: empieza de nuevo sin preguntar, y la conexión que da es otra. Pégala en Render |
-| `make sandbox-db` dice que la base se copió, pero la aplicación no entra | La conexión nueva ya está en el portapapeles. Pégala en Render y mira el registro a los cinco minutos: Supabase tarda en aprender una contraseña. Si sigue sin entrar, es que no admite el usuario propio de la aplicación, y eso pide cambiar el código |
+| `make sandbox-db` dice que la base se copió, pero la aplicación no entra | La conexión nueva ya está en el portapapeles. Pégala en Render y mira el registro a los cinco minutos: Supabase tarda en aprender una contraseña |
 | `make sandbox-db` se niega porque el proyecto tiene cosas que no puso, o por *Enable RLS on new tables automatically* | Usa un proyecto vacío, creado como en el paso 1 |
 
 ## Quitarlo
