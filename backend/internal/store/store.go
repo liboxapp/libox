@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -93,12 +94,16 @@ func HasCode(err error, code string) bool {
 	return errors.As(err, &rejection) && rejection.Code == code
 }
 
-// IsLost reports whether err leaves in doubt if the database did what it was asked. Any error that
-// PostgreSQL itself gives, with a code of ours or without it, means that it did nothing.
+// IsLost reports whether err leaves in doubt if the database did what it was asked. An error that
+// PostgreSQL itself gives, with a code of ours or without it, means that it did nothing. Those of the
+// classes 08 and XX may come from a pooler that lost it, which does not know either.
 func IsLost(err error) bool {
 	var rejection *Error
+	if err == nil || errors.As(err, &rejection) {
+		return false
+	}
 	var raised *pgconn.PgError
-	return err != nil && !errors.As(err, &rejection) && !errors.As(err, &raised)
+	return !errors.As(err, &raised) || strings.HasPrefix(raised.Code, "08") || strings.HasPrefix(raised.Code, "XX")
 }
 
 // OrNotFound translates a query that found no row.

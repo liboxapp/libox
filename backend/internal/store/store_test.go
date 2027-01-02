@@ -168,6 +168,8 @@ func TestOnlyWhatTheDatabaseDidNotAnswerIsLost(t *testing.T) {
 		{nil, false},
 		{&Error{Code: "ERR_OPER_STATE"}, false},
 		{fmt.Errorf("complete: %w", &pgconn.PgError{Code: "23514"}), false},
+		{fmt.Errorf("complete: %w", &pgconn.PgError{Code: "08006"}), true},
+		{&pgconn.PgError{Code: "XX000"}, true},
 		{io.ErrUnexpectedEOF, true},
 		{fmt.Errorf("complete: %w", context.DeadlineExceeded), true},
 	} {
