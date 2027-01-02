@@ -13,7 +13,7 @@ MVP1 funciona con datos ficticios, en tu máquina ([cómo probarlo](mvp1-local.m
 
 | Qué falta | Qué necesita | De quién depende |
 |---|---|---|
-| **Identidad de una cuenta nueva.** Quien crea su cuenta entra, pero no puede verificar su identidad, así que no compra ni da de alta un organizador: la base no deja al servicio anotar su documento. Las de la semilla ya lo traen | Una operación que lo anote | Diego: base |
+| **Identidad de una cuenta nueva.** Quien crea su cuenta entra, pero no puede verificar su identidad, así que no compra ni da de alta un organizador: la base no deja al servicio anotar su documento. Las de la semilla ya lo traen (BUG-044) | Una operación que lo anote y suba el nivel de la cuenta | Diego: base |
 | **Compras a medias.** El personal no tiene una lista de las de todos los sorteos | Quién la mira y una consulta nueva | Diego |
 | **Sorteos que no salen de la cola.** Los que valen algo muy distinto de los precios encontrados se quedan en valoración, entre los primeros. También los de más de S/ 1.000, que la web ya no deja crear y el servicio sí | Una operación que los saque de ahí | Diego: base |
 | **Nombre legal del organizador.** El alta solo pide el comercial, que es el público. Como el legal no puede quedar vacío, recibe el mismo texto, y la base lo fija al presentar el expediente | Pedirlo en el alta, o antes de presentar el expediente | Diego |
