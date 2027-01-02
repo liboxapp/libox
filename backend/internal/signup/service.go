@@ -131,7 +131,7 @@ func (s *Service) Register(ctx context.Context, trace string, in Input) (string,
 		s.after(ctx, trace, func(ctx context.Context) { s.finish(ctx, trace, subject, started, p) })
 	case None:
 	case RateLimited:
-		return "", &store.Error{Code: auth.CodeRateLimited}
+		return "", &TooSoon{started.RetryAfter}
 	default:
 		return "", unexpected(started.State)
 	}
@@ -241,20 +241,17 @@ func (s *Service) finish(ctx context.Context, trace, subject string, started Sta
 		s.undo(ctx, trace, attempt, subject)
 		return
 	}
-	state, err := s.store.ProviderCreated(ctx, attempt)
+	state, err := insist(func() (State, error) { return s.store.ProviderCreated(ctx, attempt) })
 	if err != nil || state != OK {
 		failed("note the identity", cmp.Or(err, unexpected(state)))
-		if state != Completed { // or else it is the identity of an account
+		if !store.IsLost(err) && state != Completed { // or else it may be the identity of an account
 			s.undo(ctx, trace, attempt, subject)
 		}
 		return
 	}
-	state, err = s.store.Complete(ctx, trace, completion)
-	if isLost(err) {
-		state, err = s.store.Complete(ctx, trace, completion)
-	}
+	state, err = insist(func() (State, error) { return s.store.Complete(ctx, trace, completion) })
 	// The account may be there, or is, and without its identity nobody could confirm it.
-	if isLost(err) || store.HasCode(err, codeOtherAccount) {
+	if store.IsLost(err) || store.HasCode(err, codeOtherAccount) {
 		failed("complete", err)
 		return
 	}
@@ -268,10 +265,13 @@ func (s *Service) finish(ctx context.Context, trace, subject string, started Sta
 	}
 }
 
-// isLost tells a failure that leaves in doubt whether the database did it from a rejection.
-func isLost(err error) bool {
-	var rejection *store.Error
-	return err != nil && !errors.As(err, &rejection)
+// insist asks again, once, when the answer is lost. Only for a step that can be repeated.
+func insist(ask func() (State, error)) (State, error) {
+	state, err := ask()
+	if store.IsLost(err) {
+		return ask()
+	}
+	return state, err
 }
 
 func unexpected(state State) error { return fmt.Errorf("the database answered %q", state) }
@@ -350,7 +350,7 @@ func (s *Service) Confirm(ctx context.Context, trace, challengeID, code string) 
 			return err
 		}
 	}
-	state, err := s.store.Confirm(ctx, trace, challengeID)
+	state, err := insist(func() (State, error) { return s.store.Confirm(ctx, trace, challengeID) })
 	if err != nil {
 		return err
 	}
@@ -383,7 +383,7 @@ func (s *Service) Resend(ctx context.Context, trace, challengeID string) error {
 		})
 	case None, NotFound:
 	case RateLimited:
-		return &store.Error{Code: auth.CodeRateLimited}
+		return &TooSoon{use.RetryAfter}
 	default:
 		return unexpected(use.State)
 	}

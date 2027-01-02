@@ -233,6 +233,26 @@ func TestTheRefusalsOfASignUp(t *testing.T) {
 	assertError(t, response, http.StatusServiceUnavailable, "ERR_LEGAL_NO_EFFECTIVE_VERSION")
 }
 
+func TestWhoAsksTooSoonIsToldHowLongToWait(t *testing.T) {
+	for _, test := range []struct {
+		after           time.Duration
+		header, message string
+	}{
+		{time.Second, "1", "Espera un minuto e inténtalo otra vez."},
+		{60 * time.Second, "60", "Espera un minuto e inténtalo otra vez."},
+		{61 * time.Second, "61", "Espera 2 minutos e inténtalo otra vez."},
+		{time.Hour, "3600", "Espera 60 minutos e inténtalo otra vez."},
+	} {
+		for path, body := range map[string]string{registerPath: registerJSON, resendPath: resendJSON} {
+			response, _, _ := signUpAnswer(t, func(f *fakeSignUp) { f.err = &signup.TooSoon{After: test.after} }, "POST", path, body)
+			message := assertError(t, response, http.StatusTooManyRequests, "ERR_AUTH_RATE_LIMITED")
+			if header := response.Header().Get("Retry-After"); header != test.header || message != test.message {
+				t.Errorf("%s after %s: Retry-After %q, %q", path, test.after, header, message)
+			}
+		}
+	}
+}
+
 // Of any other failure the visitor learns nothing.
 func TestADefectOfASignUpIsNotExplained(t *testing.T) {
 	for _, failure := range []error{errors.New("the connection was lost"), pii.ErrUnreadable} {

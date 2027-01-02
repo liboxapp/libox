@@ -267,15 +267,8 @@ describe('asking for another code', () => {
     expect(sentTo('/auth/resend-contact')?.body).toEqual({ challenge_id: CHALLENGE });
   });
 
-  it('says how long to wait', async () => {
-    refusal(429, 'ERR_AUTH_RATE_LIMITED');
-    expect(await sendAnotherCode(null, form({}))).toEqual({
-      ok: false, message: 'Espera un minuto antes de pedir otro código. Se pueden pedir 5 por hora.',
-    });
-  });
-
-  it('says what the service says of anything else', async () => {
-    refusal(503, 'ERR_AUTH_UNAVAILABLE');
+  it.each([[429, 'ERR_AUTH_RATE_LIMITED'], [503, 'ERR_AUTH_UNAVAILABLE']])('says what the service says with a %i', async (status, code) => {
+    refusal(status, code);
     expect(await sendAnotherCode(null, form({}))).toEqual({ ok: false, message: 'Lo que dice el servicio.' });
   });
 });

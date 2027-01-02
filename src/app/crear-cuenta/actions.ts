@@ -7,7 +7,7 @@ import { summaryOf, type Problems } from '@/lib/organizers/problems';
 import { RETURN_FIELD, returnPath, signInPage } from '@/lib/sign-in';
 import { acceptanceOf, ACCOUNT_FIELD, accountProblems, codeProblems, CONFIRM_PATH, CONFIRMED, phoneOf, SIGN_UP_PATH } from '@/lib/sign-up';
 import {
-  DOCUMENT_CHANGED, forgetSignUp, holdSignUp, pendingSignUp, register, resendContact, TOO_OFTEN, UNDERAGE, verifyContact, WRONG_CODE,
+  DOCUMENT_CHANGED, forgetSignUp, holdSignUp, pendingSignUp, register, resendContact, UNDERAGE, verifyContact, WRONG_CODE,
 } from '@/lib/sign-up-api';
 
 /** The password does not come back: the browser has it already. */
@@ -78,7 +78,7 @@ export async function confirmEmail(_previous: ConfirmState, formData: FormData):
 /** Nobody is told whether there was an account to confirm. */
 export async function sendAnotherCode(_previous: ResendState, formData: FormData): Promise<ResendState> {
   const sent = await resendContact(await signUpOf(formData));
-  if (sent.ok) return { ok: true, message: 'Si tu cuenta está por confirmar, te llegará otro código. Usa solo el último.' };
-  const isSoon = sent.code === TOO_OFTEN;
-  return { ok: false, message: isSoon ? 'Espera un minuto antes de pedir otro código. Se pueden pedir 5 por hora.' : sent.message };
+  return sent.ok
+    ? { ok: true, message: 'Si tu cuenta está por confirmar, te llegará otro código. Usa solo el último.' }
+    : { ok: false, message: sent.message };
 }

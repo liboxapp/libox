@@ -3,6 +3,8 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"fmt"
+	"math"
 	"net/http"
 	"net/netip"
 	"time"
@@ -89,11 +91,24 @@ var wrongInputs = []struct {
 	{signup.ErrBadBirthDate, "Escribe una fecha de nacimiento válida."},
 }
 
+// waitOf tells a wait in whole minutes, and never a shorter one than it is.
+func waitOf(after time.Duration) string {
+	if after <= time.Minute {
+		return "un minuto"
+	}
+	return fmt.Sprintf("%.0f minutos", math.Ceil(after.Minutes()))
+}
+
 func signUpError(err error) error {
 	for _, wrong := range wrongInputs {
 		if errors.Is(err, wrong.err) {
 			return &invalidRequest{wrong.message, err}
 		}
+	}
+	var soon *signup.TooSoon
+	if errors.As(err, &soon) {
+		message := "Espera " + waitOf(soon.After) + " e inténtalo otra vez."
+		return &retold{failure{http.StatusTooManyRequests, auth.CodeRateLimited, message}, err}
 	}
 	var coded *store.Error
 	if errors.As(err, &coded) {

@@ -160,6 +160,23 @@ func TestADefectIsReportedEvenIfTheRequestIsGone(t *testing.T) {
 	}
 }
 
+func TestOnlyWhatTheDatabaseDidNotAnswerIsLost(t *testing.T) {
+	for _, test := range []struct {
+		err  error
+		want bool
+	}{
+		{nil, false},
+		{&Error{Code: "ERR_OPER_STATE"}, false},
+		{fmt.Errorf("complete: %w", &pgconn.PgError{Code: "23514"}), false},
+		{io.ErrUnexpectedEOF, true},
+		{fmt.Errorf("complete: %w", context.DeadlineExceeded), true},
+	} {
+		if got := IsLost(test.err); got != test.want {
+			t.Errorf("IsLost(%v) = %t", test.err, got)
+		}
+	}
+}
+
 func TestCodedOnlyTranslatesDeliberateRejections(t *testing.T) {
 	db := &DB{Uniques: map[string]string{"ux_known": "ERR_KNOWN"}}
 	for _, test := range []struct {

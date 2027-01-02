@@ -93,6 +93,14 @@ func HasCode(err error, code string) bool {
 	return errors.As(err, &rejection) && rejection.Code == code
 }
 
+// IsLost reports whether err leaves in doubt if the database did what it was asked. Any error that
+// PostgreSQL itself gives, with a code of ours or without it, means that it did nothing.
+func IsLost(err error) bool {
+	var rejection *Error
+	var raised *pgconn.PgError
+	return err != nil && !errors.As(err, &rejection) && !errors.As(err, &raised)
+}
+
 // OrNotFound translates a query that found no row.
 func OrNotFound(err error) error {
 	if errors.Is(err, pgx.ErrNoRows) {
