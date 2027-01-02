@@ -61,7 +61,7 @@ export function ConfirmForm({ back, mark, testCode }: { back: string; mark: stri
             <Link href={signInPage(back, SIGN_UP_PATH)} className={inText}>
               crea la cuenta otra vez
             </Link>{' '}
-            y revisa el correo y el celular: pueden tener un error o ser ya de otra cuenta.
+            y revisa todos tus datos: alguno puede tener un error.
           </p>
         </div>
         {resent && (
