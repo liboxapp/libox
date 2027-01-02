@@ -136,8 +136,8 @@ y `Requirements(ctx) (Requirements, error)`, sobre una interfaz `Store` con las 
   su campo; la contraseña no vuelve en ninguna respuesta; con sesión abierta no se muestra.
 - [x] Revisión en el navegador a 375 px, con la letra al 200 % y con teclado, contra un servicio
   simulado: las operaciones de la base todavía no existen.
-- [x] La contraseña escrita se queda en el navegador si otro campo está mal, y se puede mostrar. El
-  alta en curso va en una cookie de una hora que ningún script lee.
+- [x] Lo escrito se queda en el formulario, también la contraseña, que se puede mostrar. El alta en
+  curso va en una cookie que ningún script lee y que dura una hora desde el último código.
 - [x] `proxy.ts` renueva la sesión también en `/crear-cuenta`: sin eso, a quien la tenía por renovar
   se le enseñaba el formulario.
 
@@ -147,7 +147,7 @@ y `Requirements(ctx) (Requirements, error)`, sobre una interfaz `Store` con las 
 `local/seed_market.sql`, `local/fixtures.json`, `local/stack.py`, `backend/cmd/`, `e2e/`.
 
 - [x] El adaptador pone el emisor y el mercado en Empezar, y manda nulo si no hay `User-Agent`. El
-  servicio ya sigue el borrador 2 del contrato.
+  servicio sigue el borrador 3 del contrato.
 - [x] `cmd/api` arma el alta, espera a `Wait()` al apagarse y lleva dentro los husos horarios
   (`time/tzdata`), porque la imagen puede no tenerlos.
 - [x] `frontdoor` pasa a la web la dirección de quien llama. Es la de `CF-Connecting-IP`, que pone
@@ -159,7 +159,7 @@ y `Requirements(ctx) (Requirements, error)`, sobre una interfaz `Store` con las 
   `[LEGAL→ABOGADO]` Aceptar algo que la página no enseña vale solo para un ensayo.
 - [x] La semilla lleva las huellas de sus correos con las claves de ensayo y una política de
   privacidad de ensayo.
-- [x] Pruebas con la base: las del diseño, y el caso de Ana entero.
+- [x] Pruebas con la base: las del diseño, el caso de Ana entero, dos altas a la vez y un celular con dueño.
 - [x] De punta a punta: crear, confirmar e ingresar; menor; correo usado; código malo; el alta que
   sustituye a otra.
 - [x] Tiempo: 100 altas nuevas y 100 repetidas, mezcladas y de diez en diez. Medianas de 1.002,25 y

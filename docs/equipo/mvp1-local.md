@@ -64,8 +64,8 @@ sesión: si sales en una, o entras con otra cuenta, las demás no hacen nada, te
    boletos», los de todos tus sorteos.
 
 **Una cuenta tuya:** en «Ingresar», pulsa «Crear cuenta». Inventa un correo que termine en `@libox.test` y un celular de
-9 números que empiece por 9. El código no llega a ningún sitio: lo rellena «Usar el código de ensayo». Con ella entras y ves
-tus boletos, pero todavía no puedes comprar ni dar de alta un organizador ([por qué](mvp1-pendientes.md)).
+9 números que empiece por 9, distinto en cada cuenta. El código no llega a ningún sitio: lo rellena «Usar el código de ensayo».
+Con ella entras y ves tus boletos, pero todavía no puedes comprar ni dar de alta un organizador ([por qué](mvp1-pendientes.md)).
 
 Para no quedarte a medias, busca precios parecidos al valor declarado. Con un premio de más de S/ 1,000, la
 web no deja crear el sorteo.
