@@ -4,6 +4,7 @@ import contextlib
 import hashlib
 import hmac
 import io
+import re
 import subprocess
 import unittest
 from unittest import mock
@@ -123,6 +124,18 @@ class Dump(unittest.TestCase):
     def test_refuses_a_dump_that_would_end_the_quotes(self):
         with self.assertRaisesRegex(stack.StackError, "volcado"):
             sandbox_db.in_requests("SELECT 1; $libox_dump$; DROP SCHEMA public;", 9)
+
+
+class Replace(unittest.TestCase):
+    def test_every_schema_that_the_seed_creates_goes_away_with_the_old_base(self):
+        """Otherwise the copy finds it there, and stops half way."""
+        seeds = "".join((sandbox_db.stack.ROOT / "local" / name).read_text(encoding="utf-8") for name in ("seed.sql", "seed_market.sql"))
+        created = set(re.findall(r"^CREATE SCHEMA (\w+);", seeds, re.M))
+        self.assertEqual(created, {"local_auth", "local_owner"})
+        for schema in created:
+            with self.subTest(schema):
+                before_the_copy = sandbox_db.EMPTY if schema == "local_auth" else sandbox_db.REMOVE_HELPERS
+                self.assertRegex(before_the_copy, r"DROP SCHEMA (IF EXISTS )?%s CASCADE;" % schema)
 
 
 class Remote(unittest.TestCase):

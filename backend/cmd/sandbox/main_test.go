@@ -89,7 +89,7 @@ func TestEachProgramReceivesOnlyWhatItNeeds(t *testing.T) {
 			if value == password {
 				t.Errorf("%s receives the password of the door, in %s", p.name, name)
 			}
-			if strings.Contains(value, "a-secret") != (p.name == "api" && name == "LIBOX_DATABASE_URL") {
+			if strings.Contains(value, "a-secret") != (p.name != "web" && name == "LIBOX_DATABASE_URL") {
 				t.Errorf("%s receives %s=%s", p.name, name, value)
 			}
 			if strings.Contains(value, "0.0.0.0") {
@@ -100,6 +100,66 @@ func TestEachProgramReceivesOnlyWhatItNeeds(t *testing.T) {
 	if len(seen) != 3 || !seen["localauth"] || !seen["api"] || !seen["web"] {
 		t.Errorf("it runs %v", seen)
 	}
+}
+
+// The key lets whoever has it create and delete accounts in the provider.
+func TestTheServiceKeyIsDrawnForEachRunAndOnlyForWhoUsesIt(t *testing.T) {
+	keys := map[string]bool{}
+	for range 2 {
+		given := map[string]string{}
+		for _, p := range programs(environment(nil)) {
+			given[p.name] = p.env["LIBOX_AUTH_SERVICE_KEY"]
+		}
+		if len(given["api"]) < 20 || given["localauth"] != given["api"] || given["web"] != "" {
+			t.Errorf("the keys are %q", given)
+		}
+		keys[given["api"]] = true
+	}
+	if len(keys) != 2 {
+		t.Error("two runs have the same key")
+	}
+}
+
+// The provider keeps its accounts in the database too. If both knocked at the same time with a password
+// that does not serve, the pooler of Supabase would block them for ever.
+func TestTheProviderStartsWhenTheDatabaseLetsTheServiceIn(t *testing.T) {
+	byName := map[string]program{}
+	for _, p := range programs(environment(nil)) {
+		byName[p.name] = p
+	}
+	if byName["localauth"].after != byName["api"].health || byName["api"].after != "" || byName["web"].after != "" {
+		t.Errorf("they wait for %q, %q and %q", byName["localauth"].after, byName["api"].after, byName["web"].after)
+	}
+}
+
+func TestAProgramWaitsForTheOneItNeeds(t *testing.T) {
+	var up, asked atomic.Bool
+	needed := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if !up.Load() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+		}
+		asked.Store(true)
+	}))
+	defer needed.Close()
+	p, diary := child(t, map[string]string{})
+	p.after = needed.URL
+	ctx, stop := context.WithCancel(t.Context())
+	ended := make(chan struct{})
+	go func() { start(ctx, p, time.Millisecond, quiet); close(ended) }()
+	eventually(t, "it asks", asked.Load)
+	time.Sleep(50 * time.Millisecond)
+	if got := diary(); got != "" {
+		t.Errorf("it did not wait: %q", got)
+	}
+	up.Store(true)
+	eventually(t, "it starts", func() bool { return strings.Contains(diary(), "started") })
+	stop()
+	<-ended
+
+	up.Store(false)
+	ctx, stop = context.WithCancel(t.Context())
+	stop()
+	start(ctx, p, time.Millisecond, quiet) // it ends, although what it waits for never comes
 }
 
 func TestAProgramThatStopsIsStartedAgain(t *testing.T) {

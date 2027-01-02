@@ -4,6 +4,7 @@
 package localenv
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +15,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/liboxapp/libox/backend/internal/pii"
 )
 
 // Person is one of the fictitious people of the seed. Subrole is nil for an owner.
@@ -25,11 +28,22 @@ type Person struct {
 	Subrole *string `json:"subrole"`
 }
 
+// TestKeys stand for the key service, in hexadecimal. They are in the repository, so they protect
+// nothing: whoever signs up here does not exist.
+type TestKeys struct {
+	Data   string `json:"data"`
+	Email  string `json:"email"`
+	Phone  string `json:"phone"`
+	IP     string `json:"ip"`
+	Device string `json:"device"`
+}
+
 // Fixtures is what the seed and the service share.
 type Fixtures struct {
 	People           []Person `json:"people"`
 	TestPassword     string   `json:"test_password"`
 	TestCode         string   `json:"test_code"`
+	TestKeys         TestKeys `json:"test_keys"`
 	IdentityProvider string   `json:"identity_provider"`
 	LegalDocuments   []string `json:"legal_documents"`
 }
@@ -37,23 +51,31 @@ type Fixtures struct {
 // Sandbox is the LIBOX_ENV of the test environment on Render. The other one is local.
 const Sandbox = "sandbox"
 
+// dataKeyName goes with every value that the key seals.
+const dataKeyName = "local-1"
+
 // applicationRole is who the service is in the database, there and here.
 const applicationRole = "libox_api"
 
 var errNotLocal = errors.New("LIBOX_ENV must be local or sandbox: this is for tests, with people who do not exist")
 
-// Config is everything the service needs to start.
+// Config is everything the service needs to start. ServiceKey lets it create and delete accounts in
+// the provider: whoever starts both draws one for each run.
 type Config struct {
 	DatabaseURL string
 	Addr        string
 	AuthURL     string
+	ServiceKey  string
+	Keys        *pii.TestKeys
 	Fixtures    Fixtures
 }
 
 // ProviderConfig is what the stand-in for Supabase Auth starts with.
 type ProviderConfig struct {
-	Addr     string
-	Fixtures Fixtures
+	DatabaseURL string
+	Addr        string
+	ServiceKey  string
+	Fixtures    Fixtures
 }
 
 // AuthIssuer is who signs the tokens of the seed's accounts.
@@ -66,16 +88,13 @@ func Load(getenv func(string) string) (Config, error) {
 	if !isForTests(getenv) {
 		return Config{}, errNotLocal
 	}
-	config := Config{DatabaseURL: getenv("LIBOX_DATABASE_URL"), Addr: getenv("LIBOX_API_ADDR"), AuthURL: getenv("LIBOX_AUTH_URL")}
-	if config.DatabaseURL == "" {
-		return Config{}, errors.New("LIBOX_DATABASE_URL is missing")
+	config := Config{Addr: getenv("LIBOX_API_ADDR"), AuthURL: getenv("LIBOX_AUTH_URL")}
+	var err error
+	if config.DatabaseURL, err = databaseURL(getenv); err != nil {
+		return Config{}, err
 	}
-	checkDatabase := checkLocalDatabase
-	if getenv("LIBOX_ENV") == Sandbox {
-		checkDatabase = checkSandboxDatabase
-	}
-	if err := checkDatabase(config.DatabaseURL); err != nil {
-		return Config{}, fmt.Errorf("LIBOX_DATABASE_URL %w", err)
+	if config.ServiceKey, err = serviceKey(getenv); err != nil {
+		return Config{}, err
 	}
 	if err := checkLoopback(config.Addr); err != nil {
 		return Config{}, fmt.Errorf("LIBOX_API_ADDR: %w", err)
@@ -89,6 +108,9 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, fmt.Errorf("LIBOX_LOCAL_FIXTURES: %w", err)
 	}
 	config.Fixtures = fixtures
+	if config.Keys, err = fixtures.TestKeys.open(); err != nil {
+		return Config{}, fmt.Errorf("LIBOX_LOCAL_FIXTURES: the test keys: %w", err)
+	}
 	return config, nil
 }
 
@@ -98,6 +120,13 @@ func LoadProvider(getenv func(string) string) (ProviderConfig, error) {
 		return ProviderConfig{}, errNotLocal
 	}
 	config := ProviderConfig{Addr: getenv("LIBOX_AUTH_ADDR")}
+	var err error
+	if config.DatabaseURL, err = databaseURL(getenv); err != nil {
+		return ProviderConfig{}, err
+	}
+	if config.ServiceKey, err = serviceKey(getenv); err != nil {
+		return ProviderConfig{}, err
+	}
 	if err := checkLoopback(config.Addr); err != nil {
 		return ProviderConfig{}, fmt.Errorf("LIBOX_AUTH_ADDR: %w", err)
 	}
@@ -110,6 +139,46 @@ func LoadProvider(getenv func(string) string) (ProviderConfig, error) {
 	}
 	config.Fixtures = fixtures
 	return config, nil
+}
+
+func databaseURL(getenv func(string) string) (string, error) {
+	address := getenv("LIBOX_DATABASE_URL")
+	if address == "" {
+		return "", errors.New("LIBOX_DATABASE_URL is missing")
+	}
+	check := checkLocalDatabase
+	if getenv("LIBOX_ENV") == Sandbox {
+		check = checkSandboxDatabase
+	}
+	if err := check(address); err != nil {
+		return "", fmt.Errorf("LIBOX_DATABASE_URL %w", err)
+	}
+	return address, nil
+}
+
+func serviceKey(getenv func(string) string) (string, error) {
+	key := getenv("LIBOX_AUTH_SERVICE_KEY")
+	if key == "" {
+		return "", errors.New("LIBOX_AUTH_SERVICE_KEY is missing")
+	}
+	return key, nil
+}
+
+func (k TestKeys) open() (*pii.TestKeys, error) {
+	var failures []error
+	bytesOf := func(text string) []byte {
+		key, err := hex.DecodeString(text)
+		failures = append(failures, err)
+		return key
+	}
+	data := bytesOf(k.Data)
+	macs := map[string][]byte{
+		pii.Email: bytesOf(k.Email), pii.Phone: bytesOf(k.Phone), pii.IP: bytesOf(k.IP), pii.Device: bytesOf(k.Device),
+	}
+	if err := errors.Join(failures...); err != nil {
+		return nil, err
+	}
+	return pii.NewTestKeys(dataKeyName, data, macs)
 }
 
 func isForTests(getenv func(string) string) bool {

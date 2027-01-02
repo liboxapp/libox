@@ -227,10 +227,10 @@ class OnlyThisMachine(unittest.TestCase):
         self.assertEqual(published, ["127.0.0.1:55417:5432"])
         self.assertNotIn("--network", run)
 
-    def spawned(self, start):
+    def spawned(self, start, on=None):
         with mock.patch.object(stack.subprocess, "run", return_value=result()), mock.patch.object(stack, "wait_http"), \
                 mock.patch.object(stack.os.path, "exists", return_value=True), mock.patch.object(stack.Stack, "spawn") as spawn:
-            start(stack.Stack("up"))
+            start(on or stack.Stack("up"))
         command, _, env = spawn.call_args.args
         return command, env
 
@@ -248,6 +248,23 @@ class OnlyThisMachine(unittest.TestCase):
     def test_the_web(self):
         command, _ = self.spawned(stack.Stack.start_web)
         self.assertEqual(command[command.index("--hostname") + 1], "localhost")
+
+
+    def test_the_service_key_is_drawn_for_each_run_and_only_for_who_uses_it(self):
+        """Whoever has it creates and deletes accounts in the provider."""
+        keys = set()
+        for _ in range(2):
+            one = stack.Stack("up")
+            _, provider = self.spawned(stack.Stack.start_provider, one)
+            _, api = self.spawned(stack.Stack.start_api, one)
+            _, web = self.spawned(stack.Stack.start_web, one)
+            self.assertEqual(provider["LIBOX_AUTH_SERVICE_KEY"], api["LIBOX_AUTH_SERVICE_KEY"])
+            self.assertGreaterEqual(len(api["LIBOX_AUTH_SERVICE_KEY"]), 32)
+            self.assertNotIn("LIBOX_AUTH_SERVICE_KEY", web)
+            self.assertEqual(provider["LIBOX_DATABASE_URL"], api["LIBOX_DATABASE_URL"])
+            self.assertNotIn("LIBOX_DATABASE_URL", web)
+            keys.add(api["LIBOX_AUTH_SERVICE_KEY"])
+        self.assertEqual(len(keys), 2)
 
 
 class Seeds(unittest.TestCase):

@@ -200,6 +200,7 @@ SELECT format('DROP TABLE IF EXISTS %s CASCADE;', string_agg(name, ', '))
  GROUP BY batch \\gexec
 DROP SCHEMA public CASCADE;
 CREATE SCHEMA public;
+DROP SCHEMA IF EXISTS local_auth CASCADE;
 """
 
 # The first thing that the service asks for when somebody opens the home page.

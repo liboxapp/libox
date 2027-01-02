@@ -40,22 +40,27 @@ COMMIT;
 
 -- Accounts: the people of fixtures.json, plus the staff that only the seed needs.
 CREATE TEMP TABLE seed_people AS
-  SELECT (p->>'id')::uuid AS id, p->>'name' AS name, p->>'subrole' AS subrole
+  SELECT (p->>'id')::uuid AS id, p->>'name' AS name, p->>'email' AS email, p->>'subrole' AS subrole
     FROM jsonb_array_elements(:'fixtures'::jsonb -> 'people') p
-  UNION ALL VALUES
-    ('a2000000-0000-4000-8000-000000000001'::uuid, 'seed legal', NULL),
-    ('a2000000-0000-4000-8000-000000000003'::uuid, 'seed cosigner', NULL),
-    ('a2000000-0000-4000-8000-000000000004'::uuid, 'seed bootstrap', NULL),
-    ('a2000000-0000-4000-8000-000000000005'::uuid, 'Marta Huamán', NULL),
-    ('a2000000-0000-4000-8000-000000000006'::uuid, 'seed bootstrap two', NULL);
+  UNION ALL
+  SELECT id::uuid, name, id || '@libox.test', NULL FROM (VALUES
+    ('a2000000-0000-4000-8000-000000000001', 'seed legal'),
+    ('a2000000-0000-4000-8000-000000000003', 'seed cosigner'),
+    ('a2000000-0000-4000-8000-000000000004', 'seed bootstrap'),
+    ('a2000000-0000-4000-8000-000000000005', 'Marta Huamán'),
+    ('a2000000-0000-4000-8000-000000000006', 'seed bootstrap two')) AS staff (id, name);
 
--- The *_enc columns hold plain test bytes: there is no KMS in local (see the design).
-INSERT INTO users (id, market_code, status, email_enc, email_hash, phone_enc, phone_hash, birth_date_enc,
+-- The hash of an email is the one that the service looks for, with the test key of fixtures.json. The
+-- other hashes and the *_enc columns hold plain test values: nobody looks for them or opens them.
+CREATE EXTENSION pgcrypto;
+INSERT INTO users (id, market_code, status, email_enc, email_hash, email_verified_at, phone_enc, phone_hash, birth_date_enc,
                    auth_issuer, auth_subject, document_type, document_number_hash)
-  SELECT id, 'PE', 'ACTIVE', convert_to(id::text, 'UTF8'), encode(sha256(convert_to('email:' || id, 'UTF8')), 'hex'),
+  SELECT id, 'PE', 'ACTIVE', convert_to(id::text, 'UTF8'),
+         encode(hmac(convert_to('email:' || email, 'UTF8'), decode(:'fixtures'::jsonb #>> '{test_keys,email}', 'hex'), 'sha256'), 'hex'), now(),
          convert_to(id::text, 'UTF8'), encode(sha256(convert_to('phone:' || id, 'UTF8')), 'hex'), convert_to('1990-01-01', 'UTF8'),
          'https://auth.libox.test', id::text, 'DNI', encode(sha256(convert_to('document:' || id, 'UTF8')), 'hex')
     FROM seed_people;
+DROP EXTENSION pgcrypto;
 
 -- One device per person, with the same id as the person: the service relies on that in local.
 INSERT INTO devices (id, fingerprint, fingerprint_basis)
@@ -75,10 +80,26 @@ SELECT ctx_personal_otorga(id, 'ADMIN_RISK', 'a2000000-0000-4000-8000-0000000000
   FROM seed_people WHERE subrole = 'ADMIN_RISK' \g /dev/null
 SET client_min_messages = warning;
 
+-- What the accounts that people create have in the stand-in for Supabase Auth (backend/internal/localauth).
+-- It is not in local_owner because it goes to the sandbox too, where the provider stops when nobody is there.
+CREATE SCHEMA local_auth;
+CREATE TABLE local_auth.accounts (
+  id            UUID PRIMARY KEY,
+  email         TEXT NOT NULL UNIQUE,
+  password_hash BYTEA NOT NULL,
+  sent_at       TIMESTAMPTZ,
+  confirmed_at  TIMESTAMPTZ
+);
+GRANT USAGE ON SCHEMA local_auth TO libox_api;
+GRANT SELECT, INSERT, UPDATE, DELETE ON local_auth.accounts TO libox_api;
+
 -- The two legal documents the owner accepts. Their ids are in fixtures.json too: libox_app cannot read them.
 SELECT ctx_legal_version('a3000000-0000-4000-8000-000000000001', 'TERMS_OF_USE', 1,
          'a2000000-0000-4000-8000-000000000001', 'a2000000-0000-4000-8000-000000000002') \g /dev/null
 SELECT ctx_legal_version('a3000000-0000-4000-8000-000000000002', 'BIOMETRIC_CONSENT', 1,
+         'a2000000-0000-4000-8000-000000000001', 'a2000000-0000-4000-8000-000000000002') \g /dev/null
+-- The other one that whoever signs up accepts.
+SELECT ctx_legal_version('a3000000-0000-4000-8000-000000000006', 'PRIVACY_POLICY', 1,
          'a2000000-0000-4000-8000-000000000001', 'a2000000-0000-4000-8000-000000000002') \g /dev/null
 
 -- One organizer already waiting, written as the application itself would write it.
