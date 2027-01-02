@@ -2,7 +2,7 @@
 title: Sistema operativo de IA — cómo trabaja Claude Code en Libox
 status: vigente
 tags: [equipo, claude-code, hooks, skills, agentes, memoria]
-updated: 2026-12-31
+updated: 2027-01-01
 description: Manual humano de la capa operativa de IA del repo — qué carga Claude, qué hace cumplir el harness, qué skills y agentes existen, cómo se orquesta y cómo se extiende.
 ---
 
@@ -71,7 +71,7 @@ veredicto aprobar/cambios).
 | B2 | `git push` a `main` | Ninguna: abre PR. |
 | B3 | commit que toca `docs/linea-base/` o `verify_corpus.py` con fallos (CD-10) | Corregir hasta cero fallos. |
 | B4 | commit con correo fuera de `@liboxapp.com` | `git config user.email <tu>@liboxapp.com`. |
-| B5 | `gh pr merge`, `gh pr review --approve`, la integración o aprobación de un PR por `gh api` y borrar o renombrar la etiqueta `espera-a-diego` | `LIBOX_AGENTE_INTEGRA=1`, que solo fija Diego en su equipo: deja pasar `gh pr merge <n> --rebase --match-head-commit <sha>` si el PR es de su cuenta, no toca rutas reservadas (`.sql`, línea base, las de E4, `.agents/`, `.codex/`, `CLAUDE.md`, `AGENTS.md`), nunca llevó la etiqueta y tiene los checks obligatorios en verde, con `app` entre ellos. Si no puede comprobarlo, deniega. |
+| B5 | `gh pr merge`, `gh stack merge`, `gh pr review --approve`, crear un alias de `gh`, la integración, la entrada en una cola o la aprobación de un PR por `gh api` (y el de GraphQL o de revisiones cuyo contenido no se vea) y borrar o renombrar la etiqueta `espera-a-diego` | `LIBOX_AGENTE_INTEGRA=1`, que solo fija Diego en su equipo: deja pasar `gh pr merge <n> --rebase --match-head-commit <sha>` si el PR es de su cuenta, no toca rutas reservadas (`.sql`, línea base, las de E4, `.agents/`, `.codex/`, `CLAUDE.md`, `AGENTS.md`), nunca llevó la etiqueta y tiene los checks obligatorios en verde, con `app` entre ellos. Si no puede comprobarlo, deniega. El automerge de la aplicación de escritorio, que no pasa por el guard, está denegado en `.claude/settings.json`. |
 | E1 | editar in-place un archivo `_V<n>` existente del canon | `LIBOX_PERMITIR_INPLACE=1` (solo con acuerdo explícito). |
 | E2 | escribir fuera del allowlist de documentación/infraestructura: el código está [reservado a Diego y sus sesiones](../../.claude/rules/src-congelado.md); incluye `src/**`, `backend/**` y la configuración; `src/**/CLAUDE.md` exento | `LIBOX_DESCONGELAR_SRC=1`, que solo fija Diego en su equipo; no exime CI. |
 | E3 | escribir Sortibox/ALAZAR en contenido nuevo fuera de los archivos que enuncian la regla (`CLAUDE.md`, `CONTRIBUTING.md`, `.claude/rules\|agents\|skills`, `docs/equipo`, `docs/superpowers`) y de `docs/archive/` | `LIBOX_PERMITIR_LEGACY=1` (solo con acuerdo explícito). |
@@ -110,7 +110,17 @@ correcciones con prueba entraron el 2026-12-13; estos límites siguen abiertos.
   Corregirlo relaja el guard: hay un parche con prueba que espera la decisión de Diego.
 - **Y sigue sin ver** un script guardado en un archivo (`python3 archivo.py`), un parche que
   llega por la entrada estándar (`git apply` sin archivo, `git am`) ni los alias de git.
-  Las herramientas MCP no pasan por ningún guard.
+  Las herramientas MCP no pasan por ningún guard, tampoco `ctx_execute` cuando ejecuta shell.
+- **B5 reconoce texto, no intenciones.** En los casos directos ve `gh` envuelto en `(…)`, `$(…)`,
+  `bash -c`, `eval` o un heredoc, y lee el archivo de una consulta GraphQL. No ve:
+  - un script guardado, otro lenguaje (`python3 -c`) ni `curl` con el token;
+  - `gh`, la acción, la ruta u opciones puestos en variables, listas o llaves (`{merge,12}`);
+  - código que llega a otro shell por `trap`, `alias`, `watch`, `env -S`, `su`, `ssh`, `source`,
+    `echo '…' | bash` o `bash -c "$(…)"`;
+  - una consulta partida en trozos, metida en un heredoc con `$(cat …)` ni un archivo que cambia en la
+    misma orden;
+  - la etiqueta cambiada por `gh api`, ni una escritura directa en `main` por la API. Esta segunda la
+    impide el ruleset, que exige PR.
 - **Fuera del repositorio no hay guards.** Los paquetes `LIBOX_LINEA_BASE_INTEGRADA_revN`
   viven en una carpeta local y E1 no los protege.
 - **CI vigila las rutas de E4 solo en los PR de otras cuentas.** En los de Diego, para hooks,

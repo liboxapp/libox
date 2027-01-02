@@ -141,6 +141,7 @@ class B5EnElGuard(unittest.TestCase):
     def test_el_interruptor_no_abre_otras_vias(self):
         for command in ('gh pr merge 12 --rebase', f'{COMMAND} --admin', f'{COMMAND}; echo ok',
                         'gh pr review 12 --approve', 'gh api -X PUT repos/o/r/pulls/12/merge',
+                        "gh api graphql -f query='mutation{enqueuePullRequest(input:{pullRequestId:\"x\"}){clientMutationId}}'",
                         'gh pr -R o/r merge 12 --rebase', 'gh pr --repo o/r review 12 --approve',
                         f'gh label edit {m.LABEL} --name otra', f'gh label delete {m.LABEL} --yes'):
             with self.subTest(command=command):
