@@ -34,9 +34,10 @@ const (
 	longestDelay = 30 * time.Second
 	askEvery     = 500 * time.Millisecond
 
-	// Render kills the container 30 s after asking it to stop: first the visits end, then the rest.
-	doorTimeout    = 10 * time.Second
-	programTimeout = 15 * time.Second
+	// Render kills the container 30 s after asking it to stop: first the visits end, then the rest. The
+	// service takes 20 s at most, and then says what it left halfway.
+	doorTimeout    = 5 * time.Second
+	programTimeout = 22 * time.Second
 )
 
 // program is one of the parts. health is an address that answers when it is up, and after, if it has
