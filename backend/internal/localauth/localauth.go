@@ -4,6 +4,7 @@
 package localauth
 
 import (
+	"cmp"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -165,9 +166,9 @@ func (p *provider) signIn(w http.ResponseWriter, email, password string) {
 		p.open(w, account)
 		return
 	}
-	registered := p.registered(email)
+	registered := cmp.Or(p.registered(email), nobody)
 	switch {
-	case registered == nil || !registered.hasPassword(password):
+	case !registered.hasPassword(password):
 		fail(w, http.StatusBadRequest, "invalid_credentials")
 	case registered.ConfirmedAt.IsZero():
 		fail(w, http.StatusBadRequest, "email_not_confirmed") // only who knows the password gets here
