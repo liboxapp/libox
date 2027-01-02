@@ -194,6 +194,7 @@ func TestWhatTheDatabaseCouldNotDoIsNotWhatItRefused(t *testing.T) {
 		{&pgconn.PgError{Code: "53300"}, true},
 		{&pgconn.PgError{Code: "55P03"}, true},
 		{fmt.Errorf("complete: %w", &pgconn.PgError{Code: "57014"}), true},
+		{&pgconn.PgError{Code: "58030"}, true},
 	} {
 		if got := CouldNot(test.err); got != test.want {
 			t.Errorf("CouldNot(%v) = %t", test.err, got)
