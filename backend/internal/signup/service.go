@@ -44,6 +44,9 @@ const (
 	// under the minute that the database leaves between two sign-ups with the same email or phone.
 	finishLimit = 40 * time.Second
 	undoLimit   = 15 * time.Second
+
+	// checkLimit is for what the provider says of a code. The web waits 10 seconds for the whole answer.
+	checkLimit = 5 * time.Second
 )
 
 // Input is what a visitor sends to sign up.
@@ -278,8 +281,8 @@ func insist(ask func() (State, error)) (State, error) {
 func unexpected(state State) error { return fmt.Errorf("the database answered %q", state) }
 
 // undo deletes the identity, if there can be one, and then compensates the attempt. If the identity stays,
-// the next sign-up with that email gets it in its list. Nobody else compensates an attempt, not even the
-// one that replaces it.
+// the next sign-up with that email gets it in its list, which has the last 20. Nobody else compensates an
+// attempt, not even the one that replaces it.
 func (s *Service) undo(ctx context.Context, trace, attempt, subject string) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), undoLimit)
 	defer cancel()
@@ -351,6 +354,8 @@ func (s *Service) Confirm(ctx context.Context, trace, challengeID, code string) 
 }
 
 func (s *Service) checkCode(ctx context.Context, trace string, use CodeUse, code string) error {
+	ctx, cancel := context.WithTimeout(ctx, checkLimit)
+	defer cancel()
 	email, err := s.vault.Open(ctx, emailPlace(use.UserID), use.EmailSealed)
 	if err != nil {
 		return err

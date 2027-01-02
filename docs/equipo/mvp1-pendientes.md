@@ -79,8 +79,11 @@ MVP1 funciona con datos ficticios, en tu máquina ([cómo probarlo](mvp1-local.m
 - **Correo o celular que ya tiene cuenta.** Quien lo escribe ve lo mismo que los demás y su código no vale. A su titular
   no se le avisa: no hay envío de correos. Si la base falla al anotarlo, la respuesta es un error y no la de
   siempre. Es raro, y Diego tiene que decidir si se queda así.
-- **El suelo de un segundo** iguala lo que tardan las tres respuestas del alta. No tapa a un proveedor que tarde más en
-  comprobar un código: con Supabase hay que medirlo.
+- **El suelo de un segundo** iguala lo que tardan las tres respuestas del alta. Se espera cinco segundos como
+  mucho a que el proveedor diga si un código vale, y su fallo da la misma respuesta. Si tarda entre uno y cinco, se
+  nota: con Supabase hay que medirlo. Si el código vale, cerrar la sesión que abre el proveedor puede sumar otros cinco.
+- **Identidades que no se pueden borrar.** El alta se deshace igual, y la siguiente con ese correo vuelve a intentarlo.
+  La base solo recuerda las 20 últimas: con más altas seguidas sin poder borrar, ese correo se quedaría sin poder usarse.
 - **Saber si un celular tiene cuenta.** El resultado de un alta puede dejarlo ver. Se resuelve al confirmar el celular por
   SMS, y hay que resolverlo antes de abrir al público.
 - **Nombre de una cuenta nueva.** No se pide, y la cabecera dice «Tu cuenta».

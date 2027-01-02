@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -168,6 +169,24 @@ func TestASignUpThatFailsHalfwayLeavesNoIdentity(t *testing.T) {
 			}
 			s.Wait()
 			wantCalls(t, w, append([]string{"requirements", "start"}, test.want...)...)
+		})
+	}
+}
+
+// Nobody else would know that something was left behind.
+func TestASignUpThatCannotBeUndoneIsReported(t *testing.T) {
+	for _, step := range []string{"delete identity", "compensate"} {
+		t.Run(step, func(t *testing.T) {
+			s, w := newService(t)
+			log := logOf(s)
+			w.fails["created"], w.fails[step] = errRefused, errors.New("it failed to "+step)
+			if _, err := s.Register(t.Context(), testTrace, anInput()); err != nil {
+				t.Fatal(err)
+			}
+			s.Wait()
+			if !reports(log, "it failed to "+step) {
+				t.Errorf("the log: %s", log)
+			}
 		})
 	}
 }
@@ -668,29 +687,72 @@ func TestAProviderThatFailsGetsTheAnswerOfAWrongCode(t *testing.T) {
 	unavailable, wrong := &store.Error{Code: auth.CodeUnavailable}, &store.Error{Code: auth.CodeInvalidCredentials}
 	use, check, ask := "use code "+testChallenge, "check code 123456", "is confirmed "+testSubject
 	for name, test := range map[string]struct {
-		fails   map[string]error
-		want    []string
-		isAlarm bool
+		fails map[string]error
+		want  []string
+		cause string
 	}{
-		"a wrong code":          {map[string]error{"check code": wrong}, []string{use, check, ask}, false},
-		"it does not answer":    {map[string]error{"check code": unavailable}, []string{use, check}, true},
-		"it asks to wait":       {map[string]error{"check code": &store.Error{Code: auth.CodeRateLimited}}, []string{use, check}, true},
-		"it fails at the doubt": {map[string]error{"check code": wrong, "is confirmed": unavailable}, []string{use, check, ask}, true},
+		"a wrong code":          {map[string]error{"check code": wrong}, []string{use, check, ask}, ""},
+		"it does not answer":    {map[string]error{"check code": unavailable}, []string{use, check}, auth.CodeUnavailable},
+		"it asks to wait":       {map[string]error{"check code": &store.Error{Code: auth.CodeRateLimited}}, []string{use, check}, auth.CodeRateLimited},
+		"it fails at the doubt": {map[string]error{"check code": wrong, "is confirmed": unavailable}, []string{use, check, ask}, auth.CodeUnavailable},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s, w := newService(t)
-			var log strings.Builder
-			s.logger = slog.New(slog.NewTextHandler(&log, nil))
+			log := logOf(s)
 			w.fails = test.fails
 			if err := s.Confirm(t.Context(), testTrace, testChallenge, "123456"); !store.HasCode(err, auth.CodeInvalidCredentials) {
 				t.Errorf("Confirm = %v", err)
 			}
 			wantCalls(t, w, test.want...)
-			if isAlarm := strings.Contains(log.String(), "level=ERROR") && strings.Contains(log.String(), testTrace); isAlarm != test.isAlarm {
-				t.Errorf("alarm = %t: %s", isAlarm, &log)
+			if test.cause == "" && log.Len() > 0 || test.cause != "" && !reports(log, test.cause) {
+				t.Errorf("the log: %s", log)
 			}
 		})
 	}
+}
+
+// The web waits 10 seconds, and would say that the service does not answer only for an email without an owner.
+func TestAProviderThatSaysNothingDoesNotHoldTheAnswer(t *testing.T) {
+	for _, silent := range []string{"check code", "is confirmed"} {
+		t.Run(silent, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s, w := newService(t)
+				w.fails["check code"] = &store.Error{Code: auth.CodeInvalidCredentials}
+				w.before["check code"] = func(context.Context) { time.Sleep(3 * time.Second) }
+				w.fails[silent] = &store.Error{Code: auth.CodeUnavailable}
+				w.before[silent] = func(ctx context.Context) {
+					select {
+					case <-ctx.Done():
+					case <-time.After(10 * time.Second):
+					}
+				}
+				start := time.Now()
+				if err := s.Confirm(t.Context(), testTrace, testChallenge, "123456"); !store.HasCode(err, auth.CodeInvalidCredentials) {
+					t.Errorf("Confirm = %v", err)
+				}
+				if took := time.Since(start); took != 5*time.Second {
+					t.Errorf("it took %s", took)
+				}
+			})
+		})
+	}
+}
+
+func logOf(s *Service) *strings.Builder {
+	log := new(strings.Builder)
+	s.logger = slog.New(slog.NewTextHandler(log, nil))
+	return log
+}
+
+// reports tells whether one line is an error with its cause and with what to look for it by.
+func reports(log *strings.Builder, cause string) bool {
+	for line := range strings.Lines(log.String()) {
+		if strings.Contains(line, "level=ERROR") && strings.Contains(line, "trace_id="+testTrace) &&
+			strings.Contains(line, "attempt_id="+testChallenge) && strings.Contains(line, cause) {
+			return true
+		}
+	}
+	return false
 }
 
 func TestACodeOfAnotherAccountCannotBeRead(t *testing.T) {
