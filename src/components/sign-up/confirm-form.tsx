@@ -57,12 +57,11 @@ export function ConfirmForm({ back, mark, testCode }: { back: string; mark: stri
             ¿No te llega o no funciona?
           </h2>
           <p className="text-secondary-foreground">
-            Mira el correo no deseado y usa solo el último código. Si sigue igual, puede que tu correo o tu celular tengan un
-            error o ya sean de otra cuenta:{' '}
+            Mira el correo no deseado y usa solo el último código. Si sigue igual,{' '}
             <Link href={signInPage(back, SIGN_UP_PATH)} className={inText}>
               crea la cuenta otra vez
             </Link>{' '}
-            con otros.
+            y revisa el correo y el celular: pueden tener un error o ser ya de otra cuenta.
           </p>
         </div>
         {resent && (
