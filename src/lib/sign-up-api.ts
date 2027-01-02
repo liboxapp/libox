@@ -6,7 +6,6 @@ import { SIGN_UP_PATH } from './sign-up';
 /* The part of the service that creates accounts. Server only, as organizers/api.ts. */
 
 export const WRONG_CODE = 'ERR_AUTH_INVALID_CREDENTIALS';
-export const TOO_OFTEN = 'ERR_AUTH_RATE_LIMITED';
 export const UNDERAGE = 'ERR_IDENTITY_UNDERAGE';
 /** The document on the screen is not the one in force any more. */
 export const DOCUMENT_CHANGED = ['ERR_LEGAL_NOT_EFFECTIVE', 'ERR_LEGAL_EVIDENCE_MISMATCH'];

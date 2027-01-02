@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
+
 	"github.com/liboxapp/libox/backend/internal/auth"
 	"github.com/liboxapp/libox/backend/internal/pii"
 	"github.com/liboxapp/libox/backend/internal/store"
@@ -142,14 +144,16 @@ func TestASignUpThatFailsHalfwayLeavesNoIdentity(t *testing.T) {
 	}{
 		"the provider has that email":      {failing("create identity", auth.ErrEmailTaken), append([]string{create}, undo...)},
 		"the provider does not answer":     {failing("create identity", errLost), append([]string{create}, undo...)},
-		"the identity cannot be noted":     {failing("created", errLost), append([]string{create, created}, undo...)},
+		"the identity cannot be noted":     {failing("created", errRefused), append([]string{create, created}, undo...)},
 		"another one replaced it early":    {func(w *world) { w.created = Stale }, append([]string{create, created}, undo...)},
 		"another one replaced it late":     {func(w *world) { w.completed = []State{Stale} }, append([]string{create, created, complete}, undo...)},
 		"the email got an owner meanwhile": {func(w *world) { w.completed = []State{Taken} }, append([]string{create, created, complete}, undo...)},
 		"the database refuses the account": {failing("complete", errRefused), append([]string{create, created, complete}, undo...)},
-		"the database says something new":  {func(w *world) { w.completed = []State{"NEW"} }, append([]string{create, created, complete}, undo...)},
-		"the account cannot be sealed":     {failing("seal", errLost), undo[1:]},
-		"the device has no hash":           {failing("hash device", errLost), undo[1:]},
+		// A rejection without a code of its own is an answer as well.
+		"the account breaks a constraint": {failing("complete", &pgconn.PgError{Code: "23514"}), append([]string{create, created, complete}, undo...)},
+		"the database says something new": {func(w *world) { w.completed = []State{"NEW"} }, append([]string{create, created, complete}, undo...)},
+		"the account cannot be sealed":    {failing("seal", errLost), undo[1:]},
+		"the device has no hash":          {failing("hash device", errLost), undo[1:]},
 		// The attempt keeps its identity until it is known to be deleted.
 		"it cannot be undone": {func(w *world) {
 			w.fails["create identity"], w.fails["delete identity"] = errLost, errLost
@@ -250,6 +254,27 @@ func TestALostAnswerDoesNotDeleteTheIdentityOfAnAccount(t *testing.T) {
 	}
 }
 
+func TestAnIdentityIsNotedAgainWhenTheAnswerIsLost(t *testing.T) {
+	steps := []string{"requirements", "start", "create identity", "created " + testChallenge, "created " + testChallenge}
+	for name, test := range map[string]struct {
+		lost int
+		want []string
+	}{
+		"the second one arrives": {1, append(steps, "complete "+testChallenge, "send code")},
+		"none arrives":           {2, steps},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, w := newService(t)
+			losing("created", test.lost)(w)
+			if _, err := s.Register(t.Context(), testTrace, anInput()); err != nil {
+				t.Fatal(err)
+			}
+			s.Wait()
+			wantCalls(t, w, test.want...)
+		})
+	}
+}
+
 func TestAPanicAfterTheAnswerDoesNotStopTheService(t *testing.T) {
 	s, w := newService(t)
 	w.before["create identity"] = func(context.Context) { panic("a defect") }
@@ -261,12 +286,19 @@ func TestAPanicAfterTheAnswerDoesNotStopTheService(t *testing.T) {
 
 func TestTheLimitOfSendsIsTheDatabases(t *testing.T) {
 	s, w := newService(t)
-	w.started = Started{State: RateLimited}
-	if _, err := s.Register(t.Context(), testTrace, anInput()); !store.HasCode(err, auth.CodeRateLimited) {
-		t.Errorf("Register = %v", err)
-	}
+	w.started = Started{State: RateLimited, RetryAfter: 42 * time.Second}
+	_, err := s.Register(t.Context(), testTrace, anInput())
+	wantTooSoon(t, err, 42*time.Second)
 	s.Wait()
 	wantCalls(t, w, "requirements", "start")
+}
+
+func wantTooSoon(t *testing.T, err error, after time.Duration) {
+	t.Helper()
+	var soon *TooSoon
+	if !store.HasCode(err, auth.CodeRateLimited) || !errors.As(err, &soon) || soon.After != after {
+		t.Errorf("err = %#v, want to wait %s", err, after)
+	}
 }
 
 func TestWhatTheDatabaseRejectsAtTheStartIsTold(t *testing.T) {
@@ -539,6 +571,16 @@ func TestACodeSpentWhileTheDatabaseFailedStillConfirms(t *testing.T) {
 	wantCalls(t, w, "use code "+testChallenge, "check code 123456", "is confirmed "+testSubject, "confirm "+testChallenge)
 }
 
+// The code is spent by then, and the visitor has no other.
+func TestAnEmailIsConfirmedAgainWhenTheAnswerIsLost(t *testing.T) {
+	s, w := newService(t)
+	losing("confirm", 1)(w)
+	if err := s.Confirm(t.Context(), testTrace, testChallenge, "123456"); err != nil {
+		t.Errorf("Confirm = %v", err)
+	}
+	wantCalls(t, w, "use code "+testChallenge, "check code 123456", "confirm "+testChallenge, "confirm "+testChallenge)
+}
+
 func TestASignUpReplacedWhileItsCodeWasCheckedIsNotConfirmed(t *testing.T) {
 	s, w := newService(t)
 	w.confirmed = "SUPERSEDED"
@@ -603,10 +645,8 @@ func TestAskingForAnotherCodeDoesNotTellWhetherThereIsASignUp(t *testing.T) {
 			t.Errorf("Resend = %v when the database says %s", err, state)
 		}
 	}
-	w.resent = CodeUse{State: RateLimited}
-	if err := s.Resend(t.Context(), testTrace, testChallenge); !store.HasCode(err, auth.CodeRateLimited) {
-		t.Errorf("Resend = %v", err)
-	}
+	w.resent = CodeUse{State: RateLimited, RetryAfter: time.Hour}
+	wantTooSoon(t, s.Resend(t.Context(), testTrace, testChallenge), time.Hour)
 	s.Wait()
 	wantCalls(t, w, "resend "+testChallenge, "resend "+testChallenge, "resend "+testChallenge)
 }

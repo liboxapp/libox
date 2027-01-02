@@ -147,7 +147,7 @@ y `Requirements(ctx) (Requirements, error)`, sobre una interfaz `Store` con las 
 `local/seed_market.sql`, `local/fixtures.json`, `local/stack.py`, `backend/cmd/`, `e2e/`.
 
 - [ ] El adaptador pone el emisor y el mercado en Empezar, y manda nulo si no hay `User-Agent`. El
-  servicio ya sigue los estados del borrador 1 del contrato.
+  servicio ya sigue el borrador 2 del contrato.
 - [ ] `cmd/api` arma el alta, espera a `Wait()` al apagarse y lleva dentro los husos horarios
   (`time/tzdata`), porque la imagen puede no tenerlos.
 - [ ] `frontdoor` pasa a la web la dirección de quien llama, que hoy descarta. Hay que mirar en la
@@ -160,6 +160,10 @@ y `Requirements(ctx) (Requirements, error)`, sobre una interfaz `Store` con las 
 - [ ] De punta a punta: crear, confirmar e ingresar; menor; correo usado; código malo; el alta que
   sustituye a otra.
 - [ ] Tiempo: 100 altas nuevas y 100 repetidas.
+- [ ] Dos límites para `mvp1-pendientes.md`. Falta uno por origen: sin él se pueden gastar los cinco
+  envíos por hora de un correo ajeno, y cada rechazo de un menor escribe un evento de riesgo. Los
+  contadores no van en Go. Y el minuto de la base cuenta desde que empieza el alta, así que entre dos
+  códigos pasa algo menos: con Supabase hay que comprobar que su propio mínimo no rechace el segundo.
 
 ### 7. Cerrar
 

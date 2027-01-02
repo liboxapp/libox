@@ -1,6 +1,12 @@
 package signup
 
-import "context"
+import (
+	"context"
+	"time"
+
+	"github.com/liboxapp/libox/backend/internal/auth"
+	"github.com/liboxapp/libox/backend/internal/store"
+)
 
 // codeOtherAccount is the rejection of Complete when the attempt is completed with another account.
 const codeOtherAccount = "ERR_OPER_STATE"
@@ -54,11 +60,13 @@ type Start struct {
 	Accepted                          []Acceptance
 }
 
-// Started is an open attempt. Stale are the identities of the sign-ups that it replaces.
+// Started is an open attempt. Stale are the identities of the sign-ups that it replaces. RetryAfter comes
+// with RateLimited alone.
 type Started struct {
 	State       State
 	ChallengeID string
 	Stale       []string
+	RetryAfter  time.Duration
 }
 
 // SealedAcceptance is an acceptance as it is stored. The address is sealed for the row with that id.
@@ -77,13 +85,22 @@ type Completion struct {
 	DeviceFingerprint, UserAgent              string
 }
 
-// CodeUse is the account that a code is for. It is empty unless the state is OK.
+// CodeUse is the account that a code is for. It is all there with OK alone, and RetryAfter with
+// RateLimited.
 type CodeUse struct {
 	State       State
 	UserID      string
 	EmailSealed []byte
 	Subject     string
+	RetryAfter  time.Duration
 }
+
+// TooSoon refuses a code to whoever has to wait for it.
+type TooSoon struct{ After time.Duration }
+
+func (e *TooSoon) Error() string { return auth.CodeRateLimited + ": " + e.After.String() + " left" }
+
+func (e *TooSoon) Unwrap() error { return &store.Error{Code: auth.CodeRateLimited} }
 
 // Underage is what stays of a minor who tried to sign up. Never the date of birth.
 type Underage struct {
@@ -92,12 +109,12 @@ type Underage struct {
 }
 
 // Store is the sign-up in the database. Its rules are the database's: who replaces whom, how many codes
-// are sent and tried, and that each step runs once.
+// are sent and tried, and that each step runs once. ProviderCreated, Complete and Confirm can be asked
+// again: they answer the same, and write nothing else.
 type Store interface {
 	Requirements(ctx context.Context) (Requirements, error)
 	Start(ctx context.Context, trace string, start Start) (Started, error)
 	ProviderCreated(ctx context.Context, attemptID string) (State, error)
-	// Complete can be asked again: a sign-up that was completed already answers Completed.
 	Complete(ctx context.Context, trace string, completion Completion) (State, error)
 	// Compensate notes that the identity of the attempt is deleted.
 	Compensate(ctx context.Context, attemptID string) (State, error)

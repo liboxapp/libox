@@ -232,6 +232,18 @@ func wantCalls(t *testing.T, w *world, want ...string) {
 	}
 }
 
+// losing loses the answer to the first calls with that name.
+func losing(call string, times int) func(*world) {
+	return func(w *world) {
+		w.fails[call] = errLost
+		w.before[call] = func(context.Context) {
+			if times--; times < 0 {
+				delete(w.fails, call)
+			}
+		}
+	}
+}
+
 // failing gives a copy of the failures with another one.
 func failing(call string, err error) func(*world) {
 	return func(w *world) {

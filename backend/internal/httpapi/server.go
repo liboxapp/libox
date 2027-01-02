@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"runtime/debug"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -134,6 +135,10 @@ func (s *server) writeError(w http.ResponseWriter, r *http.Request, err error) {
 	}
 	if result.status == http.StatusUnauthorized {
 		w.Header().Set("WWW-Authenticate", "Bearer")
+	}
+	var soon *signup.TooSoon
+	if errors.As(err, &soon) {
+		w.Header().Set("Retry-After", strconv.Itoa(int(soon.After.Seconds())))
 	}
 	s.logger.Log(r.Context(), level, "request rejected", "trace_id", traceOf(r), "code", result.code,
 		"status", result.status, "method", r.Method, "path", r.URL.Path, "cause", err.Error())
