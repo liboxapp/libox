@@ -147,7 +147,7 @@ y `Requirements(ctx) (Requirements, error)`, sobre una interfaz `Store` con las 
 `local/seed_market.sql`, `local/fixtures.json`, `local/stack.py`, `backend/cmd/`, `e2e/`.
 
 - [x] El adaptador pone el emisor y el mercado en Empezar, y manda nulo si no hay `User-Agent`. El
-  servicio sigue el borrador 4 del contrato.
+  servicio sigue el borrador 5 del contrato.
 - [x] `cmd/api` arma el alta, espera a `Wait()` al apagarse y lleva dentro los husos horarios
   (`time/tzdata`), porque la imagen puede no tenerlos.
 - [x] `frontdoor` pasa a la web la dirección de quien llama. Es la de `CF-Connecting-IP`, que pone

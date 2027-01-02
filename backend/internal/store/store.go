@@ -31,6 +31,7 @@ const (
 	sqlStateGuard  = "LBG01"
 	sqlStateUnique = "23505"
 	sqlStateNoRow  = "23503"
+	sqlStateCheck  = "23514"
 )
 
 var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
@@ -106,19 +107,15 @@ func IsLost(err error) bool {
 	return !errors.As(err, &raised) || strings.HasPrefix(raised.Code, "08") || strings.HasPrefix(raised.Code, "XX")
 }
 
-// unable are the classes of SQLSTATE that say that the database could not do it now: a transaction undone,
-// no resources, a lock or a time that ran out, somebody stopping it, and its disk.
-var unable = map[string]bool{"40": true, "53": true, "55": true, "57": true, "58": true}
-
-// CouldNot reports whether the same call, asked again, may go well: the database did not say that it was
-// wrong. Any other error is its answer, and it will be the same one.
+// CouldNot reports whether err is not an answer about the call. Only a rejection with a code of ours, or a
+// value that its type does not take, says that the call is wrong, and will say it again.
 func CouldNot(err error) bool {
-	if IsLost(err) {
-		return true
-	}
 	var rejection *Error
+	if err == nil || errors.As(err, &rejection) {
+		return false
+	}
 	var raised *pgconn.PgError
-	return !errors.As(err, &rejection) && errors.As(err, &raised) && len(raised.Code) == 5 && unable[raised.Code[:2]]
+	return !errors.As(err, &raised) || raised.Code != sqlStateCheck
 }
 
 // OrNotFound translates a query that found no row.

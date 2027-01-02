@@ -3,6 +3,7 @@ package signup
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -154,10 +155,10 @@ func TestASignUpThatFailsHalfwayLeavesNoIdentity(t *testing.T) {
 		"the database says something new": {func(w *world) { w.completed = []State{"NEW"} }, append([]string{create, created, complete}, undo...)},
 		"the account cannot be sealed":    {failing("seal", errLost), undo[1:]},
 		"the device has no hash":          {failing("hash device", errLost), undo[1:]},
-		// The attempt keeps its identity until it is known to be deleted.
-		"it cannot be undone": {func(w *world) {
+		// The next sign-up with that email finds it in its list, and deletes it.
+		"the identity cannot be deleted": {func(w *world) {
 			w.fails["create identity"], w.fails["delete identity"] = errLost, errLost
-		}, []string{create, undo[0]}},
+		}, append([]string{create}, undo...)},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s, w := newService(t)
@@ -266,26 +267,36 @@ func TestALostAnswerDoesNotDeleteTheIdentityOfAnAccount(t *testing.T) {
 	}
 }
 
-// The second call may be refused, and that says nothing of the first one.
-func TestARepetitionThatIsRefusedDoesNotUndoWhatMayBeDone(t *testing.T) {
+// The same call, asked again, is only refused if the first one did nothing. Any other failure of the second
+// one says nothing of the first.
+func TestOnlyARefusalOfTheRepetitionUndoesWhatMayBeDone(t *testing.T) {
+	undo := []string{"delete identity its own", "compensate " + testChallenge}
 	for _, step := range []string{"created", "complete"} {
-		t.Run(step, func(t *testing.T) {
-			s, w := newService(t)
-			losing(step, 1)(w)
-			lose := w.before[step]
-			w.before[step] = func(ctx context.Context) {
-				if lose(ctx); w.fails[step] == nil {
-					w.fails[step] = &pgconn.PgError{Code: "42501"}
+		for name, test := range map[string]struct {
+			second error
+			want   []string
+		}{"refused": {errRefused, undo}, "failed": {&pgconn.PgError{Code: "42501"}, nil}} {
+			t.Run(step+" "+name, func(t *testing.T) {
+				s, w := newService(t)
+				losing(step, 1)(w)
+				lose := w.before[step]
+				w.before[step] = func(ctx context.Context) {
+					if lose(ctx); w.fails[step] == nil {
+						w.fails[step] = test.second
+					}
 				}
-			}
-			if _, err := s.Register(t.Context(), testTrace, anInput()); err != nil {
-				t.Fatal(err)
-			}
-			s.Wait()
-			if last := w.calls[len(w.calls)-2:]; last[0] != step+" "+testChallenge || last[1] != last[0] {
-				t.Errorf("calls: %q, want none after asking twice", w.calls)
-			}
-		})
+				if _, err := s.Register(t.Context(), testTrace, anInput()); err != nil {
+					t.Fatal(err)
+				}
+				s.Wait()
+				steps := []string{"requirements", "start", "create identity", "created " + testChallenge}
+				if step == "complete" {
+					steps = append(steps, "complete "+testChallenge)
+				}
+				steps = append(steps, steps[len(steps)-1]) // again
+				wantCalls(t, w, append(steps, test.want...)...)
+			})
+		}
 	}
 }
 
@@ -652,24 +663,41 @@ func TestASignUpReplacedWhileItsCodeWasCheckedIsNotConfirmed(t *testing.T) {
 	}
 }
 
-func TestAProviderThatFailsIsNotAWrongCode(t *testing.T) {
-	unavailable := &store.Error{Code: auth.CodeUnavailable}
-	s, w := newService(t)
-	w.fails["check code"] = unavailable
-	if err := s.Confirm(t.Context(), testTrace, testChallenge, "123456"); !store.HasCode(err, auth.CodeUnavailable) {
-		t.Errorf("Confirm = %v", err)
-	}
-	wantCalls(t, w, "use code "+testChallenge, "check code 123456")
-	w.fails["check code"], w.fails["is confirmed"] = &store.Error{Code: auth.CodeInvalidCredentials}, unavailable
-	if err := s.Confirm(t.Context(), testTrace, testChallenge, "123456"); !store.HasCode(err, auth.CodeUnavailable) {
-		t.Errorf("Confirm = %v", err)
+// It is only asked about an email that had no owner, so its failure would tell which ones have one.
+func TestAProviderThatFailsGetsTheAnswerOfAWrongCode(t *testing.T) {
+	unavailable, wrong := &store.Error{Code: auth.CodeUnavailable}, &store.Error{Code: auth.CodeInvalidCredentials}
+	use, check, ask := "use code "+testChallenge, "check code 123456", "is confirmed "+testSubject
+	for name, test := range map[string]struct {
+		fails   map[string]error
+		want    []string
+		isAlarm bool
+	}{
+		"a wrong code":          {map[string]error{"check code": wrong}, []string{use, check, ask}, false},
+		"it does not answer":    {map[string]error{"check code": unavailable}, []string{use, check}, true},
+		"it asks to wait":       {map[string]error{"check code": &store.Error{Code: auth.CodeRateLimited}}, []string{use, check}, true},
+		"it fails at the doubt": {map[string]error{"check code": wrong, "is confirmed": unavailable}, []string{use, check, ask}, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, w := newService(t)
+			var log strings.Builder
+			s.logger = slog.New(slog.NewTextHandler(&log, nil))
+			w.fails = test.fails
+			if err := s.Confirm(t.Context(), testTrace, testChallenge, "123456"); !store.HasCode(err, auth.CodeInvalidCredentials) {
+				t.Errorf("Confirm = %v", err)
+			}
+			wantCalls(t, w, test.want...)
+			if isAlarm := strings.Contains(log.String(), "level=ERROR") && strings.Contains(log.String(), testTrace); isAlarm != test.isAlarm {
+				t.Errorf("alarm = %t: %s", isAlarm, &log)
+			}
+		})
 	}
 }
 
 func TestACodeOfAnotherAccountCannotBeRead(t *testing.T) {
 	s, w := newService(t)
 	w.code.UserID = testSubject
-	if err := s.Confirm(t.Context(), testTrace, testChallenge, "123456"); !errors.Is(err, pii.ErrUnreadable) {
+	err := s.Confirm(t.Context(), testTrace, testChallenge, "123456")
+	if !store.HasCode(err, auth.CodeInvalidCredentials) || !errors.Is(err, pii.ErrUnreadable) {
 		t.Errorf("Confirm = %v", err)
 	}
 	wantCalls(t, w, "use code "+testChallenge)

@@ -169,7 +169,8 @@ func TestEveryCodeThatDoesNotWorkGetsTheSameAnswer(t *testing.T) {
 	}
 	response, _, _ := signUpAnswer(t, prepare, "POST", verifyPath, verifyJSON)
 	message := assertError(t, response, http.StatusUnauthorized, auth.CodeInvalidCredentials)
-	if want := "El código no es correcto o ya venció. Pide otro."; message != want {
+	// It is also the answer when the provider fails, so it does not say that the code is wrong.
+	if want := "No pudimos confirmar tu correo con ese código. Inténtalo otra vez o pide otro."; message != want {
 		t.Errorf("message = %q", message)
 	}
 }
