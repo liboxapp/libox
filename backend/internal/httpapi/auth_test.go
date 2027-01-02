@@ -24,6 +24,9 @@ const (
 )
 
 // fakeAuth lets in whoever sends the id of a person as a token, and records the rest.
+// newcomerID signed up: it is not one of the fixtures.
+const newcomerID = "b9000000-0000-4000-8000-000000000001"
+
 type fakeAuth struct {
 	calls [][]string
 	err   error
@@ -36,7 +39,7 @@ func (f *fakeAuth) record(call ...string) error {
 
 // known refuses the token of nobody, as the service does.
 func (f *fakeAuth) known(access string) error {
-	if f.err == nil && access != ownerID && access != staffID {
+	if f.err == nil && access != ownerID && access != staffID && access != newcomerID {
 		return &store.Error{Code: auth.CodeExpired}
 	}
 	return nil
@@ -75,6 +78,8 @@ func (f *fakeAuth) Authenticate(_ context.Context, _, access string) (store.Acto
 		return store.Actor{}, f.err
 	case access == ownerID:
 		return store.Actor{ID: ownerID}, nil
+	case access == newcomerID:
+		return store.Actor{ID: newcomerID}, nil
 	case access == staffID:
 		return store.Actor{ID: staffID, Subrole: "ADMIN_COMPLIANCE"}, nil
 	}
@@ -184,6 +189,12 @@ func TestSessionTellsWhoItIs(t *testing.T) {
 	assertCalls(t, api.service, call{"Verified", clients.Actor{}, []string{ownerID}})
 	assertJSON(t, newTestAPI().do("GET", "/api/v2/auth/session", staffID, ""), http.StatusOK, `{"user_id": "`+staffID+`", "name": "Carmen Salas",
 		"role": "Cumplimiento", "staff": true, "verified": false, "trace_id": "`+traceID+`"}`)
+}
+
+// Whoever signed up gave no name.
+func TestASessionOfANewAccountHasNoNameOfItsOwn(t *testing.T) {
+	assertJSON(t, newTestAPI().do("GET", "/api/v2/auth/session", newcomerID, ""), http.StatusOK, `{"user_id": "`+newcomerID+`",
+		"name": "Tu cuenta", "role": "", "staff": false, "verified": false, "trace_id": "`+traceID+`"}`)
 }
 
 // open are the routes that nobody has to sign in for. Any other one of this package is private, also

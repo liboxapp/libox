@@ -163,6 +163,9 @@ func (s *server) signOut(r *http.Request) (any, error) {
 	}{input.Scope, "REVOKED", traceOf(r)}, nil
 }
 
+// unnamed is how the header calls whoever signed up, who is not in the fixtures.
+const unnamed = "Tu cuenta"
+
 // getSession is not in the contract. The name and the role are the fixtures': no table has them yet.
 func (s *server) getSession(r *http.Request) (any, error) {
 	actor, err := s.actorOf(r)
@@ -180,7 +183,7 @@ func (s *server) getSession(r *http.Request) (any, error) {
 		Staff    bool   `json:"staff"`
 		Verified bool   `json:"verified"`
 		TraceID  string `json:"trace_id"`
-	}{ID: actor.ID, Staff: actor.IsStaff(), Verified: verified[actor.ID], TraceID: traceOf(r)}
+	}{ID: actor.ID, Name: unnamed, Staff: actor.IsStaff(), Verified: verified[actor.ID], TraceID: traceOf(r)}
 	for _, person := range s.people {
 		if person.ID == actor.ID {
 			body.Name, body.Role = person.Name, person.Role

@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 
@@ -5,9 +6,17 @@ type Account = { id: string; name: string; role: string; email: string; subrole:
 type Grant = { access_token: string; refresh_token: string };
 
 const fixtures = JSON.parse(readFileSync('local/fixtures.json', 'utf8')) as {
-  people: Account[]; test_password: string; test_code: string;
+  people: Account[]; test_password: string; test_code: string; test_keys: { email: string; phone: string };
 };
 export const { people: PEOPLE, test_password: PASSWORD, test_code: CODE } = fixtures;
+
+const hashOf = (purpose: 'email' | 'phone', value: string) =>
+  createHmac('sha256', Buffer.from(fixtures.test_keys[purpose], 'hex')).update(`${purpose}:${value}`).digest('hex');
+
+/** How the database knows an email, which is never there as it is. */
+export const emailHash = (email: string) => hashOf('email', email);
+/** And a phone, from its 9 numbers. */
+export const phoneHash = (phone: string) => hashOf('phone', `+51${phone}`);
 
 function person(name: string) {
   const found = PEOPLE.find((one) => one.name.startsWith(name));

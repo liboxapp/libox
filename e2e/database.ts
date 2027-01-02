@@ -25,11 +25,16 @@ export function queryAsOwner<Row>(sql: string): Row[] {
 }
 
 /**
- * Suspends or resumes the market with the function of local/seed_market.sql. It is the only thing
- * a scenario writes as the owner: the application cannot do it.
+ * Suspends or resumes the market with the function of local/seed_market.sql. This and aMinuteLater
+ * are all that a scenario writes as the owner: the application cannot do it.
  */
 export function setMarket(status: 'ACTIVE' | 'SUSPENDED_L1'): void {
   runAsOwner(`SELECT local_owner.set_market('${status}')`);
+}
+
+/** As if a minute had gone by since the last code sent to that email or that phone. */
+export function aMinuteLater(emailHash: string, phoneHash: string): void {
+  runAsOwner(`SELECT local_owner.a_minute_later('${emailHash}', '${phoneHash}')`);
 }
 
 export type Trail = {

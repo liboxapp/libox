@@ -43,15 +43,29 @@ func open(t *testing.T, address string) *pgxpool.Pool {
 // and money cannot be read as libox_app.
 func AsOwner(t *testing.T, query string, args []any, into ...any) {
 	t.Helper()
+	err := pgx.BeginTxFunc(t.Context(), asOwner(t), pgx.TxOptions{AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+		return tx.QueryRow(t.Context(), query, args...).Scan(into...)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func asOwner(t *testing.T) *pgxpool.Pool {
+	t.Helper()
 	owner, err := url.Parse(address(t))
 	if err != nil {
 		t.Fatal(err)
 	}
 	owner.User = url.User("postgres")
-	err = pgx.BeginTxFunc(t.Context(), open(t, owner.String()), pgx.TxOptions{AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
-		return tx.QueryRow(t.Context(), query, args...).Scan(into...)
-	})
-	if err != nil {
+	return open(t, owner.String())
+}
+
+// AMinuteLater lets somebody sign up again with that email or that phone, as if a minute had gone by. It
+// is the only thing that a test writes as the owner, with a function of local/seed_market.sql.
+func AMinuteLater(t *testing.T, emailHash, phoneHash string) {
+	t.Helper()
+	if _, err := asOwner(t).Exec(t.Context(), "SELECT local_owner.a_minute_later($1, $2)", emailHash, phoneHash); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -90,9 +104,9 @@ func NewAccount(t *testing.T, pool *pgxpool.Pool) (id, subject string) {
 		if _, err := tx.Exec(t.Context(), "SET LOCAL ROLE libox_app"); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(t.Context(), `INSERT INTO users (id, market_code, status, email_enc, email_hash, phone_enc, phone_hash,
+		if _, err := tx.Exec(t.Context(), `INSERT INTO users (id, market_code, status, email_enc, email_hash, email_verified_at, phone_enc, phone_hash,
 		    birth_date_enc, auth_issuer, auth_subject, document_type, document_number_hash)
-		  VALUES ($1::text::uuid, 'PE', 'ACTIVE', '\x00', $2, '\x00', $3, '\x00', 'https://auth.libox.test', $5, 'DNI', $4)`,
+		  VALUES ($1::text::uuid, 'PE', 'ACTIVE', '\x00', $2, now(), '\x00', $3, '\x00', 'https://auth.libox.test', $5, 'DNI', $4)`,
 			id, SHA256("email:"+id), SHA256("phone:"+id), SHA256("document:"+id), subject); err != nil {
 			return err
 		}
