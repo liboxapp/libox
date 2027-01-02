@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -38,12 +39,14 @@ const (
 	programTimeout = 15 * time.Second
 )
 
-// program is one of the parts. health is an address that answers when it is up.
+// program is one of the parts. health is an address that answers when it is up, and after, if it has
+// one, the health of another that has to be up before this one starts.
 type program struct {
 	name    string
 	command []string
 	env     map[string]string
 	health  string
+	after   string
 }
 
 func main() {
@@ -87,7 +90,7 @@ func run(ctx context.Context, getenv func(string) string, logger *slog.Logger) e
 	defer running.Wait()
 	defer stopWorking()
 	for _, p := range all {
-		running.Go(func() { keepRunning(working, p, restartDelay, logger) })
+		running.Go(func() { start(working, p, restartDelay, logger) })
 	}
 	running.Go(func() {
 		waitForAll(working, all, askEvery, logger)
@@ -108,26 +111,31 @@ func run(ctx context.Context, getenv func(string) string, logger *slog.Logger) e
 }
 
 // programs says what runs and what each part is told, which is only what it needs: the web does
-// not learn how to enter the database, and nobody but the door knows its password.
+// not learn how to enter the database, and nobody but the door knows its password. The service and
+// the provider share a key that is drawn here, so it is written nowhere.
 func programs(getenv func(string) string) []program {
-	authURL := "http://" + authAddr + "/auth/v1"
+	authURL, apiHealth := "http://"+authAddr+"/auth/v1", "http://"+apiAddr+"/healthz"
+	serviceKey, databaseURL := rand.Text(), getenv("LIBOX_DATABASE_URL")
 	return []program{
 		{
 			name:    "localauth",
 			command: []string{"./localauth"},
 			env: map[string]string{
 				"LIBOX_ENV": localenv.Sandbox, "LIBOX_LOCAL_FIXTURES": fixtures, "LIBOX_AUTH_ADDR": authAddr,
+				"LIBOX_AUTH_SERVICE_KEY": serviceKey, "LIBOX_DATABASE_URL": databaseURL,
 			},
 			health: authURL + "/.well-known/jwks.json",
+			// Its accounts are in the database: one at a time knocks there until it opens.
+			after: apiHealth,
 		},
 		{
 			name:    "api",
 			command: []string{"./api"},
 			env: map[string]string{
 				"LIBOX_ENV": localenv.Sandbox, "LIBOX_LOCAL_FIXTURES": fixtures, "LIBOX_API_ADDR": apiAddr,
-				"LIBOX_AUTH_URL": authURL, "LIBOX_DATABASE_URL": getenv("LIBOX_DATABASE_URL"),
+				"LIBOX_AUTH_URL": authURL, "LIBOX_AUTH_SERVICE_KEY": serviceKey, "LIBOX_DATABASE_URL": databaseURL,
 			},
-			health: "http://" + apiAddr + "/healthz",
+			health: apiHealth,
 		},
 		{
 			name:    "web",
@@ -152,6 +160,13 @@ func (p program) check() error {
 		_, err = localenv.Load(getenv)
 	}
 	return err
+}
+
+// start runs the program once the one that it needs is up.
+func start(ctx context.Context, p program, first time.Duration, logger *slog.Logger) {
+	if p.after == "" || waitFor(ctx, p.after, askEvery) {
+		keepRunning(ctx, p, first, logger)
+	}
 }
 
 // keepRunning starts the program again whenever it stops. When Supabase has paused the database
@@ -189,15 +204,23 @@ func nextDelay(first, last, lasted time.Duration) time.Duration {
 // waitForAll returns when every program has answered once. From then on the door sends everybody
 // to the web, and says itself that it is starting if the web does not answer.
 func waitForAll(ctx context.Context, all []program, every time.Duration, logger *slog.Logger) {
-	client := &http.Client{Timeout: 30 * time.Second}
 	for _, p := range all {
-		for !answers(ctx, client, p.health) {
-			if pause(ctx, every); ctx.Err() != nil {
-				return
-			}
+		if !waitFor(ctx, p.health, every) {
+			return
 		}
 		logger.Info("a program answers", "program", p.name)
 	}
+}
+
+// waitFor returns when the address has answered, or with false if it is time to stop.
+func waitFor(ctx context.Context, address string, every time.Duration) bool {
+	client := &http.Client{Timeout: 30 * time.Second}
+	for !answers(ctx, client, address) {
+		if pause(ctx, every); ctx.Err() != nil {
+			return false
+		}
+	}
+	return true
 }
 
 func answers(ctx context.Context, client *http.Client, address string) bool {

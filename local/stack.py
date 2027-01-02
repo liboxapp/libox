@@ -13,6 +13,7 @@ import hashlib
 import os
 import pathlib
 import re
+import secrets
 import shutil
 import signal
 import socket
@@ -64,6 +65,8 @@ class Stack:
     def __init__(self, profile):
         self.profile = profile
         self.container, self.db_port, self.auth_port, self.api_port, self.web_port = PROFILES[profile]
+        # It lets the API create and delete accounts in the provider. Only the two of this run know it.
+        self.service_key = secrets.token_hex(32)
         self.processes = []
         self.container_started = False
         self.sweeper = None
@@ -187,12 +190,13 @@ class Stack:
         return "http://127.0.0.1:%d/auth/v1" % self.auth_port
 
     def start_provider(self):
-        self.start_go("localauth", LIBOX_AUTH_ADDR="127.0.0.1:%d" % self.auth_port)
+        self.start_go("localauth", LIBOX_AUTH_ADDR="127.0.0.1:%d" % self.auth_port,
+                      LIBOX_AUTH_SERVICE_KEY=self.service_key, LIBOX_DATABASE_URL=self.database_url())
         wait_http(self.auth_url() + "/.well-known/jwks.json", "el proveedor de ensayo", self.processes)
 
     def start_api(self):
         self.start_go("api", LIBOX_DATABASE_URL=self.database_url(), LIBOX_AUTH_URL=self.auth_url(),
-                      LIBOX_API_ADDR="127.0.0.1:%d" % self.api_port)
+                      LIBOX_AUTH_SERVICE_KEY=self.service_key, LIBOX_API_ADDR="127.0.0.1:%d" % self.api_port)
         wait_http("http://127.0.0.1:%d/healthz" % self.api_port, "la API", self.processes)
 
     def start_web(self):

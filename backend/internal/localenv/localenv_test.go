@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/liboxapp/libox/backend/internal/pii"
 )
 
 const validFixtures = `{
@@ -15,9 +17,18 @@ const validFixtures = `{
   ],
   "test_password": "test-password",
   "test_code": "123456",
+  "test_keys": {
+    "data": "0101010101010101010101010101010101010101010101010101010101010101",
+    "email": "0202020202020202020202020202020202020202020202020202020202020202",
+    "phone": "0303030303030303030303030303030303030303030303030303030303030303",
+    "ip": "0404040404040404040404040404040404040404040404040404040404040404",
+    "device": "0505050505050505050505050505050505050505050505050505050505050505"
+  },
   "identity_provider": "IDP_LOCAL",
   "legal_documents": ["a3000000-0000-4000-8000-000000000001"]
 }`
+
+const testServiceKey = "a-service-key-of-this-run"
 
 func writeFixtures(t *testing.T, content string) string {
 	t.Helper()
@@ -32,12 +43,13 @@ func writeFixtures(t *testing.T, content string) string {
 func environment(t *testing.T, overrides map[string]string) func(string) string {
 	t.Helper()
 	env := map[string]string{
-		"LIBOX_ENV":            "local",
-		"LIBOX_AUTH_ADDR":      "127.0.0.1:8090",
-		"LIBOX_AUTH_URL":       "http://127.0.0.1:8090/auth/v1",
-		"LIBOX_DATABASE_URL":   "postgres://libox_api@127.0.0.1:55417/mod_esquema",
-		"LIBOX_API_ADDR":       "127.0.0.1:8080",
-		"LIBOX_LOCAL_FIXTURES": writeFixtures(t, validFixtures),
+		"LIBOX_ENV":              "local",
+		"LIBOX_AUTH_ADDR":        "127.0.0.1:8090",
+		"LIBOX_AUTH_URL":         "http://127.0.0.1:8090/auth/v1",
+		"LIBOX_AUTH_SERVICE_KEY": testServiceKey,
+		"LIBOX_DATABASE_URL":     "postgres://libox_api@127.0.0.1:55417/mod_esquema",
+		"LIBOX_API_ADDR":         "127.0.0.1:8080",
+		"LIBOX_LOCAL_FIXTURES":   writeFixtures(t, validFixtures),
 	}
 	for name, value := range overrides {
 		env[name] = value
@@ -84,6 +96,50 @@ func TestLoadReadsTheLocalEnvironment(t *testing.T) {
 func TestLoadReadsTheFixturesOfThisRepository(t *testing.T) {
 	if _, err := load(t, map[string]string{"LIBOX_LOCAL_FIXTURES": "../../../local/fixtures.json"}); err != nil {
 		t.Fatalf("Load: %v", err)
+	}
+}
+
+func TestLoadGivesTheKeysOfTheFixtures(t *testing.T) {
+	config, err := load(t, nil)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	// What HMAC-SHA256 gives for that key and that message, by another tool.
+	const want = "9da40b3d9cf9d5f3a9d1b6632731746dd3eb5a5fe7e693241967eec914a379f8"
+	if got, err := pii.New(config.Keys).EmailHash(t.Context(), "Rosa@libox.test"); err != nil || got != want {
+		t.Errorf("EmailHash: %s, %v", got, err)
+	}
+}
+
+func TestLoadRefusesKeysThatDoNotServe(t *testing.T) {
+	for name, change := range map[string][2]string{
+		"none":                  {`"test_keys"`, `"other_keys"`},
+		"one that is not there": {`"phone": "` + strings.Repeat("03", 32), `"phone": "`},
+		"one that is not hex":   {strings.Repeat("04", 32), strings.Repeat("zz", 32)},
+		"one with two uses":     {strings.Repeat("05", 32), strings.Repeat("02", 32)},
+	} {
+		content := strings.Replace(validFixtures, change[0], change[1], 1)
+		if content == validFixtures {
+			t.Fatalf("%s: nothing changed", name)
+		}
+		if _, err := load(t, map[string]string{"LIBOX_LOCAL_FIXTURES": writeFixtures(t, content)}); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}
+
+func TestBothSidesNeedTheServiceKey(t *testing.T) {
+	config, err := load(t, nil)
+	provider, providerErr := LoadProvider(environment(t, nil))
+	if err != nil || providerErr != nil || config.ServiceKey != testServiceKey || provider.ServiceKey != testServiceKey {
+		t.Errorf("%q, %v; %q, %v", config.ServiceKey, err, provider.ServiceKey, providerErr)
+	}
+	missing := map[string]string{"LIBOX_AUTH_SERVICE_KEY": ""}
+	if _, err := load(t, missing); err == nil {
+		t.Error("the service starts without it")
+	}
+	if _, err := LoadProvider(environment(t, missing)); err == nil {
+		t.Error("the provider starts without it")
 	}
 }
 
@@ -216,6 +272,9 @@ func TestLoadProvider(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadProvider: %v", err)
 	}
+	if config.DatabaseURL != "postgres://libox_api@127.0.0.1:55417/mod_esquema" {
+		t.Errorf("unexpected database: %q", config.DatabaseURL)
+	}
 	if config.Addr != "127.0.0.1:8090" || config.Fixtures.TestPassword != "test-password" || config.Fixtures.TestCode != "123456" {
 		t.Errorf("unexpected config: %+v", config)
 	}
@@ -226,12 +285,14 @@ func TestLoadProvider(t *testing.T) {
 
 func TestLoadProviderRefusesToRunAnywhereElse(t *testing.T) {
 	for name, override := range map[string]map[string]string{
-		"production":     {"LIBOX_ENV": "production"},
-		"no environment": {"LIBOX_ENV": ""},
-		"every address":  {"LIBOX_AUTH_ADDR": "0.0.0.0:8090"},
-		"no address":     {"LIBOX_AUTH_ADDR": ""},
-		"no password":    {"LIBOX_LOCAL_FIXTURES": writeFixtures(t, `{"people": [{"id": "a", "name": "A", "email": "a@x"}], "test_code": "123456"}`)},
-		"no code":        {"LIBOX_LOCAL_FIXTURES": writeFixtures(t, `{"people": [{"id": "a", "name": "A", "email": "a@x"}], "test_password": "p"}`)},
+		"production":      {"LIBOX_ENV": "production"},
+		"no environment":  {"LIBOX_ENV": ""},
+		"every address":   {"LIBOX_AUTH_ADDR": "0.0.0.0:8090"},
+		"no address":      {"LIBOX_AUTH_ADDR": ""},
+		"no database":     {"LIBOX_DATABASE_URL": ""},
+		"a real database": {"LIBOX_DATABASE_URL": pooler},
+		"no password":     {"LIBOX_LOCAL_FIXTURES": writeFixtures(t, `{"people": [{"id": "a", "name": "A", "email": "a@x"}], "test_code": "123456"}`)},
+		"no code":         {"LIBOX_LOCAL_FIXTURES": writeFixtures(t, `{"people": [{"id": "a", "name": "A", "email": "a@x"}], "test_password": "p"}`)},
 	} {
 		if _, err := LoadProvider(environment(t, override)); err == nil {
 			t.Errorf("%s: accepted", name)
