@@ -59,7 +59,7 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	signUp := signup.New(signup.Options{
 		Store:      signup.NewPostgres(pool, localenv.AuthIssuer, logger),
 		Identities: auth.NewIdentities(config.AuthURL, config.ServiceKey, provider, logger),
-		Vault:      pii.New(config.Keys), Logger: logger, Now: time.Now, TestEmailsOnly: true,
+		Vault:      pii.New(config.Keys), Logger: logger, Now: time.Now,
 	})
 	server := &http.Server{
 		Addr:              config.Addr,
@@ -69,9 +69,14 @@ func run(ctx context.Context, logger *slog.Logger) error {
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
+	return serve(ctx, server, signUp.Wait, logger)
+}
+
+// serve answers until it is asked to stop, and then waits for what it has answered and not finished.
+func serve(ctx context.Context, server *http.Server, wait func(), logger *slog.Logger) error {
 	failed := make(chan error, 1)
 	go func() { failed <- server.ListenAndServe() }()
-	logger.Info("listening", "addr", config.Addr)
+	logger.Info("listening", "addr", server.Addr)
 
 	select {
 	case err := <-failed:
@@ -86,7 +91,7 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	if err := <-failed; !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
-	if !settle(stopping, signUp.Wait) {
+	if !settle(stopping, wait) {
 		logger.Warn("some sign-ups were left halfway: another one with the same email takes their place")
 	}
 	return nil

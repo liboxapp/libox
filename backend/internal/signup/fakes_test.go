@@ -202,7 +202,7 @@ func newService(t *testing.T) (*Service, *world) {
 	w.resent = w.code
 
 	var log bytes.Buffer
-	s := New(Options{Store: w, Identities: provider{w}, Vault: vault, TestEmailsOnly: true,
+	s := New(Options{Store: w, Identities: provider{w}, Vault: vault,
 		Now: func() time.Time { return at }, Logger: slog.New(slog.NewTextHandler(&log, nil))})
 	t.Cleanup(func() {
 		s.Wait()

@@ -61,26 +61,22 @@ type Options struct {
 	Vault      *pii.Vault
 	Logger     *slog.Logger
 	Now        func() time.Time
-	// TestEmailsOnly goes with a provider that sends nothing, so that nobody leaves a real email there.
-	TestEmailsOnly bool
 }
 
 // Service signs people up.
 type Service struct {
-	store          Store
-	identities     Identities
-	vault          *pii.Vault
-	logger         *slog.Logger
-	now            func() time.Time
-	testEmailsOnly bool
-	limit          time.Duration
-	pending        sync.WaitGroup
+	store      Store
+	identities Identities
+	vault      *pii.Vault
+	logger     *slog.Logger
+	now        func() time.Time
+	limit      time.Duration
+	pending    sync.WaitGroup
 }
 
 // New builds the service.
 func New(o Options) *Service {
-	return &Service{store: o.Store, identities: o.Identities, vault: o.Vault, logger: o.Logger, now: o.Now,
-		testEmailsOnly: o.TestEmailsOnly, limit: finishLimit}
+	return &Service{store: o.Store, identities: o.Identities, vault: o.Vault, logger: o.Logger, now: o.Now, limit: finishLimit}
 }
 
 // Wait ends when nothing is left of the sign-ups that were answered.
@@ -123,6 +119,10 @@ func (s *Service) Register(ctx context.Context, trace string, in Input) (string,
 	subject := store.NewID()
 	started, err := s.store.Start(ctx, trace, Start{EmailHash: p.emailHash, PhoneHash: p.phoneHash, AddressHash: p.addressHash,
 		Subject: subject, Accepted: p.Accepted})
+	if store.IsLost(err) {
+		s.logger.Error("the database did not say whether a sign-up started", "trace_id", trace, "cause", err.Error())
+		return store.NewID(), nil // what anybody gets, and it confirms nothing
+	}
 	if err != nil {
 		return "", err
 	}
@@ -144,7 +144,7 @@ func (s *Service) check(ctx context.Context, in Input) (person, error) {
 	if p.Email, err = pii.NormalizeEmail(in.Email); err != nil {
 		return person{}, err
 	}
-	if s.testEmailsOnly && !strings.HasSuffix(p.Email, testDomain) {
+	if !strings.HasSuffix(p.Email, testDomain) { // the provider sends nothing, so nobody leaves a real one there
 		return person{}, ErrTestEmailsOnly
 	}
 	if utf8.RuneCountInString(in.Password) < minPasswordRunes || len(in.Password) > maxPasswordBytes {
@@ -265,11 +265,14 @@ func (s *Service) finish(ctx context.Context, trace, subject string, started Sta
 	}
 }
 
-// insist asks again, once, when the answer is lost. Only for a step that can be repeated.
+// insist asks again, once, when the answer is lost. Only for a step that can be repeated. If the second
+// one fails, whatever its reason, the first one is as lost as before.
 func insist(ask func() (State, error)) (State, error) {
 	state, err := ask()
 	if store.IsLost(err) {
-		return ask()
+		if again, failure := ask(); failure == nil {
+			return again, nil
+		}
 	}
 	return state, err
 }
@@ -367,6 +370,10 @@ func refused(state State) error {
 // Resend sends another code. It does not tell whether there was somebody to send it to.
 func (s *Service) Resend(ctx context.Context, trace, challengeID string) error {
 	use, err := s.store.Resend(ctx, challengeID)
+	if store.IsLost(err) {
+		s.logger.Error("the database did not say whether a code can be sent", "trace_id", trace, "attempt_id", challengeID, "cause", err.Error())
+		return nil
+	}
 	if err != nil {
 		return err
 	}

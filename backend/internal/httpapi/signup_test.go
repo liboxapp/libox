@@ -216,8 +216,8 @@ func TestTheRefusalsOfASignUp(t *testing.T) {
 		{"ERR_IDENTITY_UNDERAGE", http.StatusForbidden, "Debes ser mayor de edad para usar Libox.", false},
 		{"ERR_AUTH_RATE_LIMITED", http.StatusTooManyRequests, "Demasiados intentos. Espera unos minutos.", false},
 		{"ERR_LEGAL_ACCEPTANCE_REQUIRED", http.StatusUnprocessableEntity, "Para crear tu cuenta tienes que aceptar los documentos.", false},
-		{"ERR_LEGAL_EVIDENCE_MISMATCH", http.StatusUnprocessableEntity, "Un documento cambió mientras lo leías. Léelo otra vez y acéptalo.", false},
-		{"ERR_LEGAL_NOT_EFFECTIVE", http.StatusUnprocessableEntity, "Un documento cambió mientras lo leías. Léelo otra vez y acéptalo.", false},
+		{"ERR_LEGAL_EVIDENCE_MISMATCH", http.StatusUnprocessableEntity, "Los documentos cambiaron mientras rellenabas el formulario. Acéptalos otra vez.", false},
+		{"ERR_LEGAL_NOT_EFFECTIVE", http.StatusUnprocessableEntity, "Los documentos cambiaron mientras rellenabas el formulario. Acéptalos otra vez.", false},
 		{"ERR_LEGAL_NO_EFFECTIVE_VERSION", http.StatusServiceUnavailable, "Ahora mismo no se pueden crear cuentas. Inténtalo más tarde.", true},
 		{"ERR_AUTH_UNAVAILABLE", http.StatusServiceUnavailable, "Ahora mismo no podemos comprobar tu acceso. Inténtalo en unos minutos.", true},
 	} {

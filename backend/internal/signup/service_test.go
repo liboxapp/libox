@@ -254,6 +254,29 @@ func TestALostAnswerDoesNotDeleteTheIdentityOfAnAccount(t *testing.T) {
 	}
 }
 
+// A database that is starting again refuses the second call, and that says nothing of the first one.
+func TestARepetitionThatIsRefusedDoesNotUndoWhatMayBeDone(t *testing.T) {
+	for _, step := range []string{"created", "complete"} {
+		t.Run(step, func(t *testing.T) {
+			s, w := newService(t)
+			losing(step, 1)(w)
+			lose := w.before[step]
+			w.before[step] = func(ctx context.Context) {
+				if lose(ctx); w.fails[step] == nil {
+					w.fails[step] = &pgconn.PgError{Code: "57P03"}
+				}
+			}
+			if _, err := s.Register(t.Context(), testTrace, anInput()); err != nil {
+				t.Fatal(err)
+			}
+			s.Wait()
+			if last := w.calls[len(w.calls)-2:]; last[0] != step+" "+testChallenge || last[1] != last[0] {
+				t.Errorf("calls: %q, want none after asking twice", w.calls)
+			}
+		})
+	}
+}
+
 func TestAnIdentityIsNotedAgainWhenTheAnswerIsLost(t *testing.T) {
 	steps := []string{"requirements", "start", "create identity", "created " + testChallenge, "created " + testChallenge}
 	for name, test := range map[string]struct {
@@ -313,6 +336,17 @@ func TestWhatTheDatabaseRejectsAtTheStartIsTold(t *testing.T) {
 	}
 	s.Wait()
 	wantCalls(t, w, "requirements", "start", "requirements", "start")
+}
+
+// It may be noted, so it is not asked again, and the visitor is told the same as with any other answer.
+func TestASignUpThatTheDatabaseDoesNotAnswerLooksLikeTheRest(t *testing.T) {
+	s, w := newService(t)
+	w.fails["start"] = errLost
+	if challenge, err := s.Register(t.Context(), testTrace, anInput()); err != nil || !store.IsUUID(challenge) {
+		t.Errorf("Register = %q, %v", challenge, err)
+	}
+	s.Wait()
+	wantCalls(t, w, "requirements", "start")
 }
 
 func TestTheAgeIsTheOneInTheMarketToday(t *testing.T) {
@@ -448,16 +482,6 @@ func TestTheLongestAndShortestPasswordsAreTaken(t *testing.T) {
 			t.Errorf("%d bytes: %v", len(password), err)
 		}
 		s.Wait()
-	}
-}
-
-func TestWithARealProviderEveryEmailIsTaken(t *testing.T) {
-	s, _ := newService(t)
-	s.testEmailsOnly = false
-	input := anInput()
-	input.Email = "ana@example.com"
-	if _, err := s.Register(t.Context(), testTrace, input); err != nil {
-		t.Error(err)
 	}
 }
 
@@ -651,10 +675,20 @@ func TestAskingForAnotherCodeDoesNotTellWhetherThereIsASignUp(t *testing.T) {
 	wantCalls(t, w, "resend "+testChallenge, "resend "+testChallenge, "resend "+testChallenge)
 }
 
-func TestAResendThatTheDatabaseCannotAnswerFails(t *testing.T) {
+func TestAResendThatTheDatabaseDoesNotAnswerLooksLikeTheRest(t *testing.T) {
 	s, w := newService(t)
 	w.fails["resend"] = errLost
-	if err := s.Resend(t.Context(), testTrace, testChallenge); !errors.Is(err, errLost) {
+	if err := s.Resend(t.Context(), testTrace, testChallenge); err != nil {
+		t.Errorf("Resend = %v", err)
+	}
+	s.Wait()
+	wantCalls(t, w, "resend "+testChallenge)
+}
+
+func TestAResendThatTheDatabaseRefusesFails(t *testing.T) {
+	s, w := newService(t)
+	w.fails["resend"] = errRefused
+	if err := s.Resend(t.Context(), testTrace, testChallenge); !errors.Is(err, errRefused) {
 		t.Errorf("Resend = %v", err)
 	}
 	w.fails["resend"], w.resent = nil, CodeUse{State: "NEW"}

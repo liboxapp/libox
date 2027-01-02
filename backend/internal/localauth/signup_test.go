@@ -243,6 +243,18 @@ func TestOnlyTheServiceCreatesAndDeletes(t *testing.T) {
 		http.StatusUnauthorized, "no_authorization")
 }
 
+// Keeping it ran out of time after doing it: then the account is where it lasts, and not in memory.
+func TestAnAccountKeptWithoutAnAnswerCanBeDeleted(t *testing.T) {
+	kept := newShelf()
+	a := newSignUpAPI(t, kept)
+	const lost = "d3000000-0000-4000-8000-000000000001"
+	kept.kept[lost] = Registered{ID: lost, Email: ana}
+	expect(t, "delete", a.do("DELETE", "/admin/users/"+lost, serviceKey, nil), http.StatusNotFound, "user_not_found")
+	if len(kept.kept) != 0 {
+		t.Errorf("it is still there: %+v", kept.kept)
+	}
+}
+
 func TestTheAccountsOutliveTheProgram(t *testing.T) {
 	kept := newShelf()
 	before := newSignUpAPI(t, kept)

@@ -40,7 +40,7 @@ const (
 )
 
 // program is one of the parts. health is an address that answers when it is up, and after, if it has
-// one, the health of another that has to be up before this one starts.
+// one, the health of another that has to be up before this one starts, and that ends before it does.
 type program struct {
 	name    string
 	command []string
@@ -89,9 +89,7 @@ func run(ctx context.Context, getenv func(string) string, logger *slog.Logger) e
 	var running sync.WaitGroup
 	defer running.Wait()
 	defer stopWorking()
-	for _, p := range all {
-		running.Go(func() { start(working, p, restartDelay, logger) })
-	}
+	running.Go(func() { runAll(working, all, restartDelay, logger) })
 	running.Go(func() {
 		waitForAll(working, all, askEvery, logger)
 		isReady.Store(true)
@@ -160,6 +158,25 @@ func (p program) check() error {
 		_, err = localenv.Load(getenv)
 	}
 	return err
+}
+
+// runAll keeps the programs running, and returns when all have stopped. The one that starts last also stops
+// last: that is the provider, and the service may still need it to finish a sign-up that it has answered.
+func runAll(ctx context.Context, all []program, first time.Duration, logger *slog.Logger) {
+	lasting, stopLast := context.WithCancel(context.WithoutCancel(ctx))
+	defer stopLast()
+	var early, late sync.WaitGroup
+	for _, p := range all {
+		if p.after == "" {
+			early.Go(func() { start(ctx, p, first, logger) })
+		} else {
+			late.Go(func() { start(lasting, p, first, logger) })
+		}
+	}
+	<-ctx.Done()
+	early.Wait()
+	stopLast()
+	late.Wait()
 }
 
 // start runs the program once the one that it needs is up.

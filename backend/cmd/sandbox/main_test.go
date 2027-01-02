@@ -43,7 +43,11 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 	<-asked
-	write("asked to stop")
+	write(os.Getenv("TEST_NAME") + "asked to stop")
+	if os.Getenv("TEST_LINGERS") != "" {
+		time.Sleep(200 * time.Millisecond)
+		write(os.Getenv("TEST_NAME") + "ended")
+	}
 }
 
 func child(t *testing.T, env map[string]string) (program, func() string) {
@@ -217,6 +221,27 @@ func TestAProgramIsAskedToStopBeforeItIsKilled(t *testing.T) {
 
 	if got := diary(); strings.Count(got, "started") != 1 || !strings.Contains(got, "asked to stop") {
 		t.Errorf("what happened to it: %q", got)
+	}
+}
+
+// The service may still be finishing a sign-up, and for that it needs the provider.
+func TestTheProviderStopsWhenTheServiceHasEnded(t *testing.T) {
+	up := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	defer up.Close()
+	service, diary := child(t, map[string]string{"TEST_NAME": "service ", "TEST_LINGERS": "1"})
+	provider := service
+	provider.env = map[string]string{"TEST_DIARY": service.env["TEST_DIARY"], "TEST_NAME": "provider "}
+	provider.after = up.URL
+	ctx, stop := context.WithCancel(t.Context())
+	ended := make(chan struct{})
+	go func() { runAll(ctx, []program{provider, service}, time.Millisecond, quiet); close(ended) }()
+	eventually(t, "both start", func() bool { return strings.Count(diary(), "started") == 2 })
+
+	stop()
+	<-ended
+
+	if got := diary(); !strings.HasSuffix(got, "service asked to stop\nservice ended\nprovider asked to stop\n") {
+		t.Errorf("what happened: %q", got)
 	}
 }
 
