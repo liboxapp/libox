@@ -179,6 +179,28 @@ func TestOnlyWhatTheDatabaseDidNotAnswerIsLost(t *testing.T) {
 	}
 }
 
+func TestWhatTheDatabaseCouldNotDoIsNotWhatItRefused(t *testing.T) {
+	for _, test := range []struct {
+		err  error
+		want bool
+	}{
+		{nil, false},
+		{&Error{Code: "ERR_OPER_ARGUMENT"}, false},
+		{&pgconn.PgError{Code: "23514"}, false},
+		{&pgconn.PgError{Code: "42501"}, false},
+		{&pgconn.PgError{}, false},
+		{io.ErrUnexpectedEOF, true},
+		{&pgconn.PgError{Code: "40P01"}, true},
+		{&pgconn.PgError{Code: "53300"}, true},
+		{&pgconn.PgError{Code: "55P03"}, true},
+		{fmt.Errorf("complete: %w", &pgconn.PgError{Code: "57014"}), true},
+	} {
+		if got := CouldNot(test.err); got != test.want {
+			t.Errorf("CouldNot(%v) = %t", test.err, got)
+		}
+	}
+}
+
 func TestCodedOnlyTranslatesDeliberateRejections(t *testing.T) {
 	db := &DB{Uniques: map[string]string{"ux_known": "ERR_KNOWN"}}
 	for _, test := range []struct {

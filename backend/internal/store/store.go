@@ -106,6 +106,21 @@ func IsLost(err error) bool {
 	return !errors.As(err, &raised) || strings.HasPrefix(raised.Code, "08") || strings.HasPrefix(raised.Code, "XX")
 }
 
+// unable are the classes of SQLSTATE that say that the database could not do it now: a transaction undone,
+// no resources, a lock or a time that ran out, somebody stopping it, and its disk.
+var unable = map[string]bool{"40": true, "53": true, "55": true, "57": true, "58": true}
+
+// CouldNot reports whether the same call, asked again, may go well: the database did not say that it was
+// wrong. Any other error is its answer, and it will be the same one.
+func CouldNot(err error) bool {
+	if IsLost(err) {
+		return true
+	}
+	var rejection *Error
+	var raised *pgconn.PgError
+	return !errors.As(err, &rejection) && errors.As(err, &raised) && len(raised.Code) == 5 && unable[raised.Code[:2]]
+}
+
 // OrNotFound translates a query that found no row.
 func OrNotFound(err error) error {
 	if errors.Is(err, pgx.ErrNoRows) {
