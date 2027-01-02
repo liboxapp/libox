@@ -110,6 +110,25 @@ func TestAWrongPasswordDoesNotTellThatTheEmailIsNotConfirmed(t *testing.T) {
 	expect(t, "password of the seed", a.enter(ana, password), http.StatusBadRequest, "invalid_credentials")
 }
 
+// Or else the clock would tell whether an email has an account.
+func TestAnUnknownEmailTakesAsLongAsOneWithAnAccount(t *testing.T) {
+	a := newSignUpAPI(t, newShelf())
+	a.create(ana, anaPassword)
+	fastest := func(email string) time.Duration {
+		best := time.Hour
+		for range 5 {
+			started := time.Now()
+			expect(t, email, a.enter(email, "otra-clave-distinta"), http.StatusBadRequest, "invalid_credentials")
+			best = min(best, time.Since(started))
+		}
+		return best
+	}
+	known, unknown := fastest(ana), fastest("nadie@libox.test")
+	if unknown < known/2 {
+		t.Errorf("an unknown email takes %s, and one with an account %s", unknown, known)
+	}
+}
+
 func TestTheSeedKeepsItsPasswordAndItsPlace(t *testing.T) {
 	a := newSignUpAPI(t, newShelf())
 	expect(t, "create", a.create("rosa@libox.test", anaPassword), http.StatusUnprocessableEntity, "email_exists")

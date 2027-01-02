@@ -207,6 +207,9 @@ func (p *provider) isOfTheSeed(email string) bool {
 	return false
 }
 
+// nobody stands for an unknown email. No password is the one of this hash, and it takes as long to find out.
+var nobody = &Registered{PasswordHash: make([]byte, saltBytes+sha256.Size)}
+
 func (r Registered) hasPassword(password string) bool {
 	if len(r.PasswordHash) <= saltBytes {
 		return false
