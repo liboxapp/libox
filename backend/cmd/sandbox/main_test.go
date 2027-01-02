@@ -300,6 +300,12 @@ func TestTheDoorAnswersWhileTheRestCannotStart(t *testing.T) {
 	if status := ask("/"); status != http.StatusServiceUnavailable {
 		t.Errorf("it answers %d to a visit", status)
 	}
+	// Browsers open connections in advance, and may say nothing in them.
+	silent, err := net.Dial("tcp", address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = silent.Close() }()
 
 	stop()
 	select {
