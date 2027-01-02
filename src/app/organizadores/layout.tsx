@@ -37,7 +37,9 @@ export default async function OrganizersLayout({ children }: LayoutProps<'/organ
             <SignedIn>
               <p data-testid="current-actor" className="grid min-w-0 text-right text-caption">
                 <span className="truncate font-medium">{current.data.person.name}</span>{' '}
-                <span className="truncate text-secondary-foreground">{current.data.person.role}</span>
+                {current.data.person.role && (
+                  <span className="truncate text-secondary-foreground">{current.data.person.role}</span>
+                )}
               </p>
             </SignedIn>
           ) : (

@@ -50,6 +50,15 @@ BEGIN
   END IF;
 END $f$;
 
+-- A minute goes by for the codes sent to an email or a phone: the clock of the database cannot be moved.
+-- The tests call it, to sign up again without waiting.
+CREATE FUNCTION local_owner.a_minute_later(p_email_hash TEXT, p_phone_hash TEXT) RETURNS void LANGUAGE sql AS $f$
+  UPDATE identity_provisioning i
+     SET last_send_at = i.last_send_at - interval '1 minute',
+         send_times = ARRAY(SELECT sent - interval '1 minute' FROM unnest(i.send_times) WITH ORDINALITY AS s (sent, n) ORDER BY n)
+   WHERE i.email_hash = p_email_hash OR i.phone_hash = p_phone_hash;
+$f$;
+
 -- The market: who collects, the fee of the entry level, open accounting periods and terms in days.
 BEGIN;
 INSERT INTO market_legal_requirements (id, market_code, requirement_key, gate_scope, blocks)

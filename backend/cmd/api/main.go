@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+	_ "time/tzdata" // the age of a visitor is the one in the market, and the image may not have its time zone
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -18,7 +19,9 @@ import (
 	"github.com/liboxapp/libox/backend/internal/clients"
 	"github.com/liboxapp/libox/backend/internal/httpapi"
 	"github.com/liboxapp/libox/backend/internal/localenv"
+	"github.com/liboxapp/libox/backend/internal/pii"
 	"github.com/liboxapp/libox/backend/internal/raffles"
+	"github.com/liboxapp/libox/backend/internal/signup"
 )
 
 const (
@@ -51,11 +54,16 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	defer pool.Close()
 
 	organizers := clients.NewPostgres(pool, config.Fixtures, logger)
-	access := auth.New(config.AuthURL, localenv.AuthIssuer, &http.Client{Timeout: providerTimeout},
-		auth.NewPostgres(pool, localenv.AuthIssuer, logger), logger)
+	provider := &http.Client{Timeout: providerTimeout}
+	access := auth.New(config.AuthURL, localenv.AuthIssuer, provider, auth.NewPostgres(pool, localenv.AuthIssuer, logger), logger)
+	signUp := signup.New(signup.Options{
+		Store:      signup.NewPostgres(pool, localenv.AuthIssuer, logger),
+		Identities: auth.NewIdentities(config.AuthURL, config.ServiceKey, provider, logger),
+		Vault:      pii.New(config.Keys), Logger: logger, Now: time.Now, TestEmailsOnly: true,
+	})
 	server := &http.Server{
 		Addr:              config.Addr,
-		Handler:           httpapi.New(access, nil, organizers, raffles.NewPostgres(pool, logger), config.Fixtures, logger),
+		Handler:           httpapi.New(access, signUp, organizers, raffles.NewPostgres(pool, logger), config.Fixtures, logger),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -78,7 +86,22 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	if err := <-failed; !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
+	if !settle(stopping, signUp.Wait) {
+		logger.Warn("some sign-ups were left halfway: another one with the same email takes their place")
+	}
 	return nil
+}
+
+// settle waits for what is left of the requests that were answered, and tells if there was time for it.
+func settle(ctx context.Context, wait func()) bool {
+	settled := make(chan struct{})
+	go func() { wait(); close(settled) }()
+	select {
+	case <-settled:
+		return true
+	case <-ctx.Done():
+		return false
+	}
 }
 
 func openPool(ctx context.Context, url string) (*pgxpool.Pool, error) {
