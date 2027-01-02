@@ -245,6 +245,24 @@ func TestTheLastSignUpWinsTheEmail(t *testing.T) {
 	}
 }
 
+// Whoever got the email wrong signs up again with the right one and the same phone: the page says so.
+func TestAWrongEmailIsPutRightBySigningUpAgain(t *testing.T) {
+	o := openOffice(t)
+	wrong := o.visitor()
+	before := o.register(wrong)
+	o.aMinuteLater(wrong)
+	right := o.visitor()
+	right.Phone = wrong.Phone
+
+	if err := o.confirm(o.register(right), testCode); err != nil {
+		t.Fatalf("the code of the right email: %v", err)
+	}
+	if err := o.signIn(right); err != nil {
+		t.Errorf("the right email does not enter: %v", err)
+	}
+	o.wantRefused("the code of the wrong email", o.confirm(before, testCode))
+}
+
 // A confirmed email is of its owner for good, and who tries it is told nothing.
 func TestAnEmailWithAnOwnerIsNotTaken(t *testing.T) {
 	o := openOffice(t)
