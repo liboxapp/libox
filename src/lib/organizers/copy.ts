@@ -58,8 +58,9 @@ export function raffleStatusCopy(status: string): StatusCopy {
   return RAFFLE_STATUS.get(status) ?? { text: status, tone: 'neutral' };
 }
 
+/** A new account has no role yet. */
 export function personLabel({ name, role }: { name: string; role: string }): string {
-  return `${name} · ${role}`;
+  return role ? `${name} · ${role}` : name;
 }
 
 /** The page of a raffle, whoever acts. */

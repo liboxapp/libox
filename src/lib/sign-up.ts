@@ -9,9 +9,15 @@ export const CONFIRM_PATH = `${SIGN_UP_PATH}/codigo`;
 /** In the address of the page to sign in, once the email is confirmed. */
 export const ACCOUNT_FIELD = 'cuenta';
 export const CONFIRMED = 'confirmada';
+/** And in the one to sign up, for whoever comes from the page of the code and has nothing to confirm. */
+export const NONE_PENDING = 'ninguna';
+/** Which sign-up the page of the code is for: another tab may have started one since. */
+export const MARK_FIELD = 'alta';
 
 /** The ones of the service. A test compares them. */
 export const PASSWORD_LIMITS = { minPasswordRunes: 12, maxPasswordBytes: 72 };
+export const EMAIL_MAX_BYTES = 254;
+export const EMAIL_FORM = /^[a-z0-9.!#$%&'*+/=?^_{|}~-]+@[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 /** All that the service takes for now, so that nobody leaves a real one: these pages are only in the test environments. */
 export const TEST_DOMAIN = '@libox.test';
 
@@ -26,11 +32,12 @@ export function phoneOf(typed: string): string | null {
   return number ? `+51${number}` : null;
 }
 
-function emailProblem(email: string): string | undefined {
+function emailProblem(typed: string): string | undefined {
+  const email = typed.toLowerCase();
   if (!email) return 'Escribe tu correo.';
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return 'Escribe el correo completo, como nombre@correo.com.';
-  const isInvented = email.toLowerCase().endsWith(TEST_DOMAIN);
-  return isInvented ? undefined : `Aquí solo valen correos inventados que terminen en ${TEST_DOMAIN}.`;
+  if (/\p{Letter}/u.test(email.replace(/[a-z]/g, ''))) return 'Escribe el correo sin tildes ni eñes.';
+  if (!EMAIL_FORM.test(email) || email.length > EMAIL_MAX_BYTES) return 'Escribe un correo válido, como nombre@correo.com.';
+  return email.endsWith(TEST_DOMAIN) ? undefined : `Aquí solo valen correos inventados que terminen en ${TEST_DOMAIN}.`;
 }
 
 function phoneProblem(phone: string): string | undefined {

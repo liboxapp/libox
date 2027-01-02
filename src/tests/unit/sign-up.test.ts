@@ -5,7 +5,8 @@ import { confirmEmail, createAccount, sendAnotherCode } from '@/app/crear-cuenta
 import ConfirmPage from '@/app/crear-cuenta/codigo/page';
 import SignUpPage from '@/app/crear-cuenta/page';
 import SignInPage from '@/app/ingresar/page';
-import { PASSWORD_LIMITS, phoneOf, TEST_DOMAIN } from '@/lib/sign-up';
+import { EMAIL_FORM, EMAIL_MAX_BYTES, PASSWORD_LIMITS, phoneOf, TEST_DOMAIN } from '@/lib/sign-up';
+import { markOf } from '@/lib/sign-up-api';
 
 const { jar, sent: headersSent, revalidatePath } = vi.hoisted(() => ({
   jar: { get: vi.fn(), set: vi.fn(), delete: vi.fn() },
@@ -51,6 +52,9 @@ const service = (answers: Record<string, [number, unknown]>) =>
   });
 
 const holding = (held: Record<string, string>) => jar.get.mockImplementation((name: string) => held[name] && { name, value: held[name] });
+
+/** What the page of the code sends, and the cookie that goes with it. */
+const MARK = { alta: markOf(CHALLENGE) };
 
 const FILLED = {
   volver: BACK, email: ' ana@libox.test ', phone: '987 654 321', birth_date: '1990-02-28', password: 'una clave larga',
@@ -103,6 +107,12 @@ describe('what the service admits', () => {
     expect(source).toMatch(new RegExp(`\\b${name}\\s+= ${limit}\\b`));
   });
 
+  it('is an email with the form of the service', () => {
+    const form = readFileSync('backend/internal/pii/pii.go', 'utf8').match(/emailPattern = regexp\.MustCompile\(`\\A(.+)\\z`\)/)?.[1];
+    expect(EMAIL_FORM.source).toBe(`^${form}$`);
+    expect(readFileSync('backend/internal/pii/pii.go', 'utf8')).toMatch(new RegExp(`maxEmailBytes = ${EMAIL_MAX_BYTES}\\b`));
+  });
+
   it('is only emails of its domain', () => expect(source).toContain(`testDomain       = "${TEST_DOMAIN}"`));
 });
 
@@ -147,7 +157,10 @@ describe('creating an account', () => {
   });
 
   it.each([
-    ['email', 'ana', 'Escribe el correo completo, como nombre@correo.com.'],
+    ['email', 'ana', 'Escribe un correo válido, como nombre@correo.com.'],
+    ['email', 'ana,maria@libox.test', 'Escribe un correo válido, como nombre@correo.com.'],
+    ['email', `${'a'.repeat(244)}@libox.test`, 'Escribe un correo válido, como nombre@correo.com.'],
+    ['email', 'muñoz@libox.test', 'Escribe el correo sin tildes ni eñes.'],
     ['email', 'ana@gmail.com', 'Aquí solo valen correos inventados que terminen en @libox.test.'],
     ['phone', '12345', 'Escribe los 9 números de tu celular, que empiezan por 9.'],
     ['birth_date', '2027-01-02', 'Revisa la fecha: todavía no llega.'],
@@ -163,6 +176,7 @@ describe('creating an account', () => {
 
   it.each([
     ['email', 'ANA@LIBOX.TEST'],
+    ['email', `${'a'.repeat(243)}@libox.test`],
     ['birth_date', '2027-01-01'],
     ['birth_date', '1900-01-01'],
     ['password', 'doce letras.'],
@@ -179,15 +193,9 @@ describe('creating an account', () => {
     expect(jar.set).toHaveBeenCalledWith({ ...COOKIE, secure: true, value: CHALLENGE });
   });
 
-  it('gives back what was typed but the password', async () => {
+  it('says what the service says, and holds nothing', async () => {
     refusal(429, 'ERR_AUTH_RATE_LIMITED');
-    const state = await createAccount(null, form(FILLED));
-    expect(state).toEqual({
-      message: 'Lo que dice el servicio.',
-      typed: { email: 'ana@libox.test', phone: '987 654 321', birthDate: '1990-02-28', accepted: ['TERMS_OF_USE', 'PRIVACY_POLICY'] },
-      problems: undefined,
-    });
-    expect(JSON.stringify(state)).not.toContain('una clave larga');
+    expect(await createAccount(null, form(FILLED))).toEqual({ message: 'Lo que dice el servicio.', problems: undefined });
     expect(jar.set).not.toHaveBeenCalled();
   });
 
@@ -196,9 +204,9 @@ describe('creating an account', () => {
     expect((await createAccount(null, form(FILLED)))?.problems).toEqual({ birth_date: 'Lo que dice el servicio.' });
   });
 
-  it.each(['ERR_LEGAL_NOT_EFFECTIVE', 'ERR_LEGAL_EVIDENCE_MISMATCH'])('asks to read again a document that changed (%s)', async (code) => {
+  it.each(['ERR_LEGAL_NOT_EFFECTIVE', 'ERR_LEGAL_EVIDENCE_MISMATCH', 'ERR_LEGAL_ACCEPTANCE_REQUIRED'])('reads the documents again with %s', async (code) => {
     refusal(422, code);
-    expect((await createAccount(null, form(FILLED)))?.typed.accepted).toEqual([]);
+    expect((await createAccount(null, form(FILLED)))?.message).toBe('Lo que dice el servicio.');
     expect(revalidatePath).toHaveBeenCalledWith('/crear-cuenta');
   });
 
@@ -222,7 +230,7 @@ describe('confirming the email', () => {
 
   it('sends the code of this sign-up, and then asks to sign in', async () => {
     answer(200, { status: 'VERIFIED', trace_id: 't' });
-    await expect(confirmEmail(null, form({ volver: BACK, code: ' 123 456 ' }))).rejects.toThrow(
+    await expect(confirmEmail(null, form({ ...MARK, volver: BACK, code: ' 123 456 ' }))).rejects.toThrow(
       new Error(`REDIRECT /ingresar?${VOLVER}&cuenta=confirmada`),
     );
     expect(sentTo('/auth/verify-contact')?.body).toEqual({ challenge_id: CHALLENGE, token: '123456' });
@@ -230,13 +238,13 @@ describe('confirming the email', () => {
   });
 
   it.each(['', '12345', 'abcdef'])('does not send %j', async (code) => {
-    expect(await confirmEmail(null, form({ code }))).toMatchObject({ problems: { code: 'Escribe los 6 números del código.' } });
+    expect(await confirmEmail(null, form({ ...MARK, code }))).toMatchObject({ problems: { code: 'Escribe los 6 números del código.' } });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('says next to the code that it is not good', async () => {
     refusal(401, 'ERR_AUTH_INVALID_CREDENTIALS');
-    expect(await confirmEmail(null, form({ code: '000000' }))).toEqual({
+    expect(await confirmEmail(null, form({ ...MARK, code: '000000' }))).toEqual({
       message: 'Lo que dice el servicio.', problems: { code: 'Lo que dice el servicio.' },
     });
     expect(jar.delete).not.toHaveBeenCalled();
@@ -244,13 +252,32 @@ describe('confirming the email', () => {
 
   it('says what the service says of anything else', async () => {
     refusal(503, 'ERR_AUTH_UNAVAILABLE');
-    expect(await confirmEmail(null, form({ code: '000000' }))).toEqual({ message: 'Lo que dice el servicio.' });
+    expect(await confirmEmail(null, form({ ...MARK, code: '000000' }))).toEqual({ message: 'Lo que dice el servicio.' });
+  });
+
+  it('closes the session of whoever was in, for the new account to sign in', async () => {
+    holding({ libox_signup: CHALLENGE, libox_access: 'a.b.c' });
+    service({ '/auth/verify-contact': [200, { status: 'VERIFIED' }], '/auth/sessions/revoke': [200, {}] });
+    await expect(confirmEmail(null, form({ ...MARK, code: '123456' }))).rejects.toThrow('cuenta=confirmada');
+    expect(sentTo('/auth/sessions/revoke')?.headers.get('Authorization')).toBe('Bearer a.b.c');
+    expect(jar.delete.mock.calls.flat().map((one) => one.name ?? one)).toEqual(['libox_signup', 'libox_access', 'libox_refresh']);
+  });
+
+  it('does nothing from a page that is for another sign-up', async () => {
+    const message = 'Después de esta cuenta empezaste otra en este navegador. Recarga la página para confirmar la última.';
+    for (const alta of [markOf('another'), undefined]) {
+      expect(await confirmEmail(null, form({ alta, code: '123456' }))).toEqual({ message });
+      expect(await sendAnotherCode(null, form({ alta }))).toEqual({ ok: false, message });
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it.each(['', 'not-one'])('starts again in a browser that has no sign-up (%j)', async (held) => {
     holding({ libox_signup: held });
     for (const action of [confirmEmail, sendAnotherCode]) {
-      await expect(action(null, form({ volver: BACK, code: '123456' }))).rejects.toThrow(new Error(`REDIRECT /crear-cuenta?${VOLVER}`));
+      await expect(action(null, form({ volver: BACK, code: '123456' }))).rejects.toThrow(
+        new Error(`REDIRECT /crear-cuenta?${VOLVER}&cuenta=ninguna`),
+      );
     }
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -261,15 +288,17 @@ describe('asking for another code', () => {
 
   it('does not say whether there was somebody to send it to', async () => {
     answer(202, { message: 'm', trace_id: 't' });
-    expect(await sendAnotherCode(null, form({}))).toEqual({
+    expect(await sendAnotherCode(null, form(MARK))).toEqual({
       ok: true, message: 'Si tu cuenta está por confirmar, te llegará otro código. Usa solo el último.',
     });
     expect(sentTo('/auth/resend-contact')?.body).toEqual({ challenge_id: CHALLENGE });
+    expect(jar.set).toHaveBeenCalledExactlyOnceWith({ ...COOKIE, value: CHALLENGE }); // it lasts as long as the new code
   });
 
   it.each([[429, 'ERR_AUTH_RATE_LIMITED'], [503, 'ERR_AUTH_UNAVAILABLE']])('says what the service says with a %i', async (status, code) => {
     refusal(status, code);
-    expect(await sendAnotherCode(null, form({}))).toEqual({ ok: false, message: 'Lo que dice el servicio.' });
+    expect(await sendAnotherCode(null, form(MARK))).toEqual({ ok: false, message: 'Lo que dice el servicio.' });
+    expect(jar.set).not.toHaveBeenCalled();
   });
 });
 
@@ -309,7 +338,10 @@ describe('the pages of a sign-up', () => {
   });
 
   it('asks for the code only after the form', async () => {
-    await expect(ConfirmPage(asked({ volver: BACK }))).rejects.toThrow(new Error(`REDIRECT /crear-cuenta?${VOLVER}`));
+    await expect(ConfirmPage(asked({ volver: BACK }))).rejects.toThrow(new Error(`REDIRECT /crear-cuenta?${VOLVER}&cuenta=ninguna`));
+    service({ '/auth/register/requirements': [200, NEEDED] });
+    expect(await htmlOf(SignUpPage(asked({ cuenta: 'ninguna' })))).toContain('no hay ninguna cuenta por confirmar');
+    expect(await htmlOf(SignUpPage(asked({})))).not.toContain('por confirmar');
   });
 
   it('tells everybody the same while the code arrives', async () => {
@@ -317,6 +349,8 @@ describe('the pages of a sign-up', () => {
     service({ '/local/people': [200, PEOPLE] });
     const html = await htmlOf(ConfirmPage(asked({ volver: BACK })));
     expect(html).toContain('Si ya tenías cuenta');
+    expect(html).toContain('tu correo o tu celular tengan un error o ya sean de otra cuenta');
+    expect(html.split(`name="alta" value="${markOf(CHALLENGE)}"`)).toHaveLength(3); // in both forms
     expect(html).toContain(`href="/crear-cuenta?${VOLVER}"`);
     expect(html).toContain('Usar el código de ensayo');
     expect(html).not.toContain(CHALLENGE);

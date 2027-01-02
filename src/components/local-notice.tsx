@@ -10,7 +10,7 @@ export function LocalNotice() {
         <FlaskConical aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
         {isSandbox()
           ? 'Entorno de pruebas: nada es real. No escribas datos de personas reales.'
-          : 'Entorno local de prueba: datos ficticios y sin cifrar, identidad simulada.'}
+          : 'Entorno local de prueba: los datos son ficticios, y la identidad, simulada.'}
       </span>
     </p>
   );
