@@ -106,7 +106,12 @@ func run(ctx context.Context, getenv func(string) string, logger *slog.Logger) e
 	}
 	stopping, cancel := context.WithTimeout(context.Background(), doorTimeout)
 	defer cancel()
-	return server.Shutdown(stopping)
+	err = server.Shutdown(stopping)
+	if errors.Is(err, context.DeadlineExceeded) { // also by a connection in which nobody has said anything
+		logger.Warn("connections still open when the door closed")
+		return server.Close()
+	}
+	return err
 }
 
 // programs says what runs and what each part is told, which is only what it needs: the web does
