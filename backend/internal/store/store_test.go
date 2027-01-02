@@ -190,7 +190,9 @@ func TestWhatTheDatabaseCouldNotDoIsNotWhatItRefused(t *testing.T) {
 		{io.ErrUnexpectedEOF, true},
 		{&pgconn.PgError{Code: "55P03"}, true},
 		{fmt.Errorf("complete: %w", &pgconn.PgError{Code: "57014"}), true},
-		{&pgconn.PgError{Code: "42501"}, true}, // nor any other that the contract does not name
+		// Nor any other that the contract does not name.
+		{&pgconn.PgError{Code: "42501"}, true},
+		{&pgconn.PgError{Code: "23505"}, true},
 	} {
 		if got := CouldNot(test.err); got != test.want {
 			t.Errorf("CouldNot(%v) = %t", test.err, got)
