@@ -1,0 +1,59 @@
+name: merge-queue-policy
+
+# Los checks `protected-paths` y `commit-policy` de la cola de integración. Van aparte de
+# protected-paths.yml porque la política de Actions solo admite allí `pull_request_target`.
+# No sustituyen a los del PR, que GitHub exige en verde para entrar en la cola: repiten la
+# política sobre los commits ya rebasados, que pueden no ser los que se vieron en el PR.
+# Este archivo corre con la versión del grupo: quien impide cambiarlo es el check del PR.
+on:
+  merge_group:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  policy:
+    name: ${{ matrix.check }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - check: protected-paths
+            script: check_protected_paths.py
+          - check: commit-policy
+            script: check_commit_messages.py
+    steps:
+      # Los guiones salen de `main`, no del grupo que se evalúa.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.merge_group.base_ref }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Descargar objetos del grupo sin ejecutarlos
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.merge_group.head_sha }}
+        run: |
+          # Encabezado efímero: el token no se guarda en .git/config.
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
+          git -c "http.extraheader=AUTHORIZATION: basic $auth" fetch --no-tags origin "$HEAD_SHA"
+          test "$(git rev-parse FETCH_HEAD)" = "$HEAD_SHA"
+      - name: Identificar el PR del grupo
+        id: group
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.event.merge_group.head_ref }}
+          HEAD_SHA: ${{ github.event.merge_group.head_sha }}
+        run: python3 scripts/ci/merge_group.py --head-ref "$HEAD_REF" --head "$HEAD_SHA" >> "$GITHUB_OUTPUT"
+      - name: Evaluar política de la base
+        env:
+          BASE_SHA: ${{ steps.group.outputs.base }}
+          HEAD_SHA: ${{ github.event.merge_group.head_sha }}
+          POLICY_SCRIPT: ${{ matrix.script }}
+          PR_AUTHOR: ${{ steps.group.outputs.author }}
+        run: python3 "scripts/ci/$POLICY_SCRIPT" --base "$BASE_SHA" --head "$HEAD_SHA"

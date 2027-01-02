@@ -1,4 +1,5 @@
 """Políticas de integración contra objetos y commits Git reales, sin mocks."""
+import json
 import os
 import pathlib
 import re
@@ -8,6 +9,9 @@ import tempfile
 import unittest
 
 SCRIPTS = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS))
+import merge_group  # noqa: E402
+
 CANON = 'docs/linea-base/Contrato con espacios_V1.md'
 
 
@@ -179,6 +183,129 @@ class PolicyTests(unittest.TestCase):
         self.check(2, 'check_commit_messages.py', '0' * 40)
 
 
+    def group(self, head, author='otra-persona', number=7, base=None, ref=None, target='main'):
+        """Lo que decide la cola: identifica el PR del grupo para evaluarlo con su base y su autor."""
+        def gh(args):
+            self.assertEqual(args, ['api', 'repos/liboxapp/libox/pulls/' + str(number)])
+            return json.dumps({'number': 7, 'user': {'login': author}, 'base': {'ref': target}})
+
+        cwd = os.getcwd()
+        os.chdir(self.root)
+        try:
+            return merge_group.resolve(
+                ref or f'refs/heads/gh-readonly-queue/main/pr-{number}-{base or self.base}',
+                head, 'liboxapp/libox', gh)
+        finally:
+            os.chdir(cwd)
+
+    def test_others_cannot_touch_code_and_undo_it(self):
+        """El resultado es limpio, pero el rebase aplica los commits uno a uno sobre otro main."""
+        start = self.base
+        self.write('package.json', '{"v": 2}')
+        self.commit()
+        self.write('package.json', '{}')
+        self.write('docs/nota.md', 'nota')
+        head = self.commit()
+        self.assertIn('package.json', self.check(1, head=head, author='otra-persona').stdout)
+        self.check(0, head=head)
+        # El renombre de un documento a una ruta reservada, deshecho después.
+        self.git('reset', '-q', '--hard', start)
+        self.write('docs/nota.md', 'nota')
+        self.base = self.commit()
+        (self.root / 'docs/nota.md').rename(self.root / 'src/app/nota.ts')
+        self.commit()
+        (self.root / 'src/app/nota.ts').unlink()
+        self.write('docs/nota.md', 'nota')
+        self.assertIn('nota.ts', self.check(1, author='otra-persona').stdout)
+
+    def test_others_cannot_hide_a_change_between_commits(self):
+        self.write('docs/uno.md', 'uno')
+        self.commit()
+        for change, undo in [(lambda: self.write('nuevo.go', 'x'), lambda: (self.root / 'nuevo.go').unlink()),
+                             (lambda: (self.root / 'docs/uno.md').chmod(0o755),
+                              lambda: (self.root / 'docs/uno.md').chmod(0o644))]:
+            change()
+            middle = self.commit()
+            undo()
+            self.commit()
+            self.write('docs/uno.md', 'dos')
+            head = self.commit()
+            for author in ['otra-persona', 'github-actions[bot]', '', None]:
+                with self.subTest(author=author):
+                    self.assertIn(middle[:12], self.check(1, head=head, author=author).stdout)
+            self.git('reset', '-q', '--hard', middle + '~1')
+
+    def test_others_cannot_bring_merges(self):
+        """El rebase los descarta, pero lo que dejaban puesto decide dónde cae el commit siguiente."""
+        self.git('checkout', '-q', '-b', 'documentos')
+        self.write('docs/uno.md', 'uno')
+        self.commit()
+        self.git('checkout', '-q', '-b', 'principal', self.base)
+        self.write('src/app/page.tsx', 'avance de main')
+        self.base = self.commit()
+        self.git('checkout', '-q', 'documentos')
+        self.git('merge', '-q', '--no-edit', 'principal')
+        self.write('docs/dos.md', 'dos')
+        head = self.commit()
+        self.assertIn('no lleva merges', self.check(1, head=head, author='otra-persona').stdout)
+        self.check(0, head=head)
+
+    def test_queue_sees_what_the_pull_request_check_could_not(self):
+        """main movió el documento a una ruta reservada y el rebase lleva allí el cambio del PR."""
+        text = '\n'.join('línea ' + str(n) for n in range(20))
+        self.write('docs/nota.md', text)
+        self.base = start = self.commit()
+        self.git('checkout', '-q', '-b', 'ajena')
+        self.write('docs/nota.md', text + '\nmás')
+        change = self.commit()
+        self.check(0, head=change, author='otra-persona')
+        self.git('checkout', '-q', '-b', 'principal', start)
+        (self.root / 'docs/nota.md').rename(self.root / 'src/app/nota.md')
+        self.base = self.commit()
+        self.git('cherry-pick', change)
+        head = self.git('rev-parse', 'HEAD')
+        base, author = self.group(head)
+        self.assertEqual((base, author), (self.base, 'otra-persona'))
+        self.assertIn('src/app/nota.md', self.check(1, head=head, author=author).stdout)
+
+    def test_queue_group_of_the_owner_and_of_others(self):
+        self.write('src/app/page.tsx', 'changed')
+        head = self.commit()
+        for login, expected in [('DianCotrina', 0), ('otra-persona', 1), ('github-actions[bot]', 1)]:
+            with self.subTest(author=login):
+                base, author = self.group(head, author=login)
+                self.assertEqual(base, self.base)
+                self.check(expected, head=head, author=author)
+
+    def test_queue_group_fails_closed(self):
+        head = self.commit()
+        foreign = self.git('commit-tree', '-m', 'docs: ajeno', head + '^{tree}')
+        queue = 'refs/heads/gh-readonly-queue/main/pr-'
+        for case in [{'ref': 'refs/heads/main'}, {'ref': queue + '7'}, {'ref': queue + '7-abc'},
+                     {'ref': queue + '0-' + self.base}, {'ref': queue + '7-' + self.base + '\n'},
+                     {'ref': 'refs/heads/gh-readonly-queue/otra/pr-7-' + self.base},
+                     {'base': foreign}, {'base': head}, {'base': '0' * 40}, {'number': 8},
+                     {'target': 'otra'}, {'author': ''}, {'author': 'x\nauthor=DianCotrina'}]:
+            with self.subTest(**case):
+                with self.assertRaises((ValueError, subprocess.CalledProcessError)):
+                    self.group(head, **case)
+
+    def test_queue_group_command_prints_what_the_workflow_reads(self):
+        head = self.commit()
+        fake = self.root / 'bin' / 'gh'
+        fake.parent.mkdir()
+        fake.write_text('#!/bin/sh\necho \'{"number": 7, "user": {"login": "ana"}, "base": {"ref": "main"}}\'\n')
+        fake.chmod(0o755)
+        env = dict(os.environ, GITHUB_REPOSITORY='liboxapp/libox',
+                   PATH=str(fake.parent) + os.pathsep + os.environ['PATH'])
+        for ref, code, output in [('gh-readonly-queue/main/pr-7-' + self.base, 0,
+                                   'base=' + self.base + '\nauthor=ana\n'), ('main', 2, '')]:
+            result = subprocess.run([sys.executable, str(SCRIPTS / 'merge_group.py'), '--head-ref',
+                                     'refs/heads/' + ref, '--head', head], cwd=self.root,
+                                    capture_output=True, text=True, env=env)
+            self.assertEqual((result.returncode, result.stdout), (code, output), result.stderr)
+
+
 WORKFLOWS = SCRIPTS.parents[1] / '.github' / 'workflows'
 RUNS_ON = re.compile(r'^\s*-?\s*runs-on:\s*(.*?)\s*(?:#.*)?$')
 PINNED_RUNNER = re.compile(r'^ubuntu-\d{2}\.\d{2}$')
@@ -200,6 +327,73 @@ class WorkflowPolicyTests(unittest.TestCase):
         self.assertIn('\non:\n  pull_request_target:\n    branches: [main]\n', text)
         self.assertNotIn('\n  pull_request:', text)
         self.assertIn('ref: ${{ github.event.pull_request.base.sha }}', text)
+
+    def test_required_checks_also_report_in_the_merge_queue(self):
+        """Sin `merge_group`, el check no llega y la cola no integra nada."""
+        for name in ['app', 'commitlint', 'docs', 'hooks', 'verify-corpus', 'merge-queue-policy']:
+            with self.subTest(workflow=name):
+                text = (WORKFLOWS / (name + '.yml')).read_text(encoding='utf-8')
+                self.assertRegex(text[:text.index('\njobs:\n')], r'\n  merge_group:\n(?!    )')
+                # Un trabajo omitido cuenta como superado.
+                self.assertNotRegex(text, r'\n    (?:if|continue-on-error):|github\.event_name')
+
+    def test_queue_policy_is_the_one_of_the_pull_request(self):
+        """Mismos checks, misma descarga y misma evaluación; solo cambia de dónde salen los datos."""
+        policy, queue = [(WORKFLOWS / name).read_text(encoding='utf-8')
+                         for name in ('protected-paths.yml', 'merge-queue-policy.yml')]
+        self.assertNotIn('\n  merge_group:', policy)  # la política de Actions no lo admite en ese archivo
+        self.assertNotRegex(policy, r'\bif:|continue-on-error|\|\||DianCotrina')
+        self.assertEqual(re.findall(r'- check: (\S+)\n\s+script: (\S+)', policy),
+                         [('protected-paths', 'check_protected_paths.py'), ('commit-policy', 'check_commit_messages.py')])
+        self.assertTrue(policy.endswith(
+            '        run: python3 "scripts/ci/$POLICY_SCRIPT" --base "$BASE_SHA" --head "$HEAD_SHA"\n'))
+        only_main = policy[policy.index('      # En un PR apilado'):policy.index('      - uses: actions/checkout')]
+        self.assertIn('BASE_REF: ${{ github.event.pull_request.base.ref }}\n        run: test "$BASE_REF" = main\n', only_main)
+        policy = policy.replace(only_main, '')
+        for old, new in [
+                ('  contents: read\n', '  contents: read\n  pull-requests: read\n'),
+                ('github.event.pull_request.head.sha', 'github.event.merge_group.head_sha'),
+                ('github.event.pull_request.user.login', 'steps.group.outputs.author'),
+                ('BASE_SHA: ${{ github.event.pull_request.base.sha }}', 'BASE_SHA: ${{ steps.group.outputs.base }}'),
+                ('ref: ${{ github.event.pull_request.base.sha }}', 'ref: ${{ github.event.merge_group.base_ref }}'),
+                ('          PR_NUMBER: ${{ github.event.pull_request.number }}\n', ''),
+                ('"refs/pull/$PR_NUMBER/head"', '"$HEAD_SHA"'),
+                ('Descargar objetos del PR', 'Descargar objetos del grupo'),
+                ('      - name: Evaluar', '''      - name: Identificar el PR del grupo
+        id: group
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.event.merge_group.head_ref }}
+          HEAD_SHA: ${{ github.event.merge_group.head_sha }}
+        run: python3 scripts/ci/merge_group.py --head-ref "$HEAD_REF" --head "$HEAD_SHA" >> "$GITHUB_OUTPUT"
+      - name: Evaluar''')]:
+            self.assertIn(old, policy)
+            policy = policy.replace(old, new)
+        queue = re.sub(r'\n      # Los guiones salen.*', '', queue)
+        self.assertEqual(policy[policy.index('\npermissions:'):], queue[queue.index('\npermissions:'):])
+
+    def test_commitlint_step_checks_every_author(self):
+        text = (WORKFLOWS / 'commitlint.yml').read_text(encoding='utf-8')
+        for line in ['  commitlint:\n    runs-on',
+                     'BASE_SHA: ${{ github.event.merge_group.base_sha || github.event.pull_request.base.sha }}\n',
+                     'HEAD_SHA: ${{ github.event.merge_group.head_sha || github.event.pull_request.head.sha }}\n',
+                     '        run: python3 scripts/ci/check_commit_messages.py --base "$BASE_SHA" --head "$HEAD_SHA"\n']:
+            self.assertIn(line, text)
+        step = text[text.index('Correos de autor'):]
+        step = step[step.index('run: |\n') + 7:step.index('      - name:')]
+        with tempfile.TemporaryDirectory() as root:
+            def git(*args):
+                return subprocess.check_output(['git', *args], cwd=root).decode().strip()
+            git('init', '-q')
+            commits = []
+            for email in ['a@liboxapp.com', 'b@liboxapp.com', 'x@example.com', 'c@liboxapp.com', '1+r[bot]@users.noreply.github.com']:
+                git('-c', 'user.name=Test', '-c', 'user.email=' + email, 'commit', '-qm', 'x', '--allow-empty')
+                commits.append(git('rev-parse', 'HEAD'))
+            for base, head, ok in [(0, 1, True), (3, 4, True), (0, 3, False), (1, 1, False)]:
+                with self.subTest(base=base, head=head):
+                    result = subprocess.run(['bash', '-e', '-c', step], cwd=root, capture_output=True, env=dict(
+                        os.environ, BASE_SHA=commits[base], HEAD_SHA=commits[head]))
+                    self.assertEqual(result.returncode == 0, ok, result.stdout)
 
     def test_workflows_pin_runner_images(self):
         """Todo runs-on fija la imagen ubuntu-NN.NN: ni -latest ni expresiones."""

@@ -23,6 +23,11 @@ jobs:
           - check: commit-policy
             script: check_commit_messages.py
     steps:
+      # En un PR apilado la base es otra rama: los guiones saldrían de ella.
+      - name: Solo contra main
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: test "$BASE_REF" = main
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
