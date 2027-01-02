@@ -2,7 +2,7 @@
 title: MVP1 en local — levantarlo y probarlo
 status: borrador
 tags: [mvp1, desarrollo, pruebas]
-updated: 2026-12-30
+updated: 2027-01-01
 description: Cómo levantar MVP1 en tu máquina, qué pulsar desde el alta de un organizador hasta el primer boleto pagado, qué órdenes lo prueban y qué es simulado.
 ---
 
@@ -14,7 +14,8 @@ boleto, todo desde la pantalla. Diseños:
 [sorteo](../superpowers/specs/2026-12-26-mvp1-sorteo-design.md),
 [pantallas del sorteo](../superpowers/specs/2026-12-27-mvp1-pantallas-sorteo-design.md),
 [cola del personal](../superpowers/specs/2026-12-28-mvp1-cola-personal-design.md),
-[inicio de sesión](../superpowers/specs/2026-12-30-mvp1-inicio-sesion-design.md), y lecturas
+[inicio de sesión](../superpowers/specs/2026-12-30-mvp1-inicio-sesion-design.md),
+[crear cuenta](../superpowers/specs/2027-01-01-mvp1-crear-cuenta-design.md), y lecturas
 [del sorteo](../superpowers/specs/2026-12-27-mvp1-lecturas-sorteo-design.md) y
 [de la compra](../superpowers/specs/2026-12-27-mvp1-lecturas-compra-design.md).
 
@@ -62,6 +63,10 @@ sesión: si sales en una, o entras con otra cuenta, las demás no hacen nada, te
    Entra como Elena, registra la verificación, acepta el documento que falta, reserva y paga. El cobro es simulado. Al acabar ves tus números, y en «Mis
    boletos», los de todos tus sorteos.
 
+**Una cuenta tuya:** en «Ingresar», pulsa «Crear cuenta». Inventa un correo que termine en `@libox.test` y un celular de
+9 números que empiece por 9. El código no llega a ningún sitio: lo rellena «Usar el código de ensayo». Con ella entras y ves
+tus boletos, pero todavía no puedes comprar ni dar de alta un organizador ([por qué](mvp1-pendientes.md)).
+
 Para no quedarte a medias, busca precios parecidos al valor declarado. Con un premio de más de S/ 1,000, la
 web no deja crear el sorteo.
 El sorteo se retoma desde la ficha de su organizador, y la compra, desde su dirección, aunque cierres la
@@ -78,7 +83,8 @@ todo y **borra la base**: cada arranque empieza de cero.
 | `make e2e ARGS=raffle-screen.spec.ts` | Las pantallas del sorteo, también con respuestas perdidas y con el mercado suspendido |
 | `make e2e ARGS=raffle.spec.ts` | El sorteo por el servicio, del borrador al boleto pagado, y sus tres rechazos |
 | `make e2e ARGS=session.spec.ts` | Ingresar, el código del personal, salir, y lo que pasa cuando la sesión vence |
-| `make e2e ARGS=sign-up.spec.ts` | El alta y la aprobación del expediente cuando se corta la red |
+| `make e2e ARGS=account.spec.ts` | Crear una cuenta, confirmarla y entrar; menores, correo ya usado, y quién se queda un correo repetido |
+| `make e2e ARGS=sign-up.spec.ts` | El alta del organizador y la aprobación del expediente cuando se corta la red |
 | `make e2e ARGS="-g Risk"` | Solo las pruebas cuyo título contiene «Risk» |
 | `make check` | El arranque local, el servicio Go con la base, y la web: build, tipos, lint y pruebas |
 
@@ -97,13 +103,14 @@ comisión del nivel de entrada y tarjeta de crédito como único medio de pago.
 ## Qué es simulado
 
 - **El proveedor de acceso:** un programa del repositorio (`backend/cmd/localauth`) responde como Supabase Auth,
-  con las cuentas de `local/fixtures.json` y una contraseña que está a la vista. No envía correos ni guarda nada. Igual
-  que el servicio, solo arranca en local o en el [entorno de pruebas](entorno-de-pruebas.md), y solo escucha en su máquina.
+  con las cuentas de `local/fixtures.json`, que tienen una contraseña a la vista, y las que se creen, que guarda en la
+  base con su contraseña resumida. No envía correos. Igual que el servicio, solo arranca en local o en el [entorno de pruebas](entorno-de-pruebas.md), y solo escucha en su máquina.
 - **La verificación de identidad:** el resultado se elige en la pantalla.
 - **El cobro:** no hay proveedor. Una ruta local lo abre, otra lo comprueba si ya estaba abierto y otra hace de
   aviso de que se cobró.
 - **Los documentos legales:** son textos de ensayo, también la plantilla de las bases. `[LEGAL→ABOGADO]`
-- **El cifrado:** las columnas cifradas guardan un byte de prueba. No pongas datos de personas reales.
+- **El cifrado:** lo que escribe una cuenta nueva se cifra con claves de ensayo que están en el repositorio, y las demás
+  columnas cifradas guardan un byte de prueba. No pongas datos de personas reales.
 
 Lo que falta para usarlo de verdad está en [qué quedó fuera](mvp1-pendientes.md).
 
