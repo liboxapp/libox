@@ -75,8 +75,10 @@ MVP1 funciona con datos ficticios, en tu máquina ([cómo probarlo](mvp1-local.m
   que comprobar con Supabase que su propio mínimo no rechace el segundo.
 - **Altas a medias.** Sin tareas programadas, la que se corta se limpia cuando alguien repite ese correo. Si el servicio
   se para mientras termina una, queda un aviso en el registro.
-- **Correo que ya tiene cuenta.** Quien lo escribe ve lo mismo que los demás y su código no vale. A su titular no se le
-  avisa: no hay envío de correos.
+- **Correo o celular que ya tiene cuenta.** Quien lo escribe ve lo mismo que los demás y su código no vale. A su titular
+  no se le avisa: no hay envío de correos.
+- **Saber si un celular tiene cuenta.** El resultado de un alta puede dejarlo ver. Se resuelve al confirmar el celular por
+  SMS, y hay que resolverlo antes de abrir al público.
 - **Nombre de una cuenta nueva.** No se pide, y la cabecera dice «Tu cuenta».
 - **Sesiones por inactividad.** La base cierra la del personal a los 15 minutos y las demás a los 30. Lo prueba la
   batería de la base, que mueve el reloj; aquí se prueba que el cierre queda guardado aunque se responda que no.

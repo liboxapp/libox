@@ -69,7 +69,7 @@ navegador ──▶ Next ──▶ servicio Go ──▶ base (intento, cuenta, 
 
 - **`backend/internal/pii`**: cifra, descifra y calcula huellas, con la biblioteca estándar de
   Go. Las claves llegan por una interfaz. La de local usa claves de ensayo, a la vista en el
-  repositorio, y solo arranca con `LIBOX_ENV=local`.
+  repositorio, y solo arranca en local y en el entorno de pruebas.
 - **`backend/internal/auth`**: crea la identidad sin mandar correo, pide el código cuando la
   cuenta ya está guardada y borra la identidad si el alta no termina.
 - **Proveedor simulado**: gana crear, borrar, mandar código y comprobarlo. No envía correos: el
@@ -136,6 +136,8 @@ el 01/01/2027, la comprobación del código mira si coincide y si venció, no cu
 - **El teléfono queda sin confirmar.** El PRD (§2.2) pide los dos contactos confirmados. En el
   entorno de pruebas se sigue sin él; antes de abrir al público hace falta el SMS. Hasta
   entonces, quien confirme su correo puede ocupar un teléfono ajeno.
+- **El resultado de un alta puede dejar ver si un celular tiene cuenta,** aunque la respuesta sea la
+  misma. Se resuelve cuando el celular se confirme por SMS y sea entonces cuando se mire si se repite.
 - Alguien puede gastar los 5 envíos por hora de un correo ajeno y retrasar a su dueño.
 - Sin tareas programadas, un alta a medias se limpia cuando alguien repite ese correo.
 - No se avisa al titular de que otra persona intentó registrarse con su correo: no hay envío.
