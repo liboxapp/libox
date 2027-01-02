@@ -231,6 +231,18 @@ func TestASignUpIsUndoneWithTimeOfItsOwn(t *testing.T) {
 	wantCalls(t, w, "requirements", "start", "create identity", "delete identity its own", "compensate "+testChallenge)
 }
 
+func TestASignUpIsUndoneAgainWhenTheDatabaseCouldNot(t *testing.T) {
+	s, w := newService(t)
+	w.fails["create identity"] = errLost
+	losing("compensate", 1)(w)
+	if _, err := s.Register(t.Context(), testTrace, anInput()); err != nil {
+		t.Fatal(err)
+	}
+	s.Wait()
+	undo := "compensate " + testChallenge
+	wantCalls(t, w, "requirements", "start", "create identity", "delete identity its own", undo, undo)
+}
+
 func TestALostAnswerDoesNotDeleteTheIdentityOfAnAccount(t *testing.T) {
 	complete := "complete " + testChallenge
 	for name, test := range map[string]struct {
@@ -254,7 +266,7 @@ func TestALostAnswerDoesNotDeleteTheIdentityOfAnAccount(t *testing.T) {
 	}
 }
 
-// A database that is starting again refuses the second call, and that says nothing of the first one.
+// The second call may be refused, and that says nothing of the first one.
 func TestARepetitionThatIsRefusedDoesNotUndoWhatMayBeDone(t *testing.T) {
 	for _, step := range []string{"created", "complete"} {
 		t.Run(step, func(t *testing.T) {
@@ -263,7 +275,7 @@ func TestARepetitionThatIsRefusedDoesNotUndoWhatMayBeDone(t *testing.T) {
 			lose := w.before[step]
 			w.before[step] = func(ctx context.Context) {
 				if lose(ctx); w.fails[step] == nil {
-					w.fails[step] = &pgconn.PgError{Code: "57P03"}
+					w.fails[step] = &pgconn.PgError{Code: "42501"}
 				}
 			}
 			if _, err := s.Register(t.Context(), testTrace, anInput()); err != nil {

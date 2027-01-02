@@ -73,12 +73,12 @@ MVP1 funciona con datos ficticios, en tu máquina ([cómo probarlo](mvp1-local.m
   Alguien puede gastar los de un correo ajeno y retrasar a su dueño, y cada rechazo de un menor escribe un evento de riesgo.
 - **El minuto entre dos códigos** cuenta desde que empieza el alta, así que entre los dos envíos pasa algo menos. Hay
   que comprobar con Supabase que su propio mínimo no rechace el segundo.
-- **Altas a medias.** Sin tareas programadas, la que se corta se limpia cuando alguien repite ese correo. Cada paso que la
-  base no puede dar se repite una vez, y después se deja como está. Si el servicio se para mientras termina una, queda un
-  aviso en el registro.
+- **Altas a medias.** Sin tareas programadas, la que se corta se limpia cuando alguien repite ese correo. Si la base
+  no puede dar uno de los pasos que siguen a la respuesta, se repite una vez y después se deja como está. Si el servicio
+  se para mientras termina una, queda un aviso en el registro.
 - **Correo o celular que ya tiene cuenta.** Quien lo escribe ve lo mismo que los demás y su código no vale. A su titular
-  no se le avisa: no hay envío de correos. Si la base falla al anotarlo, la respuesta es un error y no la de siempre. Es
-  raro, y Diego tiene que decidir si se queda así.
+  no se le avisa: no hay envío de correos. Si la base falla al anotarlo, la respuesta es un error y no la de
+  siempre. Es raro, y Diego tiene que decidir si se queda así.
 - **Saber si un celular tiene cuenta.** El resultado de un alta puede dejarlo ver. Se resuelve al confirmar el celular por
   SMS, y hay que resolverlo antes de abrir al público.
 - **Nombre de una cuenta nueva.** No se pide, y la cabecera dice «Tu cuenta».

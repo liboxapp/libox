@@ -289,7 +289,7 @@ func (s *Service) undo(ctx context.Context, trace, attempt, subject string) {
 		err = s.identities.Delete(ctx, subject)
 	}
 	if err == nil {
-		_, err = s.store.Compensate(ctx, attempt)
+		_, err = insist(func() (State, error) { return s.store.Compensate(ctx, attempt) })
 	}
 	if err != nil {
 		s.logger.Error("sign-up not undone", "trace_id", trace, "attempt_id", attempt, "cause", err.Error())
