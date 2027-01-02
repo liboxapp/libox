@@ -2,13 +2,28 @@ package main
 
 import (
 	"context"
+	"io"
+	"log/slog"
+	"net/http"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
 )
 
-// A sign-up is answered before its account exists, so stopping waits for it, but not for ever.
-func TestStoppingWaitsForWhatWasAnswered(t *testing.T) {
+// A sign-up is answered before its account exists, so stopping waits for it.
+func TestTheServiceStopsWhenWhatItAnsweredIsDone(t *testing.T) {
+	ctx, stop := context.WithCancel(t.Context())
+	stop()
+	var isDone atomic.Bool
+	wait := func() { time.Sleep(50 * time.Millisecond); isDone.Store(true) }
+	err := serve(ctx, &http.Server{Addr: "127.0.0.1:0", ReadHeaderTimeout: time.Second}, wait, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil || !isDone.Load() {
+		t.Errorf("it stopped with %v, done: %t", err, isDone.Load())
+	}
+}
+
+func TestStoppingDoesNotWaitForEver(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		for name, c := range map[string]struct {
 			lasts, waits time.Duration

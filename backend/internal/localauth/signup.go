@@ -111,12 +111,13 @@ func (p *provider) getUser(w http.ResponseWriter, r *http.Request) {
 
 func (p *provider) deleteUser(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if _, ok := p.accounts[id]; !ok {
-		fail(w, http.StatusNotFound, "user_not_found")
-		return
-	}
+	// It may be there and not here: keeping it can fail after doing it.
 	if err := p.options.Store.Delete(id); err != nil {
 		fail(w, http.StatusInternalServerError, "unexpected_failure")
+		return
+	}
+	if _, ok := p.accounts[id]; !ok {
+		fail(w, http.StatusNotFound, "user_not_found")
 		return
 	}
 	delete(p.accounts, id)

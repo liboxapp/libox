@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -58,7 +59,7 @@ func openOffice(t *testing.T) *office {
 	o := &office{t: t, pool: pool, table: NewPostgres(pool, testIssuer, logger), vault: newVault(t),
 		identities: auth.NewIdentities(url, testServiceKey, http.DefaultClient, logger),
 		access:     auth.New(url, testIssuer, http.DefaultClient, auth.NewPostgres(pool, testIssuer, logger), logger)}
-	o.Service = New(Options{Store: o.table, Identities: o.identities, Vault: o.vault, Logger: logger, Now: time.Now, TestEmailsOnly: true})
+	o.Service = New(Options{Store: o.table, Identities: o.identities, Vault: o.vault, Logger: logger, Now: time.Now})
 	t.Cleanup(func() {
 		o.Wait()
 		if t.Failed() {
@@ -271,6 +272,55 @@ func TestAnEmailWithAnOwnerIsNotTaken(t *testing.T) {
 		t.Errorf("the owner does not enter: %v", err)
 	}
 	o.wantRefused("the other password", o.signIn(other))
+}
+
+// Nor is a phone, and whoever writes it is not told that either.
+func TestAPhoneWithAnOwnerIsNotTaken(t *testing.T) {
+	o := openOffice(t)
+	owner := o.visitor()
+	if err := o.confirm(o.register(owner), testCode); err != nil {
+		t.Fatal(err)
+	}
+	o.aMinuteLater(owner)
+	other := o.visitor()
+	other.Phone = owner.Phone
+
+	o.wantRefused("the code", o.confirm(o.register(other), testCode))
+	if got := o.accounts(other); got != 0 {
+		t.Errorf("%d accounts, want none", got)
+	}
+	if err := o.signIn(owner); err != nil {
+		t.Errorf("the owner does not enter: %v", err)
+	}
+}
+
+// Two people with one email at the same moment: one of them waits, and the other one gets in.
+func TestOfTwoSignUpsAtOnceOneGoesOn(t *testing.T) {
+	o := openOffice(t)
+	both := []Input{o.visitor(), o.visitor()}
+	both[1].Email = both[0].Email
+	challenges, errs := make([]string, 2), make([]error, 2)
+	var asking sync.WaitGroup
+	for i, in := range both {
+		asking.Go(func() { challenges[i], errs[i] = o.Register(t.Context(), store.NewID(), in) })
+	}
+	asking.Wait()
+	o.Wait()
+
+	first, second := 0, 1
+	if errs[0] != nil {
+		first, second = 1, 0
+	}
+	var soon *TooSoon
+	if errs[first] != nil || !errors.As(errs[second], &soon) {
+		t.Fatalf("the answers are %v", errs)
+	}
+	if err := o.confirm(challenges[first], testCode); err != nil {
+		t.Errorf("the code: %v", err)
+	}
+	if err := o.signIn(both[first]); err != nil || o.accounts(both[0]) != 1 {
+		t.Errorf("with %d accounts, it enters: %v", o.accounts(both[0]), err)
+	}
 }
 
 func TestWhoAsksTooSoonIsToldHowLongIsLeft(t *testing.T) {

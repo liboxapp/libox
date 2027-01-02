@@ -15,6 +15,7 @@ import (
 
 	"github.com/liboxapp/libox/backend/internal/clients"
 	"github.com/liboxapp/libox/backend/internal/localenv"
+	"github.com/liboxapp/libox/backend/internal/store"
 )
 
 const (
@@ -322,6 +323,17 @@ func TestVerifyIdentity(t *testing.T) {
 		response := api.do("POST", "/api/v2/local/identity-verifications", ownerID, `{"result": "`+result+`"}`)
 		assertJSON(t, response, http.StatusOK, `{"verified": `+verified+`, "trace_id": "`+traceID+`"}`)
 		assertCalls(t, api.service, call{"VerifyIdentity", owner, []string{traceID, result}})
+	}
+}
+
+// The form that verifies an identity cannot say that the identity has to be verified first.
+func TestANewAccountIsToldThatItCannotBeVerifiedYet(t *testing.T) {
+	api := newTestAPI()
+	api.service.err = &store.Error{Code: "ERR_IDENTITY_VERIFICATION_REQUIRED"}
+	response := api.do("POST", "/api/v2/local/identity-verifications", ownerID, `{"result": "PASS"}`)
+	assertError(t, response, http.StatusForbidden, "ERR_IDENTITY_VERIFICATION_REQUIRED")
+	if !strings.Contains(response.Body.String(), "Las cuentas nuevas todavía no pueden verificar su identidad") {
+		t.Errorf("it says %s", response.Body)
 	}
 }
 

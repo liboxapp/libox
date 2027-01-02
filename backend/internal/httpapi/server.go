@@ -442,6 +442,11 @@ func (s *server) verifyIdentity(r *http.Request) (any, error) {
 		return nil, invalid("Elige si la verificación pasa o no pasa.")
 	}
 	verified, err := s.service.VerifyIdentity(r.Context(), actor, traceOf(r), input.Result)
+	if store.HasCode(err, codeIdentityRequired) {
+		// Here it means that the account has no document, and nothing of ours can write it yet.
+		return nil, &retold{failure{http.StatusForbidden, codeIdentityRequired, "Las cuentas nuevas todavía no pueden verificar su identidad. " +
+			"Para seguir la prueba, ingresa con una cuenta de ensayo."}, err}
+	}
 	if err != nil {
 		return nil, err
 	}

@@ -18,6 +18,7 @@ const (
 	// From the database.
 	codeArgument          = "ERR_OPER_ARGUMENT"
 	codeCatalogIncomplete = "ERR_LEGAL_GATE_CATALOG_INCOMPLETE"
+	codeIdentityRequired  = "ERR_IDENTITY_VERIFICATION_REQUIRED"
 )
 
 const (
@@ -134,8 +135,8 @@ var rules = map[string]rule{
 	"ERR_LIMIT_SELF_IMPOSED":                {http.StatusUnprocessableEntity, "Esa compra pasa del límite que te pusiste."},
 	"ERR_PAYMENT_AMOUNT_MISMATCH":           {http.StatusUnprocessableEntity, "El importe cobrado no es el de la compra."},
 
-	"ERR_IDENTITY_VERIFICATION_REQUIRED": {http.StatusForbidden, "Antes hay que verificar la identidad."},
-	"ERR_ORDER_SELF_PURCHASE":            {http.StatusForbidden, "No puedes comprar boletos de tu propio sorteo."},
+	codeIdentityRequired:      {http.StatusForbidden, "Antes hay que verificar la identidad."},
+	"ERR_ORDER_SELF_PURCHASE": {http.StatusForbidden, "No puedes comprar boletos de tu propio sorteo."},
 	"ERR_LIMIT_SELF_EXCLUDED": {http.StatusForbidden, "Tu cuenta tiene una autoexclusión activa. No puedes comprar boletos, " +
 		"pero sí ver tu historial, reclamar tus premios y disponer de tu saldo."},
 	"ERR_ORDER_INTERNAL_ACCOUNT": {http.StatusForbidden, "El personal de Libox no puede comprar boletos."},

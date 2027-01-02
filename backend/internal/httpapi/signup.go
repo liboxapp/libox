@@ -66,7 +66,7 @@ func (e *retold) Error() string { return e.cause.Error() }
 func (e *retold) Unwrap() error { return e.cause }
 
 var (
-	documentChanged = rule{http.StatusUnprocessableEntity, "Un documento cambió mientras lo leías. Léelo otra vez y acéptalo."}
+	documentChanged = rule{http.StatusUnprocessableEntity, "Los documentos cambiaron mientras rellenabas el formulario. Acéptalos otra vez."}
 
 	// signUpRules go before the rules of every route. The statuses are the ones of the contract.
 	signUpRules = map[string]rule{
