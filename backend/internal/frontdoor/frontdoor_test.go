@@ -132,6 +132,30 @@ func TestTheWebIsAskedAsLocalhostAndToldThePublicName(t *testing.T) {
 	}
 }
 
+// Whoever signs up leaves the address, and X-Forwarded-For brings what the visitor wants.
+func TestTheWebIsToldTheAddressThatTheVisitorCannotChoose(t *testing.T) {
+	for name, c := range map[string]struct{ cloudflare, want string }{
+		"behind Cloudflare": {"203.0.113.7", "203.0.113.7"},
+		"by IPv6":           {"2001:DB8::7", "2001:db8::7"},
+		"on its own":        {"", "192.0.2.1"}, // the one of httptest
+		"what is not one":   {"203.0.113.7, 10.0.0.1", "192.0.2.1"},
+	} {
+		h := build(t, true)
+		request := withPassword("GET", "/", nil)
+		request.Header.Set("X-Forwarded-For", "198.51.100.9")
+		if c.cloudflare != "" {
+			request.Header.Set("CF-Connecting-IP", c.cloudflare)
+		}
+		h.knock(request)
+		if len(h.received) != 1 {
+			t.Fatalf("%s: the web received %d requests", name, len(h.received))
+		}
+		if got := h.received[0].Header.Values("X-Forwarded-For"); len(got) != 1 || got[0] != c.want {
+			t.Errorf("%s: the web was told %q, want %q", name, got, c.want)
+		}
+	}
+}
+
 func TestItSaysThatItIsStarting(t *testing.T) {
 	starting := build(t, false)
 	stopped := build(t, true)

@@ -8,8 +8,10 @@ import (
 	_ "embed"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httputil"
+	"net/netip"
 	"net/url"
 	"strings"
 )
@@ -38,6 +40,7 @@ func New(password string, web *url.URL, ready func() bool) (http.Handler, error)
 			r.Out.Header.Del("Authorization")
 			r.Out.Header.Set("X-Forwarded-Host", r.In.Host)
 			r.Out.Header.Set("X-Forwarded-Proto", "https")
+			r.Out.Header.Set("X-Forwarded-For", visitorOf(r.In))
 		},
 		// Next.js closes the connections that are idle, and a form sent right then would be lost.
 		Transport:      &http.Transport{DisableKeepAlives: true},
@@ -63,6 +66,17 @@ func New(password string, web *url.URL, ready func() bool) (http.Handler, error)
 			proxy.ServeHTTP(w, r)
 		}
 	}), nil
+}
+
+// visitorOf gives the network address of who asks. Cloudflare, which is in front of every service of
+// Render, writes it in CF-Connecting-IP over whatever the visitor sent. X-Forwarded-For does not serve:
+// there it only adds to what came.
+func visitorOf(r *http.Request) string {
+	if address, err := netip.ParseAddr(r.Header.Get("CF-Connecting-IP")); err == nil {
+		return address.String()
+	}
+	host, _, _ := net.SplitHostPort(r.RemoteAddr)
+	return host
 }
 
 // keepItPrivate takes out what lets a cache on the way keep an answer that needed a password, and
