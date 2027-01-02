@@ -2,7 +2,7 @@
 title: Dependencias fijadas del harness
 status: vigente
 tags: [harness, dependencias, seguridad]
-updated: 2026-12-27
+updated: 2027-01-01
 description: Versiones y evidencia de procedencia para actions, imagen del runner, política de eventos, Outline CLI y context-mode; límites y actualización.
 ---
 
@@ -79,7 +79,7 @@ Subir de imagen es un cambio deliberado, por PR, con el CI en verde.
 
 ## Política de eventos de Actions
 
-`protected-paths.yml` usa `pull_request_target` y produce dos de los ocho checks que exige
+`protected-paths.yml` usa `pull_request_target` y produce dos de los nueve checks que exige
 el ruleset de `main`: `protected-paths` y `commit-policy`. Desde el 2026-12-02 GitHub
 [bloquea por defecto ese evento](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target)
 en repositorios públicos. El workflow dejó de arrancar (`startup_failure`), los dos checks
@@ -91,7 +91,7 @@ pull_request_target en protected-paths»: activa, limitada a
 permitido. Vive en los ajustes de GitHub (Settings, Actions, Policies), no en el árbol.
 Se consulta con `gh api repos/liboxapp/libox/actions/policies`.
 
-Si se borra o se desactiva, vuelve el bloqueo y la señal engaña: los otros seis checks siguen
+Si se borra o se desactiva, vuelve el bloqueo y la señal engaña: los otros siete checks siguen
 en verde y el PR queda bloqueado sin ningún fallo visible. La política es segura mientras ese
 workflow no ejecute contenido del PR: hoy corre código de la base, con token de lectura y sin
 secretos. Cualquier cambio a ese archivo se revisa con ese criterio.
@@ -103,8 +103,36 @@ hay que retirar temporalmente esos dos contextos del ruleset. Por eso un cambio 
 se revisa por lectura y se comprueba en el primer PR posterior a integrarlo.
 
 Un check obligatorio que no arranca no cuenta como fallo: el PR aparece con el resto en verde
-y bloqueado. Tras abrir un PR conviene comparar sus checks con los ocho del ruleset, que se
+y bloqueado. Tras abrir un PR conviene comparar sus checks con los nueve del ruleset, que se
 leen con `gh api repos/liboxapp/libox/rules/branches/main`.
+
+## Checks en la cola de integración
+
+Los nueve checks obligatorios responden también al evento `merge_group`, que GitHub emite cuando un
+PR entra en una cola de integración (merge queue). Sin él, el check no llega y la cola no integra
+nada. Que los workflows estén preparados no significa que la cola esté activada: eso se ve en la
+regla de `main`, con `gh api repos/liboxapp/libox/rules/branches/main`.
+
+`protected-paths` y `commit-policy` salen en la cola de `merge-queue-policy.yml`, porque la política
+31075 no deja que `protected-paths.yml` arranque con otro evento. Ese workflow corre con la versión
+que lleva el propio grupo, así que no es la barrera: la barrera es el check del PR, que usa la versión
+de `main`, solo acepta PR contra `main` y que GitHub exige en verde para entrar en la cola. El de la cola repite la política, con los
+guiones de `main`, sobre los commits ya rebasados. Hace falta: si `main` movió un documento a una ruta
+reservada, el rebase lleva allí el cambio de un PR que solo tocaba el documento.
+
+Para que esa barrera aguante, `protected-paths` mira también cada commit de los PR de otras cuentas y
+no les admite merges. Un PR que cambia código y lo deshace queda limpio en el resultado, pero `main`
+recibe sus commits uno a uno y, sobre un `main` que avanzó, pueden reescribir una ruta reservada,
+incluido ese workflow.
+
+La cola tiene que llevar marcada «Only merge non-failing pull requests» (`ALLGREEN`). Sin ella basta
+con que pase el último PR del grupo, y uno rechazado entraría delante de otro bueno. Y al activarla no
+puede quedar abierto un PR de otra cuenta con los checks pasados antes de este cambio.
+
+El PR y su base se leen del nombre de la rama del grupo, `gh-readonly-queue/main/pr-<número>-<sha>`.
+GitHub solo documenta el prefijo. Si cambia el resto, los dos checks fallan y la cola se detiene.
+
+Un check obligatorio nuevo tiene que llevar `merge_group` desde el primer día.
 
 ## Marketplace de terceros
 

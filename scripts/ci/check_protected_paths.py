@@ -46,10 +46,26 @@ def violations(base, head, author):
     return errors
 
 
+def history(base, head, author):
+    """main recibe el PR commit a commit: lo que se toca y se deshace no se ve en el resultado,
+    pero el rebase puede llevarlo a otra ruta. Un merge también decide dónde cae lo siguiente."""
+    for line in git('rev-list', '--parents', base + '..' + head).decode('ascii').splitlines():
+        oid, *parents = line.split()
+        if len(parents) > 1:
+            yield 'un PR de otra cuenta no lleva merges; rebáselo sobre main', oid
+            continue
+        before = tree(parents[0]) if parents else {}
+        for reason, path in violations(before, tree(oid), author):
+            yield reason + ' (en el commit ' + oid[:12] + '; una los commits)', path
+
+
 def main():
     try:
         base, head = revisions()
-        errors = violations(tree(base), tree(head), os.environ.get('PR_AUTHOR', ''))
+        author = os.environ.get('PR_AUTHOR', '')
+        errors = violations(tree(base), tree(head), author)
+        if author != OWNER and not errors:
+            errors = list(history(base, head, author))
     except (ValueError, OSError, subprocess.CalledProcessError):
         print('No se pudo verificar la política de rutas protegidas.', file=sys.stderr)
         return 2

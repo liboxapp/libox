@@ -2,6 +2,7 @@ name: commitlint
 
 on:
   pull_request:
+  merge_group:
 
 permissions:
   contents: read
@@ -10,26 +11,30 @@ permissions:
 jobs:
   commitlint:
     runs-on: ubuntu-24.04
+    env:
+      # En la cola de integración el evento es merge_group y no trae PR.
+      BASE_SHA: ${{ github.event.merge_group.base_sha || github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.merge_group.head_sha || github.event.pull_request.head.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      # En la cola solo mira el último commit del grupo; los demás se miran en el PR.
       - uses: wagoid/commitlint-github-action@b948419dd99f3fd78a6548d48f94e3df7f6bf3ed # v6
       # Autoría corporativa: en el plan Free no hay metadata restrictions
       # (Enterprise), así que el dominio del correo se valida aquí. Los bots
       # (release-please) quedan exentos. Guía para devs: docs/equipo/onboarding.md.
       - name: Correos de autor de la organización
         run: |
+          commits=$(git log --format='%h %ae' "$BASE_SHA..$HEAD_SHA")
+          test -n "$commits" || { echo "::error::El PR no tiene commits que comprobar"; exit 1; }
           fail=0
           while read -r hash email; do
             if [[ ! "$email" =~ @liboxapp\.com$ ]] && [[ ! "$email" =~ \[bot\]@users\.noreply\.github\.com$ ]]; then
               echo "::error::Commit $hash con correo fuera de la organización: $email (usa git config user.email <tu>@liboxapp.com — ver docs/equipo/onboarding.md)"
               fail=1
             fi
-          done < <(git log --format='%h %ae' "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}")
+          done <<< "$commits"
           exit $fail
       - name: Sin atribución automática de IA
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: python3 scripts/ci/check_commit_messages.py --base "$BASE_SHA" --head "$HEAD_SHA"
