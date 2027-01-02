@@ -147,7 +147,7 @@ test('the phone of somebody else gets the same page, which says what may be wron
   await expect(confirmPage(page)).toBeVisible();
   await confirm(page, CODE);
   await expect(alert(page)).toContainText('El código no es correcto o ya venció');
-  await expect(page.getByRole('main')).toContainText('revisa el correo y el celular: pueden tener un error o ser ya de otra cuenta');
+  await expect(page.getByRole('main')).toContainText('revisa todos tus datos: alguno puede tener un error');
   expect(accountsOf(other)).toEqual([]);
 });
 
