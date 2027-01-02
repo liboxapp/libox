@@ -349,7 +349,7 @@ describe('the pages of a sign-up', () => {
     service({ '/local/people': [200, PEOPLE] });
     const html = await htmlOf(ConfirmPage(asked({ volver: BACK })));
     expect(html).toContain('Si ya tenías cuenta');
-    expect(html).toContain('tu correo o tu celular tengan un error o ya sean de otra cuenta');
+    expect(html).toContain('revisa el correo y el celular: pueden tener un error o ser ya de otra cuenta');
     expect(html.split(`name="alta" value="${markOf(CHALLENGE)}"`)).toHaveLength(3); // in both forms
     expect(html).toContain(`href="/crear-cuenta?${VOLVER}"`);
     expect(html).toContain('Usar el código de ensayo');
