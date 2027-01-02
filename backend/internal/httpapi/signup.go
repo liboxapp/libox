@@ -70,7 +70,7 @@ var (
 
 	// signUpRules go before the rules of every route. The statuses are the ones of the contract.
 	signUpRules = map[string]rule{
-		auth.CodeInvalidCredentials:     {http.StatusUnauthorized, "El código no es correcto o ya venció. Pide otro."},
+		auth.CodeInvalidCredentials:     {http.StatusUnauthorized, "No pudimos confirmar tu correo con ese código. Inténtalo otra vez o pide otro."},
 		signup.CodeUnderage:             {http.StatusForbidden, "Debes ser mayor de edad para usar Libox."},
 		signup.CodeNoEffectiveVersion:   {http.StatusServiceUnavailable, "Ahora mismo no se pueden crear cuentas. Inténtalo más tarde."},
 		"ERR_LEGAL_ACCEPTANCE_REQUIRED": {http.StatusUnprocessableEntity, "Para crear tu cuenta tienes que aceptar los documentos."},

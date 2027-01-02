@@ -52,7 +52,7 @@ test('a visitor creates an account, confirms the email, and goes on to where the
   await expect.poll(() => accountsOf(ana)).toEqual([{ status: 'ACTIVE', verified: false }]);
 
   await confirm(page, '000000');
-  await expect(alert(page)).toContainText('El código no es correcto o ya venció');
+  await expect(alert(page)).toContainText('No pudimos confirmar tu correo con ese código');
   await confirm(page, CODE);
   await expect(isConfirmed(page)).toBeVisible();
   expect(accountsOf(ana)).toEqual([{ status: 'ACTIVE', verified: true }]);
@@ -124,7 +124,7 @@ test('the email of somebody else gets the same page, and its code opens nothing'
   await signUp(page, other);
   await expect(confirmPage(page)).toBeVisible();
   await confirm(page, CODE);
-  await expect(alert(page)).toContainText('El código no es correcto o ya venció');
+  await expect(alert(page)).toContainText('No pudimos confirmar tu correo con ese código');
   expect(accountsOf(other)).toHaveLength(1);
 
   await enter(page, ROSA.email, other.password);
@@ -146,7 +146,7 @@ test('the phone of somebody else gets the same page, which says what may be wron
   await signUp(page, other);
   await expect(confirmPage(page)).toBeVisible();
   await confirm(page, CODE);
-  await expect(alert(page)).toContainText('El código no es correcto o ya venció');
+  await expect(alert(page)).toContainText('No pudimos confirmar tu correo con ese código');
   await expect(page.getByRole('main')).toContainText('revisa todos tus datos: alguno puede tener un error');
   expect(accountsOf(other)).toEqual([]);
 });
@@ -178,7 +178,7 @@ test('the last one to sign up with an email keeps it', async ({ page, browser })
   await expect(confirmPage(hers)).toBeVisible();
 
   await confirm(page, CODE);
-  await expect(alert(page)).toContainText('El código no es correcto o ya venció');
+  await expect(alert(page)).toContainText('No pudimos confirmar tu correo con ese código');
   await confirm(hers, CODE);
   await expect(isConfirmed(hers)).toBeVisible();
   expect(accountsOf(ana)).toEqual([{ status: 'CLOSED', verified: false }, { status: 'ACTIVE', verified: true }]);

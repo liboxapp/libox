@@ -265,33 +265,30 @@ func (s *Service) finish(ctx context.Context, trace, subject string, started Sta
 	}
 }
 
-// insist asks again, once, when the database could not answer. Only for a step that can be repeated. If
-// the second one fails, whatever its reason, it says nothing of the first one.
+// insist asks the same again, once, when the database could not answer. Only for a step that can be repeated:
+// if the first one was done after all, the second one gets its state, and never a rejection.
 func insist(ask func() (State, error)) (State, error) {
 	state, err := ask()
 	if store.CouldNot(err) {
-		if again, failure := ask(); failure == nil {
-			return again, nil
-		}
+		return ask()
 	}
 	return state, err
 }
 
 func unexpected(state State) error { return fmt.Errorf("the database answered %q", state) }
 
-// undo deletes the identity, if there can be one, and only then compensates the attempt: that means that
-// nothing is left of it. Nobody else compensates an attempt, not even the one that replaces it.
+// undo deletes the identity, if there can be one, and then compensates the attempt. If the identity stays,
+// the next sign-up with that email gets it in its list. Nobody else compensates an attempt, not even the
+// one that replaces it.
 func (s *Service) undo(ctx context.Context, trace, attempt, subject string) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), undoLimit)
 	defer cancel()
-	var err error
+	var kept error
 	if subject != "" {
-		err = s.identities.Delete(ctx, subject)
+		kept = s.identities.Delete(ctx, subject)
 	}
-	if err == nil {
-		_, err = insist(func() (State, error) { return s.store.Compensate(ctx, attempt) })
-	}
-	if err != nil {
+	_, err := insist(func() (State, error) { return s.store.Compensate(ctx, attempt) })
+	if err = errors.Join(kept, err); err != nil {
 		s.logger.Error("sign-up not undone", "trace_id", trace, "attempt_id", attempt, "cause", err.Error())
 	}
 }
@@ -324,6 +321,7 @@ func emailPlace(userID string) pii.Place {
 }
 
 // Confirm spends a code. Every no is the same one: that of a wrong password.
+// So is a failure while the code is checked: that only happens with an email that had no owner.
 func (s *Service) Confirm(ctx context.Context, trace, challengeID, code string) error {
 	use, err := s.store.UseCode(ctx, challengeID)
 	if err != nil {
@@ -336,22 +334,11 @@ func (s *Service) Confirm(ctx context.Context, trace, challengeID, code string) 
 	default:
 		return refused(use.State)
 	}
-	email, err := s.vault.Open(ctx, emailPlace(use.UserID), use.EmailSealed)
-	if err != nil {
-		return err
-	}
-	if err := s.identities.Confirm(ctx, trace, email, code); err != nil {
+	if err := s.checkCode(ctx, trace, use, code); err != nil {
 		if !store.HasCode(err, auth.CodeInvalidCredentials) {
-			return err
+			s.logger.Error("a code could not be checked", "trace_id", trace, "attempt_id", challengeID, "cause", err.Error())
 		}
-		// The code may be spent already, by who wrote it while the database failed.
-		confirmed, unanswered := s.identities.IsConfirmed(ctx, use.Subject)
-		if unanswered != nil {
-			return unanswered
-		}
-		if !confirmed {
-			return err
-		}
+		return &store.Error{Code: auth.CodeInvalidCredentials, Cause: err}
 	}
 	state, err := insist(func() (State, error) { return s.store.Confirm(ctx, trace, challengeID) })
 	if err != nil {
@@ -361,6 +348,23 @@ func (s *Service) Confirm(ctx context.Context, trace, challengeID, code string) 
 		return refused(state)
 	}
 	return nil
+}
+
+func (s *Service) checkCode(ctx context.Context, trace string, use CodeUse, code string) error {
+	email, err := s.vault.Open(ctx, emailPlace(use.UserID), use.EmailSealed)
+	if err != nil {
+		return err
+	}
+	err = s.identities.Confirm(ctx, trace, email, code)
+	if !store.HasCode(err, auth.CodeInvalidCredentials) {
+		return err
+	}
+	// The code may be spent already, by who wrote it while the database failed.
+	confirmed, unanswered := s.identities.IsConfirmed(ctx, use.Subject)
+	if unanswered != nil || confirmed {
+		return unanswered
+	}
+	return err
 }
 
 func refused(state State) error {
