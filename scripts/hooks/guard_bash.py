@@ -13,11 +13,13 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from urllib.parse import unquote
 
 from corpus_check import verify_corpus
 from guard_paths import warn
 import guard_edit
 import guard_merge
+import shell_code
 
 AI_RE = re.compile(r'co-authored-by\s*:.*(?:claude|codex|openai|chatgpt|copilot|gemini|cursor|\bbot\b)|generated\s+with|noreply@anthropic\.com', re.I)
 MSG_B1 = 'B1: co-autoría de IA detectada; reescriba el mensaje sin atribución automática.'
@@ -27,6 +29,9 @@ MSG_B4 = 'B4: correo fuera de la organización; use git config user.email <tu>@l
 MSG_B5 = ('B5: un agente solo integra con `gh pr merge <n> --rebase --match-head-commit <sha>`, sin nada más '
           'en la orden, y si Diego lo activó (LIBOX_AGENTE_INTEGRA). No aprueba PR ni borra o renombra la '
           'etiqueta espera-a-diego. Si no procede, deje el PR listo y avísele.')
+MSG_B5_ALIAS = 'B5: un alias de `gh` escondería la orden al guard. Escriba la orden completa.'
+MSG_B5_OPAQUE = ('B5: no se ve qué hace este `gh api`. Ponga la consulta o el `event` en la orden, o en un '
+                 'archivo de menos de 64 KB que ya exista, con ruta absoluta y sin variables (`-F query=@/ruta`).')
 MSG_B5_PR = 'B5: este PR lo integra Diego: {reason}. Déjelo listo y avísele.'
 ORG_DOMAIN = '@liboxapp.com'
 CANON_PREFIX = 'docs/linea-base/'
@@ -34,11 +39,11 @@ CANON_FILES = {'verify_corpus.py'}
 Ctx = dict
 
 
-def segments(command):
+def segments(command, comments='#'):
     lexer = shlex.shlex(command, posix=True, punctuation_chars=';&|<>\n')
     lexer.whitespace = ' \t\r'
     lexer.whitespace_split = True
-    lexer.commenters = '#'
+    lexer.commenters = comments
     current = []
     for token in lexer:
         if re.fullmatch(r'[;&|\n]+', token):
@@ -332,32 +337,149 @@ def git_write_targets(verb, args, root):
 
 
 # --- B5: integrar o aprobar PR -------------------------------------------------------------
-GH_API_MERGE_RE = re.compile(r'/pulls/[^/\s]+/merge\b|mergePullRequest|enablePullRequestAutoMerge')
+# Reconoce lo que se ve en la orden, también envuelto en `$(…)`, `bash -c` o un heredoc. No se cubren:
+# scripts, otros lenguajes, `curl` con el token, ni `gh`, la acción o la ruta guardados en variables.
+GH_API_MERGE_RE = re.compile(r'/pulls/[^/\s]+/merge\b|mergePullRequest|enqueuePullRequest|enablePullRequestAutoMerge')
+GH_API_REVIEW_RE = re.compile(r'/reviews|PullRequestReview')
 GH_API_APPROVE_RE = re.compile(r'APPROVE\b')
 GH_TEXT_RE = re.compile(r'\bgh\s+(?:pr\s+merge\b|pr\s+review\b.*(?:--approve\b|\s-a\b)|api\b.*'
-                        r'(?:/pulls/[^/\s]+/merge\b|mergePullRequest|enablePullRequestAutoMerge'
+                        r'(?:/pulls/[^/\s]+/merge\b|mergePullRequest|enqueuePullRequest|enablePullRequestAutoMerge'
                         r'|/reviews\b.*APPROVE\b))')
+GH_APPROVE_RE = re.compile(r'--approve(?:=(?![fF0]).*)?|-[cr]*a[acr]*(?:[bFR=].*)?', re.S)
+GRAPHQL_RE = re.compile(r'(?:^|/)graphql/?(?:[?#].*)?$')
+
+
+def gh_words(tokens):
+    """Argumentos de cada `gh` de la orden: tal cual y sin redirecciones, porque `'<'` entre comillas no lo es."""
+    words, i = [], 0
+    while i < len(tokens):
+        if re.fullmatch(r'&?[<>]+[&|]?', tokens[i]):
+            if words and words[-1].isdigit():
+                words.pop()
+            i += 2
+        else:
+            words.append(tokens[i])
+            i += 1
+    readings = [tokens] if words == tokens else [tokens, words]
+    for reading in readings:
+        for i, word in enumerate(reading):
+            if os.path.basename(word).casefold() == 'gh':  # en macOS `GH` también es `gh`
+                yield reading[i + 1:]
+
+
+def gh_action(words):
+    """Las dos primeras palabras que no son opciones. `-X v` puede ser opción y valor o no: da las dos lecturas."""
+    for takes_value in (True, False):
+        found, i = [], 0
+        while i < len(words) and len(found) < 2:
+            word = words[i]
+            i += 1
+            if not word.startswith('-'):
+                found.append(word)
+            elif takes_value and '=' not in word and (word.startswith('--') or len(word) == 2):
+                i += 1
+        yield found, words[i:]
+
+
+def api_text(words):
+    """Argumentos de `gh api` en una línea: tal cual y con las rutas decodificadas, por si solo casa una de las dos."""
+    text = ' '.join(words)
+    return text + ' ' + re.sub(r'/(?:\.?/)+', '/', unquote(text))
 
 
 def gh_denial(tokens):
-    """`gh pr merge`, `gh pr review --approve`, `gh api` de merge o aprobación y cambiar la etiqueta de B5."""
-    try:
-        start = next(i for i, t in enumerate(tokens) if os.path.basename(t) == 'gh')
-    except StopIteration:
-        return None
-    words = tokens[start + 1:]
-    if words[:1] == ['pr'] and words[1:2] in (['-R'], ['--repo']):
-        words = words[:1] + words[3:]
-    if words[:2] == ['pr', 'merge']:
-        return 'deny', MSG_B5
-    if words[:2] == ['pr', 'review'] and any(w in ('--approve', '-a') for w in words[2:]):
-        return 'deny', MSG_B5
-    if words[:2] in (['label', 'edit'], ['label', 'delete']) and guard_merge.LABEL in map(str.casefold, words[2:]):
-        return 'deny', MSG_B5
-    if words[:1] == ['api']:
-        text = ' '.join(words[1:])
-        if GH_API_MERGE_RE.search(text) or ('/reviews' in text and GH_API_APPROVE_RE.search(text)):
-            return 'deny', MSG_B5
+    """Integrar, encolar o aprobar un PR, cambiar la etiqueta de B5 o crear un alias de `gh` que lo esconda."""
+    for words in gh_words(tokens):
+        for action, rest in gh_action(words):
+            if action in (['pr', 'merge'], ['stack', 'merge']):
+                return 'deny', MSG_B5
+            if action == ['pr', 'review'] and any(GH_APPROVE_RE.fullmatch(w) for w in words):
+                return 'deny', MSG_B5
+            if action in (['label', 'edit'], ['label', 'delete']) and guard_merge.LABEL in map(str.casefold, words):
+                return 'deny', MSG_B5
+            if action in (['alias', 'set'], ['alias', 'import']):
+                return 'deny', MSG_B5_ALIAS
+            if action in (['extension', 'exec'], ['extensions', 'exec'], ['ext', 'exec']):
+                if any(inner == ['stack', 'merge'] for inner, _ in gh_action(rest)):
+                    return 'deny', MSG_B5
+            if action[:1] == ['api']:
+                text = api_text(words)
+                if GH_API_MERGE_RE.search(text) or (GH_API_REVIEW_RE.search(text) and GH_API_APPROVE_RE.search(text)):
+                    return 'deny', MSG_B5
+    return None
+
+
+def in_sight(name, value, command):
+    """¿Está en la orden el texto de un campo hecho con `$`? Literal, en una variable asignada ahí o en `$(cat <<…)`."""
+    heredoc = r'["\']?\$\(cat\s*<<'
+    if shell_code.MARK in value:
+        return bool(re.search(name + '=' + heredoc, command))
+    return all(re.search(r'\b%s=(?:\$?["\']?\s*[\w{#]|%s)|\bread\b[^\n;|]*\s%s\s*<<' % (v, heredoc, v), command)
+               for v in re.findall(r'\$\{?(\w+)', value))
+
+
+def gh_api_opaque(tokens, command, root):
+    """`gh api` de GraphQL o de revisiones cuyo contenido no está en la orden: se lee el archivo o se deniega."""
+    for words in gh_words(tokens):
+        if not any(action[:1] == ['api'] for action, _ in gh_action(words)):
+            continue
+        graphql = any(GRAPHQL_RE.search(word) for word in words)
+        if not graphql and '/reviews' not in api_text(words):
+            continue
+        name = 'query' if graphql else 'event'
+
+        def forbidden(content):
+            return GH_API_MERGE_RE.search(content) or (
+                GH_API_APPROVE_RE.search(content) and (not graphql or GH_API_REVIEW_RE.search(content)))
+
+        # `-iF` es `-i -F`. Una opción al final, sin valor, no es un error del guard.
+        padded = [re.sub(r'^-i+(?=[fF])', '-', word) for word in words] + ['']
+        files = list(values(padded, '--input'))
+        for field in list(values(padded, '--field', '-F')) + list(values(padded, '--raw-field', '-f')):
+            key, _, value = field.partition('=')
+            if key != name:
+                continue
+            if value.startswith('@'):
+                files.append(value[1:])
+            elif '$' in value and '{' not in re.sub(r'\$\{[^}]*\}', '', value):
+                if not in_sight(name, value, command):
+                    return 'deny', MSG_B5_OPAQUE
+                if forbidden(command):
+                    return 'deny', MSG_B5
+        for path in files:
+            if path == '-' and ('<<' in tokens or '<<<' in tokens):
+                content = command
+                given = tokens[tokens.index('<<<') + 1] if '<<<' in tokens[:-1] else ''
+                if '$' in given and '{' not in given and not in_sight(name, given, command):
+                    return 'deny', MSG_B5_OPAQUE
+            else:
+                if path == '-' and '<' in tokens[:-1]:
+                    path = tokens[tokens.index('<') + 1]
+                try:
+                    content = message_file(root, os.path.expanduser(path))
+                except (ValueError, OSError, UnicodeError):
+                    return 'deny', MSG_B5_OPAQUE
+            if forbidden(content + ' ' + api_text(words)):
+                return 'deny', MSG_B5
+    return None
+
+
+def wrapped_gh_denial(command, root):
+    """B5 sobre cada trozo que el shell ejecutaría, incluido lo que pasa a otro shell."""
+    pending = shell_code.split(command)
+    while pending:
+        chunk = pending.pop()
+        try:
+            parsed = list(segments(chunk, comments=''))
+        except ValueError:
+            parsed, _ = fallback_segments(chunk)
+        for tokens in parsed:
+            denial = gh_denial(tokens) or gh_api_opaque(tokens, command, root)
+            if denial:
+                return denial
+            for code in shell_code.nested(tokens):
+                # Entre comillas dobles, `\$(` y `` \` `` llegan al otro shell sin la barra.
+                pending.extend(shell_code.split(re.sub(r'\\([$`])', r'\1', code)))
     return None
 
 
@@ -461,9 +583,12 @@ def decide(command: str, ctx: Ctx):
         denial = interpreter_heredoc_denial(command, ctx) or check_segments(parsed, ctx)
         if denial:
             return denial
-        return 'allow', ''
     except Exception:
         warn('guard_bash')
+    try:  # aparte: un fallo de las comprobaciones de arriba no apaga esta, ni al revés
+        return wrapped_gh_denial(command, ctx.get('root', '/repo')) or ('allow', '')
+    except Exception:
+        warn('guard_bash: órdenes envueltas')
         return 'allow', ''
 
 
