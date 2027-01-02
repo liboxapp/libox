@@ -32,4 +32,14 @@ export function useSentAction<State>(
   return [state, sendNext, pending, turn] as const;
 }
 
+/**
+ * React empties a form when its action answers, and tells no handler of its own. With this as its ref, a
+ * form keeps what was typed, a password too, and the answer does not have to bring it back.
+ */
+export function keepTyped(form: HTMLFormElement) {
+  const stop = (event: Event) => event.preventDefault();
+  form.addEventListener('reset', stop);
+  return () => form.removeEventListener('reset', stop);
+}
+
 export const typedIn = (formData: FormData, name: string) => String(formData.get(name) ?? '');

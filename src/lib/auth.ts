@@ -1,5 +1,5 @@
 import { request, type Person, type Result } from './organizers/api';
-import type { Grant } from './session';
+import { accessToken, forgetSession, type Grant } from './session';
 
 /* The part of the service that signs people in. Server only, as organizers/api.ts. */
 
@@ -50,4 +50,10 @@ export function sendCode(factor: string, code: string) {
 
 export function closeSession() {
   return request<unknown>('/auth/sessions/revoke', { method: 'POST', body: { scope: 'CURRENT' } });
+}
+
+/** If the service does not answer, its session is over by itself when nobody uses it. */
+export async function leaveSession(): Promise<void> {
+  if (await accessToken()) await closeSession();
+  await forgetSession();
 }

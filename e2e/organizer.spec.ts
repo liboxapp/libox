@@ -39,7 +39,7 @@ test('the staff sees the organizer that waits', async ({ page }) => {
   await actAs(page, CARMEN);
 
   await expect(page.getByRole('main').getByRole('listitem')).toHaveText(new RegExp(`${SEEDED}.*Pendiente`));
-  await expect(page.getByText('Entorno local de prueba: datos ficticios')).toBeVisible();
+  await expect(page.getByText('Entorno local de prueba: los datos son ficticios')).toBeVisible();
 });
 
 test('an organizer goes from sign-up to «Activo»', async ({ page }) => {

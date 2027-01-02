@@ -57,6 +57,7 @@ describe('status copy', () => {
 describe('personLabel', () => {
   it('joins the name and the role', () => {
     expect(personLabel({ name: 'Rosa Quispe', role: 'Titular' })).toBe('Rosa Quispe · Titular');
+    expect(personLabel({ name: 'Tu cuenta', role: '' })).toBe('Tu cuenta');
   });
 });
 

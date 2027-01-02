@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { cookies, headers } from 'next/headers';
 import { isLocal } from './env';
 import { request } from './organizers/api';
@@ -7,8 +8,8 @@ import { SIGN_UP_PATH } from './sign-up';
 
 export const WRONG_CODE = 'ERR_AUTH_INVALID_CREDENTIALS';
 export const UNDERAGE = 'ERR_IDENTITY_UNDERAGE';
-/** The document on the screen is not the one in force any more. */
-export const DOCUMENT_CHANGED = ['ERR_LEGAL_NOT_EFFECTIVE', 'ERR_LEGAL_EVIDENCE_MISMATCH'];
+/** The documents on the screen are not the ones in force any more. */
+export const DOCUMENTS_CHANGED = ['ERR_LEGAL_NOT_EFFECTIVE', 'ERR_LEGAL_EVIDENCE_MISMATCH', 'ERR_LEGAL_ACCEPTANCE_REQUIRED'];
 
 export type LegalDocument = { code: string; title: string; version: number; document_version_id: string; evidence_hash: string };
 export type Requirements = { min_age_years: number; market_timezone: string; documents: LegalDocument[] };
@@ -46,6 +47,9 @@ export function resendContact(challenge: string) {
 /** Which sign-up this browser is confirming. It opens nothing without the code, and no script has any use for it. */
 const SIGN_UP_COOKIE = 'libox_signup';
 const HOUR = 60 * 60;
+
+/** Tells one sign-up from another, and not which one it is. */
+export const markOf = (challenge: string) => createHash('sha256').update(challenge).digest('hex').slice(0, 12);
 
 /** Anybody can write a cookie. */
 export async function pendingSignUp(): Promise<string | undefined> {

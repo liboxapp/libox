@@ -48,7 +48,8 @@ test('a visitor creates an account, confirms the email, and goes on to where the
   await page.getByRole('link', { name: 'Crear cuenta' }).click();
   await signUp(page, ana);
   await expect(confirmPage(page)).toBeVisible();
-  expect(accountsOf(ana)).toEqual([{ status: 'ACTIVE', verified: false }]);
+  // The answer comes before the account is there.
+  await expect.poll(() => accountsOf(ana)).toEqual([{ status: 'ACTIVE', verified: false }]);
 
   await confirm(page, '000000');
   await expect(alert(page)).toContainText('El código no es correcto o ya venció');
@@ -63,6 +64,47 @@ test('a visitor creates an account, confirms the email, and goes on to where the
   await expect(currentActor(page)).toHaveText('Tu cuenta');
   await page.goto('/');
   await expect(header.getByRole('link', { name: 'Tu cuenta Mis boletos' })).toBeVisible();
+
+  // And no further for now: its document is not in the database.
+  await page.goto('/organizadores/nuevo');
+  await page.getByLabel('Resultado de la verificación').selectOption({ label: 'Pasa' });
+  await page.getByRole('button', { name: 'Registrar verificación' }).click();
+  await expect(alert(page)).toContainText('Las cuentas nuevas todavía no pueden verificar su identidad');
+});
+
+test('whatever the answer is, and if it gets lost, the form keeps what was typed', async ({ page }) => {
+  const ana = visitor();
+  const expectAllThere = async () => {
+    await expect(page.getByLabel('Correo')).toHaveValue(ana.email);
+    await expect(page.getByLabel('Celular')).toHaveValue(ana.phone);
+    await expect(page.getByLabel('Fecha de nacimiento')).toHaveValue(ana.birthDate);
+    await expect(page.getByLabel('Contraseña', { exact: true })).toHaveValue(ana.password);
+    await expect(page.getByLabel('Acepto los términos de uso')).toBeChecked();
+    await expect(page.getByLabel('Acepto la política de privacidad')).toBeChecked();
+    expect(await page.content()).not.toContain(ana.password);
+  };
+  const cut = () => page.route('**/crear-cuenta**', (route) => (route.request().method() === 'POST' ? route.abort() : route.fallback()));
+
+  await page.goto('/crear-cuenta');
+  await signUp(page, ana);
+  await page.getByRole('link', { name: 'crea la cuenta otra vez' }).click();
+  await signUp(page, ana);
+  await expect(alert(page)).toContainText('Espera un minuto e inténtalo otra vez.');
+  await expectAllThere();
+
+  await cut();
+  await page.getByRole('button', { name: 'Crear cuenta' }).click();
+  await expect(alert(page)).toContainText('puede que tu cuenta ya esté por confirmar');
+  await expectAllThere();
+
+  await page.unrouteAll();
+  aMinuteLater(emailHash(ana.email), phoneHash(ana.phone));
+  await page.getByRole('button', { name: 'Crear cuenta' }).click();
+  await expect(confirmPage(page)).toBeVisible();
+  await cut();
+  await confirm(page, CODE);
+  await expect(alert(page)).toContainText('puede que tu correo ya esté confirmado');
+  await expect(page.getByLabel('Código', { exact: true })).toHaveValue(CODE);
 });
 
 test('a minor is told why, and nothing is kept of them but their age', async ({ page }) => {
@@ -89,6 +131,24 @@ test('the email of somebody else gets the same page, and its code opens nothing'
   await expect(alert(page)).toContainText('El correo o la contraseña no son correctos');
   await enter(page, ROSA.email, PASSWORD);
   await expect(currentActor(page)).toHaveText(ROSA.label);
+});
+
+test('the phone of somebody else gets the same page, which says what may be wrong', async ({ page }) => {
+  const owner = visitor();
+  await page.goto('/crear-cuenta');
+  await signUp(page, owner);
+  await confirm(page, CODE);
+  await expect(isConfirmed(page)).toBeVisible();
+
+  aMinuteLater(emailHash(owner.email), phoneHash(owner.phone));
+  const other = visitor({ phone: owner.phone });
+  await page.goto('/crear-cuenta');
+  await signUp(page, other);
+  await expect(confirmPage(page)).toBeVisible();
+  await confirm(page, CODE);
+  await expect(alert(page)).toContainText('El código no es correcto o ya venció');
+  await expect(page.getByRole('main')).toContainText('tu correo o tu celular tengan un error o ya sean de otra cuenta');
+  expect(accountsOf(other)).toEqual([]);
 });
 
 test('whoever asks for another code too soon is told how long to wait', async ({ page }) => {

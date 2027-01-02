@@ -1,10 +1,10 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { closeSession, fetchFactors, requestSession, sendCode, WRONG_CREDENTIALS } from '@/lib/auth';
+import { closeSession, fetchFactors, leaveSession, requestSession, sendCode, WRONG_CREDENTIALS } from '@/lib/auth';
 import type { Failure } from '@/lib/organizers/api';
 import { orUnknown, refuseOutsideLocal, text } from '@/lib/organizers/local';
-import { accessToken, forgetSession, saveSession } from '@/lib/session';
+import { accessToken, saveSession } from '@/lib/session';
 import { RETURN_FIELD, returnPath, SIGN_IN_PATH, signInPage } from '@/lib/sign-in';
 
 /** The turn tells an answer from the one before, which may say the same. */
@@ -54,8 +54,6 @@ export async function submitCode(previous: CodeState, formData: FormData): Promi
 /** Leaves, or comes back to a page with another account. */
 export async function endSession(formData: FormData): Promise<void> {
   await refuseOutsideLocal();
-  // If the service does not answer, its session is over by itself when nobody uses it.
-  if (await accessToken()) await closeSession();
-  await forgetSession();
+  await leaveSession();
   redirect(formData.has(RETURN_FIELD) ? signInPage(backOf(formData)) : SIGN_IN_PATH);
 }

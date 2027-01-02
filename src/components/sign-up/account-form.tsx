@@ -4,9 +4,9 @@ import { useState, type ComponentProps } from 'react';
 import { createAccount, type AccountState } from '@/app/crear-cuenta/actions';
 import Link from '@/components/link';
 import {
-  controlClass, Field, FormAnswer, stopAtHalfDate, SubmitButton, Unwrapped, useControl, WithProblems,
+  controlClass, Field, FormAnswer, SubmitButton, Unwrapped, useControl, WithProblems,
 } from '@/components/organizers/form-parts';
-import { typedIn, useSentAction } from '@/components/organizers/sent-action';
+import { keepTyped, useSentAction } from '@/components/organizers/sent-action';
 import { Checkbox } from '@/components/raffles/step-parts';
 import { buttonVariants } from '@/components/ui/button';
 import { RETURN_FIELD, signInPage } from '@/lib/sign-in';
@@ -14,14 +14,8 @@ import { acceptanceOf, PASSWORD_LIMITS, TEST_DOMAIN } from '@/lib/sign-up';
 import type { LegalDocument } from '@/lib/sign-up-api';
 import { cn } from '@/lib/utils';
 
-const lostAccount = (_previous: AccountState, formData: FormData): NonNullable<AccountState> => ({
+const lostAccount = (): NonNullable<AccountState> => ({
   message: 'Algo falló, y puede que tu cuenta ya esté por confirmar. Vuelve a enviar el formulario: vale lo último que envíes.',
-  typed: {
-    email: typedIn(formData, 'email'),
-    phone: typedIn(formData, 'phone'),
-    birthDate: typedIn(formData, 'birth_date'),
-    accepted: formData.getAll('document').map(String).filter((code) => formData.has(acceptanceOf(code))),
-  },
 });
 
 const ACCEPTED: Partial<Record<string, string>> = {
@@ -31,11 +25,10 @@ const ACCEPTED: Partial<Record<string, string>> = {
 
 export function AccountForm({ back, minAge, documents, today }: { back: string; minAge: number; documents: LegalDocument[]; today: string }) {
   const [state, action, , turn] = useSentAction(createAccount, lostAccount);
-  const typed = state?.typed;
 
   return (
     <div className="grid gap-6">
-      <form action={action} noValidate onSubmit={stopAtHalfDate} className="grid gap-5 rounded-lg bg-card p-5 shadow-decision sm:p-6">
+      <form ref={keepTyped} action={action} noValidate className="grid gap-5 rounded-lg bg-card p-5 shadow-decision sm:p-6">
         <input type="hidden" name={RETURN_FIELD} value={back} />
         <WithProblems problems={state?.problems} turn={turn}>
           <Typed
@@ -46,16 +39,15 @@ export function AccountForm({ back, minAge, documents, today }: { back: string; 
             autoComplete="email"
             autoCapitalize="none"
             spellCheck={false}
-            defaultValue={typed?.email}
           />
-          <PhoneField defaultValue={typed?.phone} />
-          <BirthDateField hint={`Debes tener al menos ${minAge} años.`} max={today} defaultValue={typed?.birthDate} />
+          <PhoneField />
+          <BirthDateField hint={`Debes tener al menos ${minAge} años.`} max={today} />
           <PasswordField />
           <div className="grid gap-1">
             {documents.map(({ code, title, document_version_id, evidence_hash }) => (
               <div key={document_version_id}>
                 <input type="hidden" name="document" value={code} />
-                <Checkbox name={acceptanceOf(code)} value={`${document_version_id} ${evidence_hash}`} defaultChecked={typed?.accepted.includes(code)}>
+                <Checkbox name={acceptanceOf(code)} value={`${document_version_id} ${evidence_hash}`}>
                   {ACCEPTED[code] ?? `Acepto: ${title}`}
                 </Checkbox>
               </div>
@@ -84,7 +76,7 @@ function Typed({ name, label, hint, ...input }: { name: string; label: string; h
   );
 }
 
-function PhoneField({ defaultValue }: { defaultValue?: string }) {
+function PhoneField() {
   const hint = 'De Perú, con 9 números.';
   const control = useControl('phone', hint);
   return (
@@ -97,7 +89,6 @@ function PhoneField({ defaultValue }: { defaultValue?: string }) {
           {...control}
           type="tel"
           autoComplete="tel"
-          defaultValue={defaultValue}
           className={cn(controlClass, 'pl-[calc(--spacing(5)+2rem)] tabular-nums')}
         />
       </div>
@@ -105,7 +96,7 @@ function PhoneField({ defaultValue }: { defaultValue?: string }) {
   );
 }
 
-function BirthDateField({ hint, max, defaultValue }: { hint: string; max: string; defaultValue?: string }) {
+function BirthDateField({ hint, max }: { hint: string; max: string }) {
   const control = useControl('birth_date', hint);
   return (
     <Field id={control.id} name="birth_date" label="Fecha de nacimiento" hint={hint}>
@@ -116,7 +107,6 @@ function BirthDateField({ hint, max, defaultValue }: { hint: string; max: string
           autoComplete="bday"
           min="1900-01-01"
           max={max}
-          defaultValue={defaultValue}
           className={cn(controlClass, 'h-[2.75rem] sm:w-52')}
         />
       </Unwrapped>
@@ -124,11 +114,10 @@ function BirthDateField({ hint, max, defaultValue }: { hint: string; max: string
   );
 }
 
-/** What was typed stays in the browser when something else is wrong. Nobody types it twice, so it can be seen. */
+/** Nobody types it twice, so it can be seen. Its value is never in the state of React, which would copy it to the HTML. */
 function PasswordField() {
   const hint = `${PASSWORD_LIMITS.minPasswordRunes} caracteres como mínimo.`;
   const control = useControl('password', hint);
-  const [password, setPassword] = useState('');
   const [isShown, setShown] = useState(false);
   return (
     <Field id={control.id} name="password" label="Contraseña" hint={hint}>
@@ -139,8 +128,6 @@ function PasswordField() {
           autoComplete="new-password"
           autoCapitalize="none"
           spellCheck={false}
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
           className={cn(controlClass, 'pr-24')}
         />
         <button
