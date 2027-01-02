@@ -244,14 +244,14 @@ func (s *Service) finish(ctx context.Context, trace, subject string, started Sta
 	state, err := insist(func() (State, error) { return s.store.ProviderCreated(ctx, attempt) })
 	if err != nil || state != OK {
 		failed("note the identity", cmp.Or(err, unexpected(state)))
-		if !store.IsLost(err) && state != Completed { // or else it may be the identity of an account
+		if !store.CouldNot(err) && state != Completed { // or else it may be the identity of an account
 			s.undo(ctx, trace, attempt, subject)
 		}
 		return
 	}
 	state, err = insist(func() (State, error) { return s.store.Complete(ctx, trace, completion) })
 	// The account may be there, or is, and without its identity nobody could confirm it.
-	if store.IsLost(err) || store.HasCode(err, codeOtherAccount) {
+	if store.CouldNot(err) || store.HasCode(err, codeOtherAccount) {
 		failed("complete", err)
 		return
 	}
@@ -265,11 +265,11 @@ func (s *Service) finish(ctx context.Context, trace, subject string, started Sta
 	}
 }
 
-// insist asks again, once, when the answer is lost. Only for a step that can be repeated. If the second
-// one fails, whatever its reason, the first one is as lost as before.
+// insist asks again, once, when the database could not answer. Only for a step that can be repeated. If
+// the second one fails, whatever its reason, it says nothing of the first one.
 func insist(ask func() (State, error)) (State, error) {
 	state, err := ask()
-	if store.IsLost(err) {
+	if store.CouldNot(err) {
 		if again, failure := ask(); failure == nil {
 			return again, nil
 		}

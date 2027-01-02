@@ -277,6 +277,33 @@ func TestARepetitionThatIsRefusedDoesNotUndoWhatMayBeDone(t *testing.T) {
 	}
 }
 
+// A wait that ran out is not an answer about the sign-up, so nothing is deleted without one.
+func TestAStepThatTheDatabaseCouldNotDoIsAskedAgain(t *testing.T) {
+	rest := map[string][]string{"created": {"complete " + testChallenge, "send code"}, "complete": {"send code"}}
+	for step, after := range rest {
+		for name, test := range map[string]struct {
+			times int
+			want  []string
+		}{"and then it can": {1, after}, "and it still cannot": {2, nil}} {
+			t.Run(step+" "+name, func(t *testing.T) {
+				s, w := newService(t)
+				losing(step, test.times)(w)
+				w.fails[step] = &pgconn.PgError{Code: "57014"}
+				if _, err := s.Register(t.Context(), testTrace, anInput()); err != nil {
+					t.Fatal(err)
+				}
+				s.Wait()
+				steps := []string{"requirements", "start", "create identity", "created " + testChallenge}
+				if step == "complete" {
+					steps = append(steps, "complete "+testChallenge)
+				}
+				steps = append(steps, steps[len(steps)-1]) // again
+				wantCalls(t, w, append(steps, test.want...)...)
+			})
+		}
+	}
+}
+
 func TestAnIdentityIsNotedAgainWhenTheAnswerIsLost(t *testing.T) {
 	steps := []string{"requirements", "start", "create identity", "created " + testChallenge, "created " + testChallenge}
 	for name, test := range map[string]struct {
