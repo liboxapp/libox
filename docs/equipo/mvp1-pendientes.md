@@ -2,7 +2,7 @@
 title: MVP1 — qué quedó fuera
 status: borrador
 tags: [mvp1, pendientes]
-updated: 2026-12-31
+updated: 2027-01-01
 description: Lo que MVP1 no hace todavía, qué le falta a cada cosa y de quién depende.
 ---
 
@@ -13,7 +13,7 @@ MVP1 funciona con datos ficticios, en tu máquina ([cómo probarlo](mvp1-local.m
 
 | Qué falta | Qué necesita | De quién depende |
 |---|---|---|
-| **Titular por el servicio.** La cuenta viene de la semilla; el servicio solo la hace titular al dar de alta | Una operación de alta de cuenta y su ruta | Diego: módulo de identidad |
+| **Identidad de una cuenta nueva.** Quien crea su cuenta entra, pero no puede verificar su identidad, así que no compra ni da de alta un organizador: la base no deja al servicio anotar su documento. Las de la semilla ya lo traen | Una operación que lo anote | Diego: base |
 | **Compras a medias.** El personal no tiene una lista de las de todos los sorteos | Quién la mira y una consulta nueva | Diego |
 | **Sorteos que no salen de la cola.** Los que valen algo muy distinto de los precios encontrados se quedan en valoración, entre los primeros. También los de más de S/ 1.000, que la web ya no deja crear y el servicio sí | Una operación que los saque de ahí | Diego: base |
 | **Nombre legal del organizador.** El alta solo pide el comercial, que es el público. Como el legal no puede quedar vacío, recibe el mismo texto, y la base lo fija al presentar el expediente | Pedirlo en el alta, o antes de presentar el expediente | Diego |
@@ -21,7 +21,7 @@ MVP1 funciona con datos ficticios, en tu máquina ([cómo probarlo](mvp1-local.m
 | **Cambiar el nombre comercial.** Se escribe en el alta y ninguna ruta lo cambia. Con el organizador activo, la base tampoco deja a la aplicación, por dos permisos de lectura que faltan y no por una regla; suspendido, sí, y sin dejar rastro del cambio | Si queda fijo al activar o hace falta una operación | Diego |
 | **Nombres comerciales repetidos.** Dos organizadores pueden llamarse igual, o uno llamarse «Libox», y ese nombre es público | Qué nombres no se admiten y quién lo mira | Diego y Adrián |
 | **Organizador suspendido.** No puede publicar, pero lo que ya publicó se sigue vendiendo: la base no mira al organizador al reservar ni al cobrar. Hoy solo lo suspende el sistema, si vence su expediente | Qué pasa con sus sorteos publicados | Adrián |
-| **Textos legales.** El reglamento, la declaración jurada y la plantilla de las bases son de ensayo: se aceptan sin leer un texto `[LEGAL→ABOGADO]` | El texto de cada uno y dónde guardarlo | El abogado y Diego |
+| **Textos legales.** Los términos, la política de privacidad, el reglamento, la declaración jurada y la plantilla de las bases son de ensayo: se aceptan sin leer un texto `[LEGAL→ABOGADO]` | El texto de cada uno y dónde guardarlo | El abogado y Diego |
 | **Cobro.** El aviso del proveedor lo hace una ruta local | Contrato con el proveedor, su webhook autenticado y dos operaciones que la base no tiene: anotar el cobro que el proveedor rechaza y anotar una devolución | Diego |
 | **Dinero sin boleto.** Si entra un cobro con el mercado suspendido, consta el dinero y no se emite boleto. Queda como error en el registro del servicio, y quien compró lo ve en la página de su compra, sin el motivo | Quién lo mira y cómo se devuelve | Diego y Adrián |
 | **Coste del envío.** Lo paga quien gana, y la página dice que no se informa cuánto cuesta. El PRD (RN-18) pide enseñar el rango por zona antes de comprar | Que crear o publicar el sorteo guarde los rangos | Diego: base |
@@ -30,8 +30,10 @@ MVP1 funciona con datos ficticios, en tu máquina ([cómo probarlo](mvp1-local.m
 | **Verificación de identidad.** El resultado se elige en la pantalla | Proveedor contratado y su integración | Diego y el proveedor |
 | **Inicio de sesión de verdad.** Ya se entra con correo, contraseña y, el personal, un código, pero contra un proveedor simulado | Un proyecto de Supabase con sus claves, y repetir las pruebas contra él | Diego |
 | **Cuentas congeladas, restringidas o bloqueadas por minoría de edad.** Pueden entrar, aunque el diseño aprobado decía que no: el PRD (RN-151) dice que congelar no impide reclamar premios, recibir reembolsos ni disponer del saldo. Lo prohibido lo rechaza cada operación | Dejarlo así o cerrarles el paso | Diego; la minoría de edad, además, `[LEGAL→ABOGADO]` |
-| **Cuentas.** Nadie puede crear la suya, recuperar la contraseña, dar de alta el segundo paso ni cerrar sus otras sesiones | Las pantallas y rutas de cada cosa, y quien envíe los correos | Diego |
-| **Cifrado.** Los campos cifrados llevan un byte de prueba | Un KMS y quién guarda las claves | Diego |
+| **Cuentas.** Se crean y se confirman con un código, pero el correo no sale. Nadie puede recuperar la contraseña, dar de alta el segundo paso ni cerrar sus otras sesiones | Las pantallas y rutas de cada cosa, y quien envíe los correos | Diego |
+| **Celular sin confirmar.** El PRD (§2.2) pide confirmar también el celular. Hasta entonces, quien confirma su correo puede ocupar un número ajeno | Quien envíe los SMS, y su pantalla | Diego |
+| **Abrir el alta al público.** Hoy solo admite correos inventados `@libox.test`, y ningún límite mira desde dónde se pide | Un límite por origen, inscribir el banco de datos personales `[LEGAL→ABOGADO]` y quitar esa condición | Diego y el abogado |
+| **Cifrado.** El correo, el celular y la fecha de nacimiento de una cuenta nueva se cifran con claves que están en el repositorio. Los demás campos cifrados llevan un byte de prueba | Un KMS y quién guarda las claves | Diego |
 | **Idempotencia.** Dos envíos del expediente a la vez pueden dejar dos expedientes | Código de una zona sin generación asistida | Diego, a mano |
 | **Contrato V22.** Seis huecos en el [organizador](../superpowers/specs/2026-12-26-mvp1-organizador-design.md#huecos-del-contrato-v22) y cuatro en el [sorteo](../superpowers/specs/2026-12-26-mvp1-sorteo-design.md#huecos-del-contrato-v22) | Una versión nueva del contrato | Diego y Adrián |
 | **Esquema.** La base se arma con carpetas que no están en el repositorio, así que esto solo arranca donde estén | Integrar el esquema como migraciones | Diego: D1 |
@@ -67,6 +69,15 @@ MVP1 funciona con datos ficticios, en tu máquina ([cómo probarlo](mvp1-local.m
   tienen pantalla todavía. Ninguna operación de MVP1 deja hoy a nadie autoexcluido.
 - **La base de las sesiones.** Sus tres operaciones, abrir, comprobar y cerrar, constan verificadas el 31/12/2026, a
   falta de que Diego las confirme.
+- **El alta, sin límite por origen.** La base cuenta por correo y por celular: un envío por minuto y cinco por hora.
+  Alguien puede gastar los de un correo ajeno y retrasar a su dueño, y cada rechazo de un menor escribe un evento de riesgo.
+- **El minuto entre dos códigos** cuenta desde que empieza el alta, así que entre los dos envíos pasa algo menos. Hay
+  que comprobar con Supabase que su propio mínimo no rechace el segundo.
+- **Altas a medias.** Sin tareas programadas, la que se corta se limpia cuando alguien repite ese correo. Si el servicio
+  se para mientras termina una, queda un aviso en el registro.
+- **Correo que ya tiene cuenta.** Quien lo escribe ve lo mismo que los demás y su código no vale. A su titular no se le
+  avisa: no hay envío de correos.
+- **Nombre de una cuenta nueva.** No se pide, y la cabecera dice «Tu cuenta».
 - **Sesiones por inactividad.** La base cierra la del personal a los 15 minutos y las demás a los 30. Lo prueba la
   batería de la base, que mueve el reloj; aquí se prueba que el cierre queda guardado aunque se responda que no.
 - **Cerrar la sesión en el proveedor.** Cuando la base da una por cerrada, el servicio se lo pide una vez. L3 §7.3

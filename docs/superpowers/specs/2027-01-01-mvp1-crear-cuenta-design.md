@@ -74,8 +74,9 @@ navegador ──▶ Next ──▶ servicio Go ──▶ base (intento, cuenta, 
   cuenta ya está guardada y borra la identidad si el alta no termina.
 - **Proveedor simulado**: gana crear, borrar, mandar código y comprobarlo. No envía correos: el
   código es el de ensayo, y la página lo dice. Guarda las cuentas nuevas en una tabla suya, en el
-  esquema `local_owner` de la semilla, con la contraseña resumida: en memoria se perderían cada vez
-  que el entorno de pruebas se duerme.
+  esquema `local_auth` de la semilla, con la contraseña resumida: en memoria se perderían cada vez
+  que el entorno de pruebas se duerme. No van en `local_owner`, que se quita antes de copiar la base a
+  Supabase.
 - **Semilla**: las cuentas de ensayo pasan a llevar huellas hechas con la misma clave, para que
   un correo repetido se note, y se añade una política de privacidad de ensayo.
 - **Datos inventados**: con el proveedor simulado solo se admiten correos `@libox.test`, para que

@@ -2,7 +2,7 @@
 title: Entorno de pruebas en Render — montarlo y usarlo
 status: borrador
 tags: [mvp1, despliegue, pruebas]
-updated: 2026-12-31
+updated: 2027-01-01
 description: Cómo abrir MVP1 en una dirección de internet con clave, gratis y con datos ficticios; cómo actualizarlo, cómo recargar la base y qué hacer si no abre.
 ---
 
@@ -54,7 +54,9 @@ La conexión y la clave no se escriben en ningún archivo, mensaje ni documento:
   las personas ficticias, también como superadministradora, y todos ven los mismos datos.
 - **Para echar a alguien,** cambia `LIBOX_SANDBOX_PASSWORD` en *Environment*, con 20 caracteres o más, y pulsa *Save
   and deploy*. Vale para todos.
-- **No escribas datos de personas reales.** El cifrado es un byte de prueba.
+- **No escribas datos de personas reales,** tampoco al crear una cuenta: las claves con que se cifran están en el
+  repositorio, que es público. El correo tiene que ser inventado; inventa también el celular y la fecha.
+- **Las cuentas creadas aquí se conservan** aunque el servicio se duerma, y se borran al volver a copiar la base.
 - **Supabase avisará de que las tablas no tienen RLS.** Aquí no cambia nada: ninguno de los roles de su API llega a
   ellas, y la aplicación entra con el suyo.
 
@@ -64,7 +66,9 @@ La conexión y la clave no se escriben en ningún archivo, mensaje ni documento:
   abre la puerta, aunque lo de detrás no llegue a arrancar: entra y compruébalo.
 - **La base se vuelve a copiar** con `make sandbox-db` cuando cambia el esquema que carga `make local`, o para empezar de
   cero. Borra lo que se haya hecho en ella. Escribe «reemplazar» y, si Render ya tiene la conexión, «sí»: así allí
-  no hay que tocar nada. Si cambian las dos cosas, primero la base y después el código.
+  no hay que tocar nada. Si cambian las dos cosas, primero la base y después el código: con una base
+  anterior al 01/01/2027, el código nuevo se queda en «Libox está arrancando». Si solo cambia la base, pulsa después *Manual
+  Deploy > Restart service*, para que se olviden las cuentas que había.
 - **Hazlo al menos cada tres meses.** La base llega preparada para ese tiempo; después rechaza lo que se le escriba.
 
 ## Si algo falla

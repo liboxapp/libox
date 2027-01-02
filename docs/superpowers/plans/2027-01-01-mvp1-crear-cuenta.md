@@ -76,7 +76,7 @@ otro código lo limita la base, no el simulador.
   `invalid_credentials`; el código solo vale tras pedirlo, una vez y durante 10 minutos; borrar
   cierra sus sesiones; sin clave de servicio, 401; solo correos `@libox.test`.
 - [x] Las cuentas creadas se guardan por una interfaz `Store`, en memoria aquí y en la tarea 6 en
-  una tabla del esquema `local_owner`.
+  una tabla del esquema `local_auth`.
 
 ### 3. El alta en el servicio
 
@@ -146,24 +146,30 @@ y `Requirements(ctx) (Requirements, error)`, sobre una interfaz `Store` con las 
 **Espera a la base.** Archivos: `backend/internal/signup/postgres.go`, `local/seed.sql`,
 `local/seed_market.sql`, `local/fixtures.json`, `local/stack.py`, `backend/cmd/`, `e2e/`.
 
-- [ ] El adaptador pone el emisor y el mercado en Empezar, y manda nulo si no hay `User-Agent`. El
+- [x] El adaptador pone el emisor y el mercado en Empezar, y manda nulo si no hay `User-Agent`. El
   servicio ya sigue el borrador 2 del contrato.
-- [ ] `cmd/api` arma el alta, espera a `Wait()` al apagarse y lleva dentro los husos horarios
+- [x] `cmd/api` arma el alta, espera a `Wait()` al apagarse y lleva dentro los husos horarios
   (`time/tzdata`), porque la imagen puede no tenerlos.
-- [ ] `frontdoor` pasa a la web la dirección de quien llama, que hoy descarta. Hay que mirar en la
-  documentación de Render cuál de las que llegan es la de verdad.
+- [x] `frontdoor` pasa a la web la dirección de quien llama. Es la de `CF-Connecting-IP`, que pone
+  Cloudflare, delante de todo servicio de Render; en `X-Forwarded-For` cualquiera puede escribir otra.
+- [x] La clave con que el servicio crea y borra identidades se sortea en cada arranque y solo la tienen
+  los dos programas que la usan. El proveedor simulado espera a que el servicio entre en la base: si
+  fallaran los dos a la vez, Supabase los bloquearía.
 - [ ] Poder leer los documentos que se aceptan: la lectura da título, versión y huella, y no el texto.
   `[LEGAL→ABOGADO]` Aceptar algo que la página no enseña vale solo para un ensayo.
-- [ ] La semilla lleva las huellas de sus correos con las claves de ensayo y una política de
+- [x] La semilla lleva las huellas de sus correos con las claves de ensayo y una política de
   privacidad de ensayo.
-- [ ] Pruebas con la base: las del diseño, y el caso de Ana entero.
-- [ ] De punta a punta: crear, confirmar e ingresar; menor; correo usado; código malo; el alta que
+- [x] Pruebas con la base: las del diseño, y el caso de Ana entero.
+- [x] De punta a punta: crear, confirmar e ingresar; menor; correo usado; código malo; el alta que
   sustituye a otra.
-- [ ] Tiempo: 100 altas nuevas y 100 repetidas.
-- [ ] Dos límites para `mvp1-pendientes.md`. Falta uno por origen: sin él se pueden gastar los cinco
+- [x] Tiempo: 100 altas nuevas y 100 repetidas, mezcladas y de diez en diez. Medianas de 1.002,25 y
+  1.002,29 ms.
+- [x] Dos límites para `mvp1-pendientes.md`. Falta uno por origen: sin él se pueden gastar los cinco
   envíos por hora de un correo ajeno, y cada rechazo de un menor escribe un evento de riesgo. Los
   contadores no van en Go. Y el minuto de la base cuenta desde que empieza el alta, así que entre dos
   códigos pasa algo menos: con Supabase hay que comprobar que su propio mínimo no rechace el segundo.
+- [ ] Que una cuenta nueva pueda verificar su identidad. Nace sin documento, y la base no deja al
+  servicio anotarlo: se ha pedido a la sesión de la base.
 
 ### 7. Cerrar
 
